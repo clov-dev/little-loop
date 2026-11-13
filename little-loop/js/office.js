@@ -1217,6 +1217,20 @@ window.LL = window.LL || {};
     return { x: 17 + c * 50, y: 52 + row * 35, w: 46, h: 34 };
   }
 
+  // 동물 한 마리를 16×16 작은 캔버스에 한 번만 그려 두고 다시 씀
+  const petSprites = {};
+  function petSprite(id) {
+    if (petSprites[id]) return petSprites[id];
+    const c = document.createElement('canvas');
+    c.width = 16; c.height = 16;
+    const prev = ctx;
+    ctx = c.getContext('2d');
+    drawAnimal(id, 0, 0);
+    ctx = prev;
+    petSprites[id] = c;
+    return c;
+  }
+
   function renderZoo(state, now, dt) {
     if (!ctx) return;
     const Z = LL.Zoo;
@@ -1235,13 +1249,9 @@ window.LL = window.LL || {};
       // 등급 표시 (오른쪽 위 작은 칸)
       r(pr.x + pr.w - 9, pr.y + 6, 7, 7, P.ol); r(pr.x + pr.w - 8, pr.y + 7, 5, 5, g.color);
       if (lv) {
-        // 동물 (2배 크기로, 살짝 들썩임)
+        // 동물 (1.5배 크기로, 살짝 들썩임). 미리 그려 둔 16칸 그림을 번지지 않게 키워서 찍음
         const bob = Math.floor(now / 450 + i) % 2;
-        ctx.save();
-        ctx.translate(pr.x + Math.floor(pr.w / 2) - 16, pr.y + 4 + bob);
-        ctx.scale(2, 2);
-        drawAnimal(p.id, 0, 0);
-        ctx.restore();
+        ctx.drawImage(petSprite(p.id), pr.x + Math.floor(pr.w / 2) - 12, pr.y + 6 + bob, 24, 24);
         // 레벨 점
         for (let k = 0; k < lv; k++) { r(pr.x + 3 + k * 4, pr.y + pr.h - 5, 3, 3, P.ol); r(pr.x + 4 + k * 4, pr.y + pr.h - 4, 1, 1, P.yellow); }
       } else {

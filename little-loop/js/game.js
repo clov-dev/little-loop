@@ -686,6 +686,7 @@ window.LL = window.LL || {};
         { label: '10주 지나가기', onClick: function () { if (!running) return; handleCompanyEvents(Company.tick(state, 10)); } },
         { label: '이벤트 카드 바로 받기', onClick: function () { if (!running) return; state.event = null; state.nextEventIn = 1; handleCompanyEvents(Company.tick(state, 1)); } },
         { label: '다음 수익 바로 받기', onClick: function () { if (!running) return; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
+        { label: '만렙 만들기 (대기업 · 펫 전부 +5)', onClick: devMaxOut },
         { label: '오프라인 1시간 테스트 (새로고침)', onClick: devOfflineTest },
         { label: '저장 데이터 초기화', cls: 'danger', onClick: devResetSave }
       ]
@@ -709,6 +710,20 @@ window.LL = window.LL || {};
     state.reputation += n;
     const after = E.getRankIndex(state);
     return after > before ? [{ type: 'rankUp', rank: after }] : [];
+  }
+
+  // 개발용: 한 번에 끝 단계로 (최고 회사 등급 · 넉넉한 돈과 보석 · 펫 12종 전부 +5)
+  function devMaxOut() {
+    if (!running) return;
+    const top = E.CONFIG.RANKS[E.CONFIG.RANKS.length - 1].rep;
+    state.money += 1e9;
+    state.gems += 500;
+    LL.Zoo.PET_IDS.forEach(function (id) { state.pets[id] = LL.Zoo.CFG.MAX_LEVEL; });
+    if (!state.pet) state.pet = LL.Zoo.PET_IDS[0];
+    UI.bumpMoney();
+    handleCompanyEvents(devAddRep(Math.max(0, top - state.reputation)));
+    saveNow();
+    UI.toast('만렙으로 만들었어요', 'ok');
   }
 
   // 마지막 저장 시간을 1시간 전으로 옮기고 새로고침 → 오프라인 보상 확인용

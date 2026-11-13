@@ -409,8 +409,8 @@ window.LL = window.LL || {};
   function showStart(hasSave, storageOk) {
     els.startBtn.textContent = hasSave ? '화면을 눌러 이어하기' : '화면을 눌러 시작';
     els.startNote.textContent = storageOk
-      ? '진행은 이 브라우저에 자동 저장돼요'
-      : '이 브라우저는 저장이 막혀 있어 새로고침하면 진행이 사라져요';
+      ? '자동 저장돼요'
+      : '저장이 막혀 있어 새로고침하면 진행이 사라져요';
     $('titleVer').textContent = LL.GAME_VERSION || '';
     els.startOverlay.classList.add('show');
   }
@@ -789,7 +789,7 @@ window.LL = window.LL || {};
       '<div class="proj-team"><span>' + (next ? next.name + '까지 ' + state.reputation + '/' + next.rep : '최고 등급') + '</span>' +
         '<span class="cond-bar"><div style="width:' + Math.min(100, ratio * 100).toFixed(1) + '%;background:#d39a2c"></div></span></div>' +
       '<div class="proj-meta">수익 +' + Math.round(ri * E.CONFIG.RANK_INCOME_BONUS * 100) + '% · ' + rankFloorText(state) + '</div>' +
-      '<div class="proj-meta">평판은 <b>프로젝트</b>를 끝내면 올라요 (결산·이벤트로도 조금)</div>' +
+      '<div class="proj-meta">평판은 <b>프로젝트</b>를 끝내면 올라요</div>' +
       '</div>';
     // 이번 결산 기간 요약 2칸
     html += '<div class="mini-stats">' +
@@ -917,7 +917,7 @@ window.LL = window.LL || {};
     if (!state.zooFreeUsed) html += '<button type="button" class="proj-btn zoo-free" data-pull="free">무료 뽑기!</button>';
     html += '<button type="button" class="proj-btn" data-pull="gem"' + (state.gems >= Z.CFG.GEM_COST ? '' : ' disabled') + '>💎 ' + Z.CFG.GEM_COST + ' 뽑기</button>' +
       '<button type="button" class="proj-btn" data-pull="money"' + (state.money >= mc ? '' : ' disabled') + '>' + fmt(mc) + ' 뽑기</button></div>';
-    html += '<p class="sheet-hint">S 3% · A 12% · B 35% · C 50% · 같은 펫이 나오면 강화 +1 (최대 +5)<br>낮은 등급일수록 강화로 크게 세져요 (+5: C 5배 · B 3.5배 · A 2.75배 · S 2.25배)</p>';
+    html += '<p class="sheet-hint">S 3% · A 12% · B 35% · C 50%<br>같은 펫이 나오면 강화 +1 · 낮은 등급일수록 크게 세져요</p>';
     html += '<div class="pet-list">';
     Z.PETS.forEach(function (p) {
       const lv = state.pets[p.id] || 0;
@@ -971,7 +971,7 @@ window.LL = window.LL || {};
   function showSaveCode(code) {
     showModal({
       title: '저장 코드',
-      html: '<p class="event-text">이 코드를 메모장 등에 보관하세요.<br>다른 기기에서 "저장 코드 불러오기"로 이어 할 수 있어요.</p>' +
+      html: '<p class="event-text">코드를 보관해 두면<br>다른 기기에서 이어 할 수 있어요.</p>' +
         '<textarea class="save-code" id="saveCodeBox" readonly></textarea>',
       buttons: [
         { label: '복사하기', cls: 'primary', keepOpen: true, onClick: function () {
@@ -989,7 +989,7 @@ window.LL = window.LL || {};
   function showImport(onSubmit) {
     showModal({
       title: '저장 코드 불러오기',
-      html: '<p class="event-text">복사해 둔 저장 코드를 붙여 넣으세요.<br><b>지금 진행은 백업된 뒤 바뀌어요.</b></p>' +
+      html: '<p class="event-text">저장 코드를 붙여 넣으세요.<br><b>지금 진행은 백업해 둬요.</b></p>' +
         '<textarea class="save-code" id="importBox" placeholder="LL1. 로 시작하는 코드"></textarea>',
       buttons: [
         { label: '불러오기', cls: 'primary', keepOpen: true, onClick: function () { onSubmit($('importBox').value); } },
@@ -1084,20 +1084,20 @@ window.LL = window.LL || {};
         '<label class="setting-row" for="setVolume"><span>볼륨</span>' +
           '<input type="range" id="setVolume" min="0" max="100" step="5" value="' + Math.round(st.volume * 100) + '">' +
           '<b id="setVolumeText">' + Math.round(st.volume * 100) + '%</b></label>' +
-        toggleRow('setIncomeSound', '수익 소리 <small>' + info.cycle + '초마다 · 대박 포함</small>', st.incomeSound) +
-        toggleRow('setAlertOnly', '이벤트 소리만 듣기 <small>켜면 이벤트·응급 환자 소리만 나요</small>', st.alertOnly);
+        toggleRow('setIncomeSound', '수익 소리', st.incomeSound) +
+        toggleRow('setAlertOnly', '이벤트·응급 소리만', st.alertOnly);
     } else if (settingsTab === 'game') {
       html += toggleRow('setCompact', '숫자 줄여 쓰기 (1.2만)', st.compactNumbers) +
         toggleRow('setSettlement', '결산 팝업', st.settlementPopup) +
-        '<button type="button" class="menu-btn setting-act danger" data-act="newGame">새로 하기 (처음부터)</button>' +
-        '<p class="setting-note">Little Loop ' + escapeHtml(info.version) + ' · 바뀐 점은 메뉴 → 새 소식</p>';
+        '<button type="button" class="menu-btn setting-act danger" data-act="newGame">새로 하기</button>' +
+        '<p class="setting-note">Little Loop ' + escapeHtml(info.version) + '</p>';
     } else {
       html += '<div class="setting-row"><span>마지막 저장</span><b id="lastSavedText">' + agoText(info.lastSaved) + '</b></div>' +
         '<button type="button" class="menu-btn setting-act" data-act="saveNow">지금 저장</button>' +
-        '<button type="button" class="menu-btn setting-act" data-act="export">저장 코드 복사 (백업)</button>' +
-        '<button type="button" class="menu-btn setting-act" data-act="file">저장 코드를 파일로 받기 (.txt)</button>' +
+        '<button type="button" class="menu-btn setting-act" data-act="export">저장 코드 복사</button>' +
+        '<button type="button" class="menu-btn setting-act" data-act="file">저장 코드 파일로 받기</button>' +
         '<button type="button" class="menu-btn setting-act" data-act="import">저장 코드 불러오기</button>' +
-        '<p class="setting-note">진행은 이 브라우저에 자동 저장돼요. 다른 기기로 옮기거나 백업할 때 저장 코드를 쓰세요.<br>파일은 메모장으로 열어 코드를 복사하면 돼요.</p>';
+        '<p class="setting-note">자동 저장돼요.<br>기기를 옮길 땐 저장 코드를 쓰세요.</p>';
     }
     html += '</div>';
     showModal({ title: '설정', html: html, buttons: [{ label: '닫기', cls: 'primary' }] });

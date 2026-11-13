@@ -38,7 +38,11 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  /* 둥근 글꼴(Jua) 하나로 통일. 굵기가 하나뿐이라 가짜 굵게(번짐)는 끔 */
+  font-family: "Jua", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  font-synthesis: none;
+  line-height: 1.4;
+  word-break: keep-all;      /* 한글은 낱말 단위로만 줄바꿈 */
   color: var(--ol);
   -webkit-user-select: none;
   user-select: none;
@@ -640,12 +644,14 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
   gap: 2.6cqw;
 }
 .panel h2 { font-size: 5.4cqw; font-weight: 900; }
-.panel p { font-size: 3.4cqw; line-height: 1.55; }
+.panel p { font-size: 3.4cqw; line-height: 1.65; }
 .panel .reward {
   font-size: 8cqw;
   font-weight: 900;
-  color: var(--yellow-dark);
-  text-shadow: 0.4cqw 0.4cqw 0 var(--ol);
+  line-height: 1.2;
+  color: #c98a1e;
+  /* 진한 외곽선 대신 옅은 갈색 그림자 한 겹 */
+  text-shadow: 0 0.5cqw 0 rgba(122, 79, 48, 0.2);
 }
 .panel .muted { color: var(--wood-dark); font-size: 2.9cqw; }
 
@@ -845,14 +851,14 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .mini-stat { background: #fffaf0; border: 0.5cqw solid var(--ol); border-radius: 1.6cqw; padding: 1.6cqw; text-align: center; }
 .mini-stat span { display: block; font-size: 2.5cqw; font-weight: 800; color: var(--wood-dark); }
 .mini-stat b { font-size: 3.6cqw; }
-.settle-line { font-size: 3cqw; font-weight: 800; color: var(--wood-dark); }
+.settle-line { font-size: 3cqw; font-weight: 800; color: var(--wood-dark); line-height: 1.6; }
 
 /* 게임 방법·컨디션 창: 아이콘 + 짧은 설명 */
 .help-list { display: flex; flex-direction: column; gap: 1.4cqw; }
 .help-row { display: flex; align-items: center; gap: 2.4cqw; background: #fffaf0; border: 0.5cqw solid var(--ol); border-radius: 1.6cqw; padding: 1.6cqw 2.2cqw; }
 .help-row canvas { width: 7cqw; height: 7cqw; image-rendering: pixelated; flex: none; }
 .help-row b { display: block; font-size: 3.1cqw; font-weight: 900; }
-.help-row span { display: block; font-size: 2.7cqw; font-weight: 700; color: var(--wood-dark); line-height: 1.35; }
+.help-row span { display: block; font-size: 2.7cqw; font-weight: 700; color: var(--wood-dark); line-height: 1.5; }
 .help-row span.solo { font-size: 2.9cqw; color: var(--ol); }
 .proj-meta b.minus { color: var(--red); }
 /* 업그레이드 카드의 "컨디션 회복" 표시 */
@@ -905,7 +911,7 @@ details.more .stat-list { margin-top: 1.4cqw; }
 }
 @keyframes eventBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.8cqw); } }
 @media (prefers-reduced-motion: reduce) { .event-btn { animation: none; } }
-.event-text { margin: 0; font-size: 3.2cqw; font-weight: 700; line-height: 1.5; text-align: center; }
+.event-text { margin: 0; font-size: 3.2cqw; font-weight: 700; line-height: 1.65; text-align: center; }
 .menu-btn.event-choice { font-size: 3cqw; line-height: 1.35; white-space: normal; }
 .menu-btn.event-choice:disabled { opacity: 0.5; cursor: not-allowed; }
 .menu-btn.event-later { font-size: 2.7cqw; background: none; border-color: transparent; box-shadow: none; color: var(--wood-dark); }
@@ -921,9 +927,9 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .news-head b { font-size: 3.2cqw; font-weight: 900; }
 .news-head span { font-size: 2.5cqw; color: var(--wood-dark); font-weight: 700; white-space: nowrap; }
 .news-card ul { margin: 1cqw 0 0; padding-left: 4cqw; }
-.news-card li { font-size: 2.8cqw; font-weight: 700; line-height: 1.45; color: var(--ol); }
+.news-card li { font-size: 2.8cqw; font-weight: 700; line-height: 1.6; color: var(--ol); }
 /* 프로젝트 창: 흐름 안내 한 줄, 외주 버튼 */
-.sheet-hint { margin: 0 0 1.6cqw; font-size: 2.6cqw; font-weight: 700; color: var(--wood-dark); text-align: center; }
+.sheet-hint { margin: 0 0 1.6cqw; line-height: 1.6; font-size: 2.6cqw; font-weight: 700; color: var(--wood-dark); text-align: center; }
 .sheet-hint b { color: var(--ol); }
 .proj-boost { padding: 0.6cqw 2cqw; font: inherit; font-size: 2.6cqw; font-weight: 900; color: var(--ol); background: #cfe6b8; border: 0.5cqw solid var(--ol); border-radius: 1.4cqw; cursor: pointer; touch-action: manipulation; }
 .proj-boost:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -1109,7 +1115,7 @@ details.more .stat-list { margin-top: 1.4cqw; }
 /* 설정 창 탭과 버튼 */
 .settings-tabs { margin: 0 0 1cqw; }
 .setting-act { width: 100%; }
-.setting-note { font-size: 2.6cqw; color: var(--wood-dark); font-weight: 700; text-align: center; line-height: 1.4; }
+.setting-note { margin-top: 1cqw; font-size: 2.7cqw; color: var(--wood-dark); font-weight: 700; text-align: center; line-height: 1.7; }
 .setting-row small { display: block; font-size: 2.3cqw; color: var(--wood-dark); font-weight: 700; }
 .setting-list.compact { gap: 1.3cqw; }
 .setting-list.compact .setting-row { padding-top: 1.2cqw; padding-bottom: 1.2cqw; }
@@ -1127,7 +1133,7 @@ details.more .stat-list { margin-top: 1.4cqw; }
   pointer-events: none; text-align: center;
 }
 /* 진한 밤하늘에서도 보이게: 진한 테두리 + 아래로 산호색 두께 + 다시 진한 그림자 */
-.title-screen .title { font-size: 15cqw; -webkit-text-stroke: 2.4cqw var(--ol); text-shadow: 0 1.6cqw 0 #e8705f, 0 2.8cqw 0 var(--ol), 0 0 6cqw rgba(247, 207, 122, 0.45); }
+.title-screen .title { font-size: 15cqw; color: #f5c860; -webkit-text-stroke: 2.2cqw var(--ol); text-shadow: 0 1.6cqw 0 #e8705f, 0 2.8cqw 0 var(--ol); }
 .title-screen .subtitle {
   color: var(--cream); font-size: 3.5cqw; font-weight: 800;
   padding: 1.2cqw 3.6cqw; background: rgba(43, 33, 27, 0.72); border-radius: 4cqw;
@@ -1137,9 +1143,7 @@ details.more .stat-list { margin-top: 1.4cqw; }
   padding: 2.2cqw 6cqw; border: 0.7cqw solid var(--ol); border-radius: 5cqw;
   background: var(--cream); color: var(--ol); font: inherit; font-size: 4.2cqw; font-weight: 900;
   box-shadow: 0 1cqw 0 var(--ol); white-space: nowrap; cursor: pointer;
-  animation: tapBlink 1.2s steps(2) infinite;
 }
-@keyframes tapBlink { 50% { opacity: 0.45; } }
 .title-note {
   position: absolute; left: 0; right: 0; bottom: 2.4%;
   text-align: center; font-size: 2.6cqw; font-weight: 700; color: #f6ead0;
