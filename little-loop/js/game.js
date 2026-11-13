@@ -24,7 +24,7 @@ window.LL = window.LL || {};
   let zone = 'office';     // 보고 있는 구역: 'office' · 'hospital' · 'zoo' · 'town'(마을 지도)
   let zoneBeforeMap = 'office'; // 마을 지도를 닫으면 돌아갈 구역
   let viewWard = 0;        // 병원에서 보고 있는 병동 (0 = 1병동)
-  const HOSPITAL_IDS = { hospOpen: 1, nurse: 1, doctor: 1, ward: 1, equip: 1, care: 1 };
+  const HOSPITAL_IDS = { hospOpen: 1, nurse: 1, doctor: 1, ward: 1, equip: 1, care: 1, team: 1 };
   let settings = null;     // 소리·숫자 표시 설정
   let lockLost = false;    // 다른 탭이 게임을 가져가서 이 탭이 멈췄는지
   // 개발용 도구는 내 컴퓨터에서 열었을 때(localhost·파일)나 주소에 ?dev 가 있을 때만 보임
@@ -43,6 +43,9 @@ window.LL = window.LL || {};
     settings = st;
     Sound.setEnabled(st.sound);
     Sound.setVolume(st.volume);
+    // 이벤트 소리만 듣기: 이벤트·응급 소리만. 아니면 수익 소리(대박 포함)만 따로 끌 수 있음
+    if (st.alertOnly) Sound.setCategories({ ui: false, income: false, crit: false, auto: false, alert: true });
+    else Sound.setCategories({ ui: true, income: st.incomeSound, crit: st.incomeSound, auto: true, alert: true });
     UI.setCompactNumbers(st.compactNumbers);
   }
 
@@ -160,7 +163,7 @@ window.LL = window.LL || {};
     window.addEventListener('beforeunload', saveIfRunning);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) saveIfRunning();
-      else processIncome(Date.now());
+      else { processIncome(Date.now()); document.title = BASE_TITLE; } // 돌아오면 탭 제목 원래대로
     });
 
     // 탭이 백그라운드여도 1초마다 수익·자동 저장 확인
@@ -219,6 +222,13 @@ window.LL = window.LL || {};
     if (hasSave) {
       const off = E.calcOffline(state, now - state.lastSaved);
       if (off.reward > 0) addPendingOffline(off);
+      // 꺼 둔 동안의 외래 진료 신뢰도 (최대 8시간, 오프라인 보상 비율만큼)
+      const ot = LL.Hospital.offlineTrust(state, now - state.lastSaved);
+      if (ot >= 0.1) {
+        const up = LL.Hospital.addTrust(state, ot);
+        setTimeout(function () { UI.toast('🏥 자리 비운 동안 외래 진료로 신뢰도 +' + LL.Hospital.fmtTrust(ot), 'ok'); }, 600);
+        if (up >= 0) queueHospitalRankUp(up);
+      }
     }
     running = true;
     hasSave = true;
@@ -303,8 +313,8 @@ window.LL = window.LL || {};
     UI.floatText((crit ? '대박! ×' + critMult + ' ' : '') + '+' + UI.fmt(amount), crit);
     UI.bumpMoney();
     Tutorial.notifyPaid();
-    if (crit) Sound.play('reward');
-    else if (settings.incomeSound) Sound.play('coin');
+    if (crit) Sound.play('reward', 'crit');
+    else Sound.play('coin', 'income');
     if (zone === 'hospital') Office.spawnHospitalIncome(state, viewWard);
     else if (zone === 'office') Office.spawnIncome(state, viewFloor);
     else if (zone === 'town') Office.spawnTownIncome(state);
@@ -313,21 +323,39 @@ window.LL = window.LL || {};
     handleHospitalEvents(LL.Hospital.tick(state, cycles));
   }
 
-  // 병원 이벤트: 응급 환자가 왔다 / 놓쳤다
+  // 병원 이벤트: 응급 환자가 줄 섬 / 응급팀이 자동 치료 / 외래 진료로 등급 상승
+  // 다른 탭을 보고 있을 때 이벤트가 오면 탭 제목에 표시 (돌아오면 원래대로)
+  const BASE_TITLE = document.title;
+  function markTabTitle(text) {
+    if (document.hidden) document.title = text + ' · ' + BASE_TITLE;
+  }
   function handleHospitalEvents(events) {
+    let important = false;
     events.forEach(function (ev) {
       if (ev.type === 'emergency') {
         UI.toast('🚑 응급 환자: ' + ev.name + ' (오른쪽 위를 눌러요)', 'error');
-        Sound.play('click');
-      } else if (ev.type === 'emergMiss') {
-        UI.toast(ev.name + '가 다른 병원으로 갔어요', 'error');
+        Sound.play('siren', 'alert');
+        markTabTitle('🚑 응급 환자!');
+        important = true;
+      } else if (ev.type === 'autoTreat') {
+        UI.toast('🚑 응급팀이 ' + ev.name + '를 치료했어요 · 신뢰도 +' + ev.trust + ' · +' + UI.fmt(ev.money), 'ok');
+        UI.bumpMoney();
+        if (ev.rankUp >= 0) queueHospitalRankUp(ev.rankUp);
+        important = true;
+      } else if (ev.type === 'hospRank') {
+        queueHospitalRankUp(ev.rank);
+        important = true;
       }
     });
-    if (events.length) saveNow();
+    if (important) saveNow();
+  }
+  function queueHospitalRankUp(rank) {
+    Sound.play('expand', 'auto');
+    modalQueue.push(function () { UI.showHospitalRankUp(state, rank); });
   }
   // 응급 환자 창: 치료하기 / 보내기
   function openEmergency() {
-    if (!running || !state.hospital || !state.hospital.emerg) return;
+    if (!running || !LL.Hospital.queue(state).length) return;
     Sound.play('click');
     UI.showEmergency(state, function () { finishEmergency(LL.Hospital.treat(state)); },
       function () { finishEmergency(LL.Hospital.transfer(state)); });
@@ -337,7 +365,9 @@ window.LL = window.LL || {};
     UI.toast(res.message + (res.money ? ' · +' + UI.fmt(res.money) : ''), 'ok');
     if (res.money) { UI.floatText('+' + UI.fmt(res.money), true); UI.bumpMoney(); }
     Sound.play('reward');
-    if (res.rankUp >= 0) { Sound.play('expand'); modalQueue.push(function () { UI.showHospitalRankUp(state, res.rankUp); }); }
+    if (res.rankUp >= 0) queueHospitalRankUp(res.rankUp);
+    // 기다리는 환자가 더 있으면 다음 환자 창을 이어서 띄움
+    if (LL.Hospital.queue(state).length) modalQueue.push(openEmergency);
     saveNow();
   }
 
@@ -348,21 +378,22 @@ window.LL = window.LL || {};
         const p = ev.project;
         UI.toast('프로젝트 완료! "' + p.title + '" +' + UI.fmt(p.reward) + ' · 평판 +' + p.rep, 'ok');
         UI.floatText('+' + UI.fmt(p.reward), true);
-        Sound.play('reward');
+        Sound.play('reward', 'auto');
         Office.celebrate('offline', state);
       } else if (ev.type === 'fail') {
         UI.toast('기한 초과로 "' + ev.project.title + '" 프로젝트에 실패했어요', 'error');
-        Sound.play('error');
+        Sound.play('error', 'auto');
       } else if (ev.type === 'eventCard') {
         UI.toast('✉ 이벤트: ' + ev.event.title + ' (오른쪽 위를 눌러요)', 'ok');
-        Sound.play('click');
+        Sound.play('event', 'alert');
+        markTabTitle('✉ 이벤트!');
       } else if (ev.type === 'autoAccept') {
         UI.toast('자동 수락: "' + ev.project.title + '"', 'ok');
       } else if (ev.type === 'levelUp') {
         UI.toast('직원 레벨 업! ×' + ev.count + ' · 수익 +' + ev.count, 'ok');
-        Sound.play('upgrade');
+        Sound.play('upgrade', 'auto');
       } else if (ev.type === 'rankUp') {
-        Sound.play('expand');
+        Sound.play('expand', 'auto');
         modalQueue.push(function () { UI.showRankUp(state, ev.rank); });
       }
     });
@@ -552,20 +583,44 @@ window.LL = window.LL || {};
     saveNow();
   }
 
+  // 설정 창 (오디오 · 게임 · 저장 탭)
   function openSettings() {
-    UI.showSettings(settings, function (st) {
-      applySettings(st);
-      Save.saveSettings(st);
-    }, function () {
+    UI.showSettings(settings, {
+      onChange: function (st) {
+        applySettings(st);
+        Save.saveSettings(st);
+      },
       // 튜토리얼 다시 보기: 진행 기록은 그대로 두고 처음부터 보여 줌
-      UI.closeSheet && UI.closeSheet();
-      Tutorial.startReplay();
-    }, function () {
+      onReplay: function () {
+        UI.closeSheet && UI.closeSheet();
+        Tutorial.startReplay();
+      },
+      // 지금 저장
+      onSaveNow: function () {
+        if (!running) return;
+        saveNow();
+        UI.toast('저장했어요', 'ok');
+      },
       // 저장 코드 복사: 지금 상태를 먼저 저장한 뒤 코드로 바꿈
-      saveNow();
-      UI.showSaveCode(Save.exportCode(state));
-    }, function () {
-      UI.showImport(importSave);
+      onExport: function () {
+        saveNow();
+        UI.showSaveCode(Save.exportCode(state));
+      },
+      // 파일로 내보내기: 저장 코드를 .txt 파일로 내려받음
+      onFile: function () {
+        saveNow();
+        const d = new Date();
+        const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const ok = UI.downloadText('little-loop-save-' + day + '.txt', Save.exportCode(state));
+        UI.toast(ok ? '저장 파일을 내려받았어요' : '이 화면에서는 파일을 받을 수 없어요. 저장 코드 복사를 써 주세요', ok ? 'ok' : 'error');
+      },
+      onImport: function () {
+        UI.showImport(importSave);
+      },
+      // 설정 창에 보여 줄 정보
+      info: function () {
+        return { cycle: E.getCycleSeconds(state), lastSaved: running ? state.lastSaved : 0, version: LL.GAME_VERSION || '' };
+      }
     });
   }
 

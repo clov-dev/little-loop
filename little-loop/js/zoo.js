@@ -3,7 +3,8 @@
    - 회사가 대기업이 되면 동물원이 열려요 (돈으로 사지 않음)
    - 보석(💎)은 업적과 반기 결산으로 얻어요
    - 동물원에서 💎 또는 큰 돈으로 펫을 뽑아요 (S·A·B·C 등급)
-   - 같은 펫이 또 나오면 그 펫의 레벨이 올라요 (최대 Lv.5)
+   - 같은 펫이 또 나오면 강화 +1 (최대 +5). 낮은 등급일수록 강화로 많이 세져서
+     C등급도 +5까지 키우면 S등급 못지않게 쓸 수 있어요
    - 펫은 한 마리만 데리고 다닐 수 있고, 그 펫의 효과만 적용돼요
    화면(DOM)은 건드리지 않고 상태만 바꿉니다.
    ========================================================= */
@@ -18,9 +19,14 @@ window.LL = window.LL || {};
     GEM_COST: 30,          // 보석 뽑기 1번
     MONEY_CYCLES: 150,     // 돈 뽑기 = 한 번의 수익 × 150 (약 15~20분 수익)
     MONEY_MIN: 500000,     // 돈 뽑기 최소 비용
-    MAX_LEVEL: 5,          // 펫 최대 레벨 (같은 펫이 나오면 +1)
-    LEVEL_STEP: 0.25       // 레벨마다 효과 +25% (Lv.5 = 2배)
+    MAX_LEVEL: 6,          // 펫 레벨 1~6 = 화면에선 +0 ~ +5 (같은 펫이 나오면 +1)
+    // 강화 1번마다 효과가 기본값의 몇 %씩 늘어나는지 (등급이 낮을수록 많이)
+    //   +5일 때: S 2.25배 · A 2.75배 · B 3.5배 · C 5배
+    STAR_STEP: { S: 0.25, A: 0.35, B: 0.5, C: 0.8 }
   };
+  // 화면에 보이는 강화 수치 (+0 ~ +5)
+  function stars(level) { return Math.max(0, (level || 1) - 1); }
+  function starText(level) { const n = stars(level); return n > 0 ? '+' + n : ''; }
 
   // 등급: 확률과 색
   const GRADES = {
@@ -65,7 +71,7 @@ window.LL = window.LL || {};
   function petValue(id, level) {
     const p = findPet(id);
     if (!p) return 0;
-    return EFFECTS[p.effect][p.grade] * (1 + CFG.LEVEL_STEP * ((level || 1) - 1));
+    return EFFECTS[p.effect][p.grade] * (1 + CFG.STAR_STEP[p.grade] * stars(level));
   }
   // 데리고 있는 펫이 주는 효과 (type이 다르면 0)
   function bonus(s, type) {
@@ -118,7 +124,7 @@ window.LL = window.LL || {};
     const before = s.pets[pet.id] || 0;
     const maxed = before >= CFG.MAX_LEVEL;
     if (!maxed) s.pets[pet.id] = before + 1;
-    else s.gems += 10; // 이미 최대 레벨이면 💎 10개로 돌려줌
+    else s.gems += 10; // 이미 +5면 💎 10개로 돌려줌
     s.zooPulls = (s.zooPulls || 0) + 1;
     if (!s.pet) s.pet = pet.id; // 처음 뽑은 펫은 바로 데리고 다님
     return { ok: true, pet: pet, level: s.pets[pet.id], isNew: before === 0, maxed: maxed };
@@ -133,6 +139,7 @@ window.LL = window.LL || {};
   LL.Zoo = {
     CFG: CFG, GRADES: GRADES, GRADE_IDS: GRADE_IDS, EFFECTS: EFFECTS, PETS: PETS, PET_IDS: PET_IDS,
     findPet: findPet, unlocked: unlocked, petValue: petValue, bonus: bonus, effectText: effectText,
+    stars: stars, starText: starText,
     moneyCost: moneyCost, pull: pull, equip: equip
   };
 })(window.LL);

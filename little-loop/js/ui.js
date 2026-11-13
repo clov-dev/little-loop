@@ -734,11 +734,12 @@ window.LL = window.LL || {};
       const hprev = HR[hri].trust, hratio = hn ? (h.trust - hprev) / (hn.trust - hprev) : 1;
       const nextWardRank = Hc.WARD_RANKS[h.wards + 1];
       html += '<div class="rank-card"><div class="rank-name">' + HR[hri].name + ' · ' + h.wards + '병동</div>' +
-        '<div class="proj-team"><span>' + (hn ? hn.name + '까지 신뢰도 ' + h.trust + '/' + hn.trust : '최고 등급') + '</span>' +
+        '<div class="proj-team"><span>' + (hn ? hn.name + '까지 신뢰도 ' + Math.floor(h.trust) + '/' + hn.trust : '최고 등급') + '</span>' +
           '<span class="cond-bar"><div style="width:' + Math.min(100, hratio * 100).toFixed(1) + '%;background:#e8705f"></div></span></div>' +
         '<div class="proj-meta">병원 수익 +' + Math.round(hri * Hc.RANK_BONUS * 100) + '% · ' +
           (nextWardRank === undefined ? '병동 모두 열 수 있음' : (h.wards + 1) + '병동: ' + HR[nextWardRank].name + (hri >= nextWardRank ? ' ✓' : ' 필요')) + '</div>' +
-        '<div class="proj-meta">신뢰도는 <b>응급 환자</b>를 치료하면 올라요</div>' +
+        '<div class="proj-meta">신뢰도가 오르는 곳: <b>응급 환자</b> 직접 치료(100%) · <b>응급팀</b> 자동 치료(70%) · <b>외래 진료</b> 매주 +' + LL.Hospital.fmtTrust(LL.Hospital.outpatientPerWeek(state)) + '</div>' +
+        '<div class="proj-meta">응급팀 Lv.' + (h.team || 0) + ' · ' + LL.Hospital.teamText(h.team || 0) + ((h.team || 0) > 0 ? ' (신뢰도·돈 70%)' : '') + '</div>' +
         '<div class="proj-meta">한 번의 병원 수익 <b>+' + fmt(E.hospitalIncome(state)) + '</b> · 치료한 환자 ' + (h.treated || 0) + '명</div></div>';
       html += '<div class="mini-stats">' +
         '<div class="mini-stat"><span>의사</span><b>' + h.doctors + '명</b></div>' +
@@ -914,7 +915,7 @@ window.LL = window.LL || {};
     if (!state.zooFreeUsed) html += '<button type="button" class="proj-btn zoo-free" data-pull="free">무료 뽑기!</button>';
     html += '<button type="button" class="proj-btn" data-pull="gem"' + (state.gems >= Z.CFG.GEM_COST ? '' : ' disabled') + '>💎 ' + Z.CFG.GEM_COST + ' 뽑기</button>' +
       '<button type="button" class="proj-btn" data-pull="money"' + (state.money >= mc ? '' : ' disabled') + '>' + fmt(mc) + ' 뽑기</button></div>';
-    html += '<p class="sheet-hint">S 3% · A 12% · B 35% · C 50% · 같은 펫이 나오면 레벨 업 (최대 Lv.5)<br>펫은 한 마리만 데리고 다녀요</p>';
+    html += '<p class="sheet-hint">S 3% · A 12% · B 35% · C 50% · 같은 펫이 나오면 강화 +1 (최대 +5)<br>낮은 등급일수록 강화로 크게 세져요 (+5: C 5배 · B 3.5배 · A 2.75배 · S 2.25배)</p>';
     html += '<div class="pet-list">';
     Z.PETS.forEach(function (p) {
       const lv = state.pets[p.id] || 0;
@@ -923,7 +924,7 @@ window.LL = window.LL || {};
       html += '<div class="pet-card' + (lv ? '' : ' unknown') + (on ? ' on' : '') + '">' +
         '<span class="pet-grade" style="background:' + g.color + '">' + p.grade + '</span>' +
         (lv ? '<canvas width="16" height="16" data-icon="pet_' + p.id + '"></canvas>' : '<div class="pet-q">?</div>') +
-        '<b>' + (lv ? p.name + ' <small>Lv.' + lv + '</small>' : '???') + '</b>' +
+        '<b>' + (lv ? p.name + (Z.stars(lv) ? ' <small class="pet-star">' + Z.starText(lv) + '</small>' : '') : '???') + '</b>' +
         '<span>' + Z.EFFECTS[p.effect].name + (lv ? ' +' + Math.round(Z.petValue(p.id, lv) * 100) + (p.effect === 'offline' || p.effect === 'crit' ? '%p' : '%') : '') + '</span>' +
         (lv ? (on ? '<em>함께하는 중</em>' : '<button type="button" class="pet-equip" data-equip="' + p.id + '">데려가기</button>') : '') +
         '</div>';
@@ -935,9 +936,9 @@ window.LL = window.LL || {};
   // 뽑기 결과 창
   function showPetResult(state, res, onEquip) {
     const Z = LL.Zoo, p = res.pet, g = Z.GRADES[p.grade];
-    const line = res.maxed ? '이미 최대 레벨이라 💎 10개로 돌려받았어요' : (res.isNew ? '새 펫!' : '레벨 업! Lv.' + res.level);
+    const line = res.maxed ? '이미 +5라 💎 10개로 돌려받았어요' : (res.isNew ? '새 펫!' : '강화 성공! ' + p.name + ' ' + Z.starText(res.level));
     showModal({
-      title: p.grade + '등급 · ' + p.name,
+      title: p.grade + '등급 · ' + p.name + (Z.stars(state.pets[p.id]) ? ' ' + Z.starText(state.pets[p.id]) : ''),
       html: '<div class="pet-result" style="border-color:' + g.color + '"><canvas width="16" height="16" id="petResultIcon"></canvas></div>' +
         '<p class="settle-line"><b>' + line + '</b><br>' + Z.effectText(p.id, state.pets[p.id]) + '</p>',
       buttons: state.pet === p.id ? [{ label: '확인', cls: 'primary' }]
@@ -998,13 +999,15 @@ window.LL = window.LL || {};
   // ---------- 응급 환자 ----------
   function showEmergency(state, onTreat, onTransfer) {
     const Hs = LL.Hospital, h = state.hospital;
-    const c = h && h.emerg && Hs.findCase(h.emerg.id);
+    const c = Hs.firstCase(state);
     if (!c) return;
     const lv = Hs.LEVELS[c.level];
     const ok = Hs.canTreat(state, c);
+    const waiting = Hs.queue(state).length;
     showModal({
       title: '🚑 ' + c.name,
-      html: '<p class="event-text"><b>' + lv.name + '</b> · ' + h.emerg.left + '주 안에 치료해 주세요' +
+      html: '<p class="event-text"><b>' + lv.name + '</b> · 기다리는 환자 ' + waiting + '/' + Hs.CFG.QUEUE_MAX + '명' +
+        (waiting >= Hs.CFG.QUEUE_MAX ? '<br>줄이 꽉 차서 새 환자가 오지 않아요' : '') +
         (ok ? '' : '<br><span class="need-red">' + Hs.needText(state, c) + '</span>') + '</p>',
       buttons: [
         { label: '치료하기 · 신뢰도 +' + lv.trust + ' · 돈 +' + fmt(Hs.moneyFor(state, c)), cls: 'primary event-choice', disabled: !ok, onClick: onTreat },
@@ -1031,8 +1034,11 @@ window.LL = window.LL || {};
     const show = !!state.event;
     if (b.hidden === show) b.hidden = !show;
     const e = $('emergBtn');
-    const em = !!(state.hospital && state.hospital.emerg);
+    const n = LL.Hospital.queue(state).length;
+    const em = n > 0;
     if (e.hidden === em) e.hidden = !em;
+    const label = '🚑 응급 환자' + (n > 1 ? ' ' + n : '');
+    if (em && e.textContent !== label) e.textContent = label;
   }
   // 카드 창: 상황 한 줄 + 고를 것 2개 (각각 결과가 미리 보임)
   //   onChoose(번호)
@@ -1059,50 +1065,114 @@ window.LL = window.LL || {};
 
   // ---------- 설정창 ----------
   // settings: 현재 설정, onChange(새 설정): 바뀔 때마다 호출
-  function showSettings(settings, onChange, onReplay, onExport, onImport) {
+  // ---------- 설정 창: 오디오 · 게임 · 저장 탭 ----------
+  //   h: { onChange(새 설정), onReplay, onSaveNow, onExport, onFile, onImport, info() }
+  let settingsTab = 'audio';
+  function showSettings(settings, h, tab) {
+    if (tab) settingsTab = tab;
     const st = Object.assign({}, settings);
-    showModal({
-      title: '설정',
-      html:
-        '<div class="setting-list">' +
-          toggleRow('setSound', '효과음', st.sound) +
-          '<label class="setting-row" for="setVolume"><span>볼륨</span>' +
-            '<input type="range" id="setVolume" min="0" max="100" step="5" value="' + Math.round(st.volume * 100) + '">' +
-            '<b id="setVolumeText">' + Math.round(st.volume * 100) + '%</b></label>' +
-          toggleRow('setIncomeSound', '8초 수익 소리', st.incomeSound) +
-          toggleRow('setCompact', '숫자 줄여 쓰기 (1.2만)', st.compactNumbers) +
-          toggleRow('setSettlement', '결산 팝업', st.settlementPopup) +
-        '</div>',
-      buttons: [
-        { label: '튜토리얼 다시 보기', onClick: onReplay },
-        { label: '저장 코드 복사 (백업)', onClick: onExport },
-        { label: '저장 코드 불러오기', onClick: onImport },
-        { label: '닫기', cls: 'primary' }
-      ]
+    const info = h.info();
+    const TABS = [['audio', '오디오'], ['game', '게임'], ['save', '저장']];
+    let html = '<div class="sheet-tabs settings-tabs" role="tablist">' + TABS.map(function (t) {
+      return '<button type="button" role="tab" class="sheet-tab' + (settingsTab === t[0] ? ' active' : '') + '" data-stab="' + t[0] +
+        '" aria-selected="' + (settingsTab === t[0]) + '">' + t[1] + '</button>';
+    }).join('') + '</div><div class="setting-list compact">';
+    if (settingsTab === 'audio') {
+      html += toggleRow('setSound', '효과음 전체', st.sound) +
+        '<label class="setting-row" for="setVolume"><span>볼륨</span>' +
+          '<input type="range" id="setVolume" min="0" max="100" step="5" value="' + Math.round(st.volume * 100) + '">' +
+          '<b id="setVolumeText">' + Math.round(st.volume * 100) + '%</b></label>' +
+        toggleRow('setIncomeSound', '수익 소리 <small>' + info.cycle + '초마다 · 대박 포함</small>', st.incomeSound) +
+        toggleRow('setAlertOnly', '이벤트 소리만 듣기 <small>켜면 이벤트·응급 환자 소리만 나요</small>', st.alertOnly);
+    } else if (settingsTab === 'game') {
+      html += toggleRow('setCompact', '숫자 줄여 쓰기 (1.2만)', st.compactNumbers) +
+        toggleRow('setSettlement', '결산 팝업', st.settlementPopup) +
+        '<button type="button" class="menu-btn setting-act" data-act="replay">튜토리얼 다시 보기</button>' +
+        '<p class="setting-note">Little Loop ' + escapeHtml(info.version) + ' · 바뀐 점은 메뉴 → 새 소식</p>';
+    } else {
+      html += '<div class="setting-row"><span>마지막 저장</span><b id="lastSavedText">' + agoText(info.lastSaved) + '</b></div>' +
+        '<button type="button" class="menu-btn setting-act" data-act="saveNow">지금 저장</button>' +
+        '<button type="button" class="menu-btn setting-act" data-act="export">저장 코드 복사 (백업)</button>' +
+        '<button type="button" class="menu-btn setting-act" data-act="file">저장 코드를 파일로 받기 (.txt)</button>' +
+        '<button type="button" class="menu-btn setting-act" data-act="import">저장 코드 불러오기</button>' +
+        '<p class="setting-note">진행은 이 브라우저에 자동 저장돼요. 다른 기기로 옮기거나 백업할 때 저장 코드를 쓰세요.<br>파일은 메모장으로 열어 코드를 복사하면 돼요.</p>';
+    }
+    html += '</div>';
+    showModal({ title: '설정', html: html, buttons: [{ label: '닫기', cls: 'primary' }] });
+
+    // 탭 바꾸기
+    els.modal.querySelectorAll('[data-stab]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (LL.Sound) LL.Sound.play('click');
+        showSettings(st, h, b.getAttribute('data-stab'));
+      });
+    });
+    // 탭 안의 버튼들
+    els.modal.querySelectorAll('[data-act]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const act = b.getAttribute('data-act');
+        if (LL.Sound) LL.Sound.play('click');
+        if (act === 'replay') { hideModal(); h.onReplay(); }
+        else if (act === 'saveNow') { h.onSaveNow(); const t = $('lastSavedText'); if (t) t.textContent = agoText(h.info().lastSaved); }
+        else if (act === 'export') h.onExport();
+        else if (act === 'file') h.onFile();
+        else if (act === 'import') h.onImport();
+      });
     });
     function bindToggle(id, key) {
       const b = $(id);
+      if (!b) return;
       b.addEventListener('click', function () {
         st[key] = !st[key];
         b.textContent = st[key] ? '켜짐' : '꺼짐';
         b.classList.toggle('on', st[key]);
         b.setAttribute('aria-pressed', st[key]);
-        onChange(Object.assign({}, st));
-        if (LL.Sound) LL.Sound.play('click');
+        h.onChange(Object.assign({}, st));
+        if (!LL.Sound) return;
+        // 바꾼 결과를 바로 들려줌 (이벤트 소리만 듣기를 켜면 초인종)
+        if (st[key] && key === 'alertOnly') LL.Sound.play('event', 'alert');
+        else if (st[key] && key === 'incomeSound') LL.Sound.play('coin', 'income');
+        else LL.Sound.play('click');
       });
     }
     bindToggle('setSound', 'sound');
     bindToggle('setIncomeSound', 'incomeSound');
+    bindToggle('setAlertOnly', 'alertOnly');
     bindToggle('setCompact', 'compactNumbers');
     bindToggle('setSettlement', 'settlementPopup');
     const vol = $('setVolume');
-    vol.addEventListener('input', function () {
-      st.volume = Number(vol.value) / 100;
-      $('setVolumeText').textContent = vol.value + '%';
-      onChange(Object.assign({}, st));
-    });
-    // 손을 뗐을 때 바뀐 크기를 들려줌
-    vol.addEventListener('change', function () { if (LL.Sound) LL.Sound.play('coin'); });
+    if (vol) {
+      vol.addEventListener('input', function () {
+        st.volume = Number(vol.value) / 100;
+        $('setVolumeText').textContent = vol.value + '%';
+        h.onChange(Object.assign({}, st));
+      });
+      // 손을 뗐을 때 바뀐 크기를 들려줌
+      vol.addEventListener('change', function () { if (LL.Sound) LL.Sound.play('coin'); });
+    }
+  }
+  // "방금", "3분 전" 같은 글
+  function agoText(t) {
+    if (!t) return '아직 없음';
+    const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    if (sec < 5) return '방금';
+    if (sec < 60) return sec + '초 전';
+    if (sec < 3600) return Math.floor(sec / 60) + '분 전';
+    return Math.floor(sec / 3600) + '시간 전';
+  }
+  // 글을 .txt 파일로 내려받기. 막힌 환경이면 false
+  function downloadText(name, text) {
+    try {
+      const blob = new Blob([text], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      return true;
+    } catch (e) { return false; }
   }
   function toggleRow(id, label, on) {
     return '<div class="setting-row"><span>' + label + '</span>' +
@@ -1114,6 +1184,7 @@ window.LL = window.LL || {};
     fmt: fmt,
     setCompactNumbers: setCompactNumbers,
     showSettings: showSettings,
+    downloadText: downloadText,
     showEvent: showEvent,
     showPetResult: showPetResult,
     showSaveCode: showSaveCode,

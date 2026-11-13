@@ -961,6 +961,24 @@ window.LL = window.LL || {};
     if (level >= 3) { r(x + 26, y - 14, 1, 14, P.grayDark); box(x + 24, y - 14, 5, 6, '#cfe8f2'); }
   }
 
+  // 심전도 선: 평평 → 작은 언덕 → 위로 뾰족 → 아래로 살짝 → 평평. 왼쪽으로 흘러감
+  //   x, y: 화면 안쪽 왼쪽 위, w·h: 크기
+  //   올라갈 때 2칸, 내려올 때 3칸에 나눠 그려서 "△" 봉우리처럼 보이게 (한 칸에 몰면 + 모양이 됨)
+  const ECG = [0, 0, -1, -1, 0, 0, -2, -5, -1, 1, 2, 0, 0, 0, 0, 0];
+  function drawEcg(x, y, w, h, now) {
+    const base = y + h - 3;
+    const shift = Math.floor(now / 90);
+    let prev = null;
+    for (let i = 0; i < w; i++) {
+      const off = ECG[(i + shift) % ECG.length];
+      const py = base + off;
+      // 앞 점과 높이가 다르면 세로로 이어 줌 (뾰족한 선이 끊기지 않게)
+      if (prev !== null && prev !== py) r(x + i, Math.min(prev, py), 1, Math.abs(prev - py) + 1, HP.ecg);
+      else r(x + i, py, 1, 1, HP.ecg);
+      prev = py;
+    }
+  }
+
   // 아래쪽 두 방: 왼쪽 대기실(의자와 환자), 오른쪽 병실(침대와 모니터)
   function drawHospitalRooms(now, ward) {
     r(0, 141, W, 1, P.ol);
@@ -1007,8 +1025,7 @@ window.LL = window.LL || {};
     r(34, 167, 32, 1, HP.curtainDark);
     // 심박 모니터
     box(72, 150, 13, 10, '#1d2a2a');
-    const beat = Math.floor(now / 500) % 2;
-    r(74, 155, 9, 1, HP.ecg); if (beat) r(78, 152, 1, 3, HP.ecg);
+    drawEcg(73, 151, 11, 8, now);
     r(78, 160, 1, 10, P.grayDark);
     ctx.restore();
   }
@@ -1320,7 +1337,7 @@ window.LL = window.LL || {};
       box(lh.x + lh.w / 2 - 5, b.y - 9, 10, 9, P.paper);
       r(lh.x + lh.w / 2 - 1, b.y - 7, 2, 6, P.red); r(lh.x + lh.w / 2 - 3, b.y - 5, 6, 2, P.red);
       // 응급 환자가 있으면 구급차
-      if (h.emerg) {
+      if (h.queue && h.queue.length) {
         const ax = lh.x + 4, ay = lh.y + lh.h - 13;
         box(ax, ay, 14, 7, P.paper); r(ax + 9, ay + 1, 4, 3, P.skyLight); r(ax + 3, ay + 2, 3, 3, P.red);
         r(ax + 2, ay + 7, 3, 2, P.ol); r(ax + 9, ay + 7, 3, 2, P.ol);

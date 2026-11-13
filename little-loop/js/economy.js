@@ -267,7 +267,7 @@ window.LL = window.LL || {};
     const copy = Object.assign({}, s, { facilities: Object.assign({}, s.facilities), staffRoles: s.staffRoles.slice(), staffXp: (s.staffXp || []).slice(),
       hospital: s.hospital ? Object.assign({}, s.hospital) : null });
     const h = copy.hospital;
-    if (id === 'hospOpen') copy.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, trust: 0 };
+    if (id === 'hospOpen') copy.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, team: 0, trust: 0, queue: [] };
     else if (h && HOSPITAL_KEYS[id]) h[HOSPITAL_KEYS[id]] += 1;
     else if (id === 'hire') copy.employees += 1;
     else if (id === 'expand') copy.floors += 1;
@@ -444,7 +444,7 @@ window.LL = window.LL || {};
         locked: getHospitalRankIndex(s) < needRank,
         lockText: H.RANKS[needRank].name + ' 필요',
         lockHint: '응급 환자를 치료해 신뢰도를 쌓으세요',
-        progressText: ' · 신뢰도 ' + (h.trust || 0) + '/' + H.RANKS[needRank].trust,
+        progressText: ' · 신뢰도 ' + Math.floor(h.trust || 0) + '/' + H.RANKS[needRank].trust,
         done: false
       });
     }
@@ -454,10 +454,28 @@ window.LL = window.LL || {};
     });
   }
 
-  // 병원 업그레이드 카드 2개 (병원을 열어야 보임)
+  // 병원 업그레이드 카드 3개 (병원을 열어야 보임): 진료 장비 · 간호 교육 · 응급팀
   function getHospitalUpgrades(s) {
     const h = s.hospital;
     if (!h) return [];
+    return getHospitalBasicUpgrades(s).concat([getTeamUpgrade(s)]);
+  }
+  // 응급팀: 가벼운 응급 환자를 오자마자 자동 치료 (보상 70%)
+  function getTeamUpgrade(s) {
+    const Hs = LL.Hospital, lv = s.hospital.team || 0, cost = Hs.teamCost(s);
+    return withStatus(s, {
+      id: 'team', icon: 'hospital', group: 'hospital',
+      title: '응급팀', level: lv, maxLevel: Hs.TEAM_MAX,
+      name: '응급팀 Lv.' + (cost === null ? lv : lv + 1),
+      cost: cost || 0,
+      now: Hs.teamText(lv),
+      next: cost === null ? null : Hs.teamText(lv + 1),
+      effect: cost === null ? Hs.teamText(lv) + ' · 신뢰도·돈 70%' : Hs.teamText(lv + 1) + ' · 신뢰도·돈 70%',
+      done: cost === null, doneText: '최대 레벨'
+    });
+  }
+  function getHospitalBasicUpgrades(s) {
+    const h = s.hospital;
     return [
       ['equip', '진료 장비', H.EQUIP_COSTS, '의사당 +', H.EQUIP_BONUS],
       ['care', '간호 교육', H.CARE_COSTS, '간호사당 +', H.CARE_BONUS]
@@ -595,13 +613,22 @@ window.LL = window.LL || {};
       const gain = previewGain(s, id);
       s.money -= it.cost;
       if (id === 'hospOpen') {
-        s.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, trust: 0, emerg: null, nextEmergIn: 3, treated: 0 };
+        s.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, team: 0, trust: 0, queue: [], nextEmergIn: 3, treated: 0 };
         return ok('병원을 열었습니다! 첫 의사가 출근했어요');
       }
       s.hospital[HOSPITAL_KEYS[id]] += 1;
       if (id === 'ward') return ok(s.hospital.wards + '병동을 열었습니다! 의사를 뽑아 보세요');
       if (id === 'doctor') return ok(s.hospital.doctors + '번째 의사가 왔어요! 수익 +' + gain);
       return ok(s.hospital.nurses + '번째 간호사가 왔어요! 수익 +' + gain);
+    }
+    if (id === 'team') {
+      if (!s.hospital) return fail('병원을 먼저 열어 주세요');
+      const it = getTeamUpgrade(s);
+      if (it.done) return fail('응급팀은 이미 최대 레벨입니다');
+      if (s.money < it.cost) return lack(it.cost);
+      s.money -= it.cost;
+      s.hospital.team = (s.hospital.team || 0) + 1;
+      return ok('응급팀 Lv.' + s.hospital.team + '! ' + it.next);
     }
     if (id === 'equip' || id === 'care') {
       const it = getHospitalUpgrades(s).find(function (x) { return x.id === id; });

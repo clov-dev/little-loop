@@ -60,11 +60,30 @@ window.LL = window.LL || {};
     unlock: function () { seq([523, 659, 784, 1047], 0.08, 'triangle', 0.18); },
     expand: function () { seq([392, 523, 659, 784, 1047], 0.09, 'square', 0.08); tone(1047, 0.45, 0.4, 'triangle', 0.15); },
     error: function () { tone(220, 0, 0.09, 'square', 0.09); tone(165, 0.1, 0.14, 'square', 0.09); },
-    reward: function () { seq([784, 988, 1175, 1568], 0.06, 'square', 0.07); }
+    reward: function () { seq([784, 988, 1175, 1568], 0.06, 'square', 0.07); },
+    // 이벤트 카드 도착: "딩-동, 딩-동" 초인종 (다른 소리와 겹치지 않게 부드러운 사인파)
+    event: function () {
+      tone(1319, 0, 0.35, 'sine', 0.22); tone(988, 0.22, 0.5, 'sine', 0.22);
+      tone(1319, 0.7, 0.35, 'sine', 0.18); tone(988, 0.92, 0.6, 'sine', 0.18);
+    },
+    // 응급 환자 도착: 짧은 사이렌 (위아래로 두 번)
+    siren: function () {
+      tone(660, 0, 0.28, 'triangle', 0.16, 990); tone(990, 0.28, 0.28, 'triangle', 0.16, 660);
+      tone(660, 0.56, 0.28, 'triangle', 0.16, 990); tone(990, 0.84, 0.3, 'triangle', 0.14, 660);
+    }
   };
 
-  function play(name) {
+  // 소리 종류별 켜기/끄기 (설정 → 오디오)
+  //   ui: 버튼·구매  income: 수익  crit: 대박  auto: 진행(프로젝트 완료·레벨 업 등)  alert: 이벤트·응급 알림
+  const cats = { ui: true, income: true, crit: true, auto: true, alert: true };
+  function setCategories(o) {
+    Object.keys(cats).forEach(function (k) { if (typeof o[k] === 'boolean') cats[k] = o[k]; });
+  }
+
+  // name: 소리 이름, cat: 종류 (안 쓰면 'ui')
+  function play(name, cat) {
     if (!enabled || volume <= 0 || !SOUNDS[name]) return;
+    if (cats[cat || 'ui'] === false) return;
     try {
       if (!ensure()) return;
       SOUNDS[name]();
@@ -82,5 +101,5 @@ window.LL = window.LL || {};
     if (ac && ac.state === 'suspended') ac.resume();
   });
 
-  LL.Sound = { play: play, setEnabled: setEnabled, setVolume: setVolume };
+  LL.Sound = { play: play, setEnabled: setEnabled, setVolume: setVolume, setCategories: setCategories };
 })(window.LL);

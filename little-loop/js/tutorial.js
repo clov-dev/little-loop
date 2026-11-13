@@ -102,13 +102,13 @@ window.LL = window.LL || {};
     },
     {
       id: 'emergency', target: '#emergBtn', below: true,
-      text: '응급 환자! 눌러서 치료하면 신뢰도를 얻어요. 신뢰도가 쌓이면 병원 등급 ↑ → 새 병동',
-      when: function (s) { return !!(s.hospital && s.hospital.emerg); },
-      done: function (s) { return !(s.hospital && s.hospital.emerg); }
+      text: '응급 환자! 눌러서 치료하면 신뢰도를 얻어요. 3명까지 기다려 주니 천천히 와도 돼요. 신뢰도가 쌓이면 병원 등급 ↑ → 새 병동',
+      when: function (s) { return !!(s.hospital && s.hospital.queue && s.hospital.queue.length); },
+      done: function (s) { return !(s.hospital && s.hospital.queue && s.hospital.queue.length); }
     },
     {
       id: 'wardLock', target: '#btn-hire',
-      text: '다음 병동은 병원 등급이 필요해요. 응급 환자를 치료해 신뢰도를 모으세요!',
+      text: '다음 병동은 병원 등급이 필요해요. 응급 환자 치료와 간호사의 외래 진료로 신뢰도를 모으세요!',
       when: function (s) { const m = LL.Economy.getMainItem(s); return m.id === 'ward' && m.status === 'locked'; }
     },
     {

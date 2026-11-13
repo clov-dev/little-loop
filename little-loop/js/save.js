@@ -16,7 +16,8 @@ window.LL = window.LL || {};
   const DEFAULT_SETTINGS = {
     sound: true,           // 효과음 켜기
     volume: 0.6,           // 볼륨 0 ~ 1
-    incomeSound: true,     // 8초마다 돈 소리
+    incomeSound: true,     // 수익 소리 (주기마다 동전 소리 + 대박 소리)
+    alertOnly: false,      // 이벤트 소리만 듣기 (켜면 이벤트·응급 환자 소리만 남음)
     compactNumbers: false, // 큰 숫자를 "1.2만"처럼 줄여 쓰기
     settlementPopup: true, // 결산을 팝업으로 보여 주기 (끄면 알림만)
     newsSeen: 0            // 마지막으로 본 새 소식 번호
@@ -184,15 +185,16 @@ window.LL = window.LL || {};
         wards: wards, doctors: doctors,
         nurses: clamp(hr.nurses, 0, doctors * 5),
         equip: clamp(hr.equip, 0, 5), care: clamp(hr.care, 0, 5),
-        trust: Math.max(0, Math.floor(num(hr.trust, 0))),
+        team: clamp(hr.team, 0, 3),
+        trust: Math.max(0, Math.round(num(hr.trust, 0) * 100) / 100), // 외래 진료 때문에 소수도 저장
         nextEmergIn: clamp(hr.nextEmergIn === undefined ? 3 : hr.nextEmergIn, 1, 20),
         treated: Math.max(0, Math.floor(num(hr.treated, 0))),
-        emerg: null
+        queue: []
       };
-      // 응급 환자: 아는 환자만
-      if (hr.emerg && LL.Hospital && LL.Hospital.findCase(String(hr.emerg.id))) {
-        s.hospital.emerg = { id: String(hr.emerg.id), left: clamp(hr.emerg.left, 1, 20) };
-      }
+      // 기다리는 응급 환자 (최대 3명, 아는 환자만). 예전 저장의 emerg 한 명도 줄로 옮김
+      const known = function (e) { return e && LL.Hospital && LL.Hospital.findCase(String(e.id)); };
+      const list = Array.isArray(hr.queue) ? hr.queue : (hr.emerg ? [hr.emerg] : []);
+      s.hospital.queue = list.filter(known).slice(0, 3).map(function (e) { return { id: String(e.id) }; });
     } else s.hospital = null;
     // 보석·펫. 💎이 없던 예전 저장은 이미 깬 업적만큼 💎을 한 번에 줌
     if (raw.gems === undefined && LL.Company) {
@@ -289,7 +291,9 @@ window.LL = window.LL || {};
       const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
       if (raw && typeof raw === 'object') {
         if (typeof raw.sound === 'boolean') out.sound = raw.sound;
-        if (typeof raw.incomeSound === 'boolean') out.incomeSound = raw.incomeSound;
+        ['incomeSound', 'alertOnly'].forEach(function (k) {
+          if (typeof raw[k] === 'boolean') out[k] = raw[k];
+        });
         if (typeof raw.compactNumbers === 'boolean') out.compactNumbers = raw.compactNumbers;
         if (typeof raw.settlementPopup === 'boolean') out.settlementPopup = raw.settlementPopup;
         out.volume = Math.max(0, Math.min(1, num(raw.volume, out.volume)));

@@ -383,6 +383,12 @@ window.LL = window.LL || {};
   ];
   function findEvent(id) { return EVENTS.find(function (e) { return e.id === id; }) || null; }
 
+  // 대기업(최고 등급)이 되면 평판을 더 쓸 곳이 없어서, 이벤트의 평판 보상은 💎로 바꿔 줌 (평판 3 → 💎 1)
+  function repAsGems(s, c) {
+    if (!c.rep || E.getRankIndex(s) < E.CONFIG.RANKS.length - 1) return 0;
+    return Math.ceil(c.rep / 3);
+  }
+
   // 효과 → 화면에 보일 짧은 글 ("돈 +1,200 · 컨디션 -15")
   function choiceText(s, c, fmt) {
     const f = fmt || function (n) { return String(n); };
@@ -390,7 +396,9 @@ window.LL = window.LL || {};
     const parts = [];
     if (c.money) parts.push('돈 ' + (c.money > 0 ? '+' : '-') + f(round10(inc * Math.abs(c.money))));
     if (c.cond) parts.push('컨디션 ' + (c.cond > 0 ? '+' : '') + c.cond);
-    if (c.rep) parts.push('평판 +' + c.rep);
+    const gems = repAsGems(s, c);
+    if (gems) parts.push('💎 +' + gems);
+    else if (c.rep) parts.push('평판 +' + c.rep);
     if (c.proj) parts.push('프로젝트 ' + (c.proj > 0 ? '+' : '') + Math.round(c.proj * 100) + '%');
     if (c.xp) parts.push('직원 경험치 +' + c.xp + '주');
     if (c.offer) parts.push('큰 단기 의뢰 (보상 ×1.5)');
@@ -434,7 +442,9 @@ window.LL = window.LL || {};
     if (c.money > 0) earn(s, round10(inc * c.money));
     if (c.money < 0) s.money -= cost;
     if (c.cond) s.condition = Math.max(0, Math.min(100, s.condition + c.cond));
-    if (c.rep) s.reputation += c.rep;
+    const gems = repAsGems(s, c);
+    if (gems) s.gems = (s.gems || 0) + gems;
+    else if (c.rep) s.reputation += c.rep;
     s.projects.active.forEach(function (p) {
       if (c.proj) p.done = Math.max(0, Math.min(p.work - 1, p.done + p.work * c.proj));
       if (c.cut) p.reward = round10(p.reward * (1 - c.cut));
