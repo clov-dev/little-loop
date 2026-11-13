@@ -193,10 +193,10 @@ window.LL = window.LL || {};
   }
 
   // ---------- 외주: 남는 돈으로 프로젝트 앞당기기 ----------
-  //   비용 = 한 번의 수익 × 걸리는 주 수 × 0.4 × 2^(쓴 횟수) → 쓸수록 두 배씩 비싸짐
+  //   비용 = 한 번의 수익 × 걸리는 주 수 × 0.4 × 1.5^(쓴 횟수) (기존 2배 폭증에서 1.5배로 완화, QA 패치)
   //   평판은 여전히 프로젝트를 끝내야만 얻음 (돈만으로 등급을 사지 못하게)
   function outsourceCost(s, p) {
-    return round10(E.getIncomePerCycle(s) * (p.weeks || 24) * 0.4 * Math.pow(2, p.outs || 0));
+    return round10(E.getIncomePerCycle(s) * (p.weeks || 24) * 0.4 * Math.pow(1.5, p.outs || 0));
   }
   function canOutsource(s, p) {
     return (p.outs || 0) < CFG.OUTSOURCE_MAX && p.done < p.work && s.money >= outsourceCost(s, p);

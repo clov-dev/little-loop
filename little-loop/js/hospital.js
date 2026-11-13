@@ -165,8 +165,11 @@ window.LL = window.LL || {};
     const c = firstCase(s);
     if (!c) return { ok: false, message: '기다리는 환자가 없어요' };
     h.queue.shift();
+    // 환자 이송 협력비 지급 (병원 1회 수익의 80% 지원으로 박탈감 완화, QA 패치)
+    const money = Math.max(100, Math.round(E.hospitalIncome(s) * 0.8 / 10) * 10);
+    LL.Company.earn(s, money);
     const rankUp = addTrust(s, CFG.TRANSFER_TRUST);
-    return { ok: true, message: c.name + '를 큰 병원으로 보냈어요. 신뢰도 +' + CFG.TRANSFER_TRUST, rankUp: rankUp };
+    return { ok: true, message: c.name + '를 큰 병원으로 보냈어요. 신뢰도 +' + CFG.TRANSFER_TRUST, money: money, rankUp: rankUp };
   }
 
   // 응급팀 업그레이드 카드 정보
