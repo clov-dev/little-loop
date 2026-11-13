@@ -1455,6 +1455,125 @@ window.LL = window.LL || {};
     drawParticles(dt);
   }
 
+  // ---------- 시작 화면 그림 (180×320, 노을 진 마을) ----------
+  //   위쪽 하늘에는 제목 글자가 HTML로 올라가므로 비워 둠
+  //   별·창문 불빛이 반짝이고, 직원과 펫이 길을 걷고, 차가 지나감
+  const TITLE_SKY = [
+    ['#2b2350', 0], ['#3a2c5f', 46], ['#4d3670', 92], ['#6e4277', 128], ['#9a5279', 156],
+    ['#c9677a', 178], ['#e8876f', 196], ['#f4ad6b', 210], ['#f7cf7a', 222]
+  ];
+  // 별 자리 (매번 같은 자리에 오도록 계산으로 만듦)
+  const TITLE_STARS = [];
+  for (let i = 0; i < 46; i++) {
+    TITLE_STARS.push({ x: Math.floor((Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 176) + 2,
+      y: Math.floor((Math.sin(i * 78.233) * 12543.123 % 1 + 1) % 1 * 150) + 4, big: i % 9 === 0 });
+  }
+  // 길을 걷는 사람들: x 위치, 방향, 생김새, 속도
+  const titleWalkers = [
+    { x: 20, dir: 1, look: 0, speed: 9 },
+    { x: 120, dir: -1, look: 4, speed: 7 },
+    { x: 70, dir: 1, look: 5, speed: 8, pet: 'dog' }
+  ];
+  function titleWalker(x, foot, look, step, dir) {
+    const s = STAFF[look];
+    // 다리 (번갈아 앞뒤로)
+    r(x - 3, foot - 5, 2, 5, P.ol); r(x + 1, foot - 5, 2, 5, P.ol);
+    if (step) { r(x - 4, foot - 1, 2, 1, P.ol); r(x + 2, foot - 2, 2, 1, P.ol); }
+    else { r(x - 2, foot - 2, 2, 1, P.ol); r(x + 1, foot - 1, 2, 1, P.ol); }
+    // 몸통
+    r(x - 4, foot - 11, 8, 7, P.ol); r(x - 3, foot - 10, 6, 5, s.shirt);
+    if (s.tie) r(x - 1 + dir, foot - 10, 1, 4, s.tie);
+    // 머리
+    r(x - 4, foot - 18, 8, 8, P.ol); r(x - 3, foot - 17, 6, 6, P.skin);
+    r(x - 3, foot - 17, 6, 2, s.hair);
+    if (s.style === 'long' || s.style === 'bob') r(x - 3 - (dir > 0 ? 0 : -5), foot - 15, 1, 3, s.hair);
+    r(x + (dir > 0 ? 1 : -2), foot - 14, 1, 1, P.ol); // 눈 (걷는 쪽을 봄)
+  }
+  function renderTitle(canvas, now, dt) {
+    const prev = ctx;
+    ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const TW = 180, TH = 320;
+    // 1) 하늘: 위는 밤, 아래로 갈수록 노을. 경계는 체크무늬로 섞음
+    TITLE_SKY.forEach(function (b, i) {
+      const end = i + 1 < TITLE_SKY.length ? TITLE_SKY[i + 1][1] : 252;
+      r(0, b[1], TW, end - b[1], b[0]);
+      if (i + 1 < TITLE_SKY.length) for (let x = 0; x < TW; x += 4) r(x + (i % 2) * 2, end - 1, 2, 1, b[0]);
+    });
+    // 2) 별 (몇 개씩 번갈아 반짝)
+    TITLE_STARS.forEach(function (st, i) {
+      if ((i + Math.floor(now / 450)) % 6 === 0) return;
+      r(st.x, st.y, 1, 1, st.y < 90 ? P.cream : '#f6c9b8');
+      if (st.big && (i + Math.floor(now / 700)) % 3 === 0) { r(st.x - 1, st.y, 3, 1, P.yellowLight); r(st.x, st.y - 1, 1, 3, P.yellowLight); }
+    });
+    // 3) 달
+    disc(150, 150, 9, '#f6c98a'); disc(150, 150, 8, P.yellowLight); disc(147, 147, 2, '#f6dc94'); disc(153, 153, 1, '#f6dc94');
+    // 4) 먼 빌딩 실루엣
+    const far = [[0, 22, 40], [20, 16, 28], [34, 20, 50], [52, 14, 34], [64, 22, 44], [84, 18, 30], [100, 24, 52], [122, 16, 36], [136, 22, 46], [156, 26, 38]];
+    far.forEach(function (f, i) {
+      const top = 252 - f[2] - 6;
+      r(f[0], top, f[1], 252 - top, '#5a3f6b');
+      for (let wy = top + 4; wy < 246; wy += 7) for (let wx = f[0] + 3; wx < f[0] + f[1] - 3; wx += 5) {
+        if ((wx * 7 + wy * 3 + i + Math.floor(now / 2000)) % 5 === 0) r(wx, wy, 2, 2, '#f7cf7a');
+      }
+    });
+    // 5) 우리 마을: 왼쪽 오피스(5층) · 가운데 동물원 · 오른쪽 병원
+    const ob = building(30, 252, 5, '#d9a066', '#b97d47', P.woodDark, now, true);
+    box(ob.x + 12, ob.y - 8, 16, 7, P.yellow);                       // 옥상 간판
+    r(ob.x + 15, ob.y - 6, 2, 3, P.ol); r(ob.x + 15, ob.y - 4, 4, 1, P.ol); r(ob.x + 21, ob.y - 6, 2, 3, P.ol); r(ob.x + 21, ob.y - 4, 4, 1, P.ol);
+    const hb = building(150, 252, 3, P.paper, '#c3e0d8', '#7cc0ad', now, true);
+    box(150 - 5, hb.y - 9, 10, 9, P.paper);
+    r(150 - 1, hb.y - 7, 2, 6, P.red); r(150 - 3, hb.y - 5, 6, 2, P.red);
+    // 동물원 마당
+    r(52, 232, 76, 20, P.ol); r(53, 233, 74, 19, '#9cc46a');
+    for (let fx = 53; fx < 127; fx += 5) r(fx, 233, 2, 5, P.woodLight);
+    r(53, 235, 74, 1, P.woodDark);
+    disc(64, 222, 9, P.leafDark); disc(64, 221, 8, P.leaf); disc(61, 218, 3, P.leafLight); r(63, 229, 3, 6, P.woodDark);
+    disc(118, 224, 7, P.leafDark); disc(118, 223, 6, P.leafLight); r(117, 229, 3, 5, P.woodDark);
+    const bob = Math.floor(now / 500) % 2;
+    drawAnimal('rabbit', 74, 237 + bob);
+    drawAnimal('tiger', 90, 237 + (1 - bob));
+    drawAnimal('sheep', 106, 237 + bob);
+    // 6) 인도와 가로등
+    r(0, 252, TW, 1, P.ol); r(0, 253, TW, 10, '#d6cdb9');
+    for (let x = 0; x < TW; x += 12) r(x, 257, 1, 6, '#c4b9a3');
+    [10, 90, 170].forEach(function (lx) {
+      ctx.globalAlpha = 0.25 + 0.05 * (Math.floor(now / 600) % 2);
+      disc(lx, 226, 9, P.yellowLight);
+      ctx.globalAlpha = 1;
+      r(lx - 1, 226, 2, 36, P.ol);
+      box(lx - 3, 222, 6, 5, P.yellowLight);
+    });
+    // 7) 걷는 사람과 펫 (화면 밖으로 나가면 반대편에서 다시 들어옴)
+    titleWalkers.forEach(function (w) {
+      w.x += w.dir * w.speed * dt;
+      if (w.x > TW + 12) w.x = -12;
+      if (w.x < -12) w.x = TW + 12;
+      const step = Math.floor(now / 220 + w.speed) % 2;
+      titleWalker(Math.round(w.x), 262, w.look, step, w.dir);
+      if (w.pet) {
+        const px = Math.round(w.x - w.dir * 14);
+        drawAnimal(w.pet, px - 8, 249 + step);
+      }
+    });
+    // 8) 찻길과 지나가는 차
+    r(0, 263, TW, 1, P.ol); r(0, 264, TW, 28, '#5b5260');
+    for (let x = 4; x < TW; x += 16) r(x, 277, 8, 2, '#f2e3b8');
+    const carX = Math.round((now / 35) % (TW + 60)) - 30;
+    box(carX, 269, 22, 8, P.red); r(carX + 4, 266, 12, 4, P.ol); r(carX + 5, 267, 10, 3, P.skyLight);
+    r(carX + 3, 276, 4, 3, P.ol); r(carX + 15, 276, 4, 3, P.ol); r(carX + 21, 271, 1, 2, P.yellowLight);
+    const busX = TW + 40 - Math.round((now / 55) % (TW + 90));
+    box(busX, 280, 34, 10, P.yellow); for (let k = 0; k < 4; k++) r(busX + 3 + k * 8, 282, 5, 3, P.skyLight);
+    r(busX + 4, 289, 5, 3, P.ol); r(busX + 25, 289, 5, 3, P.ol);
+    // 9) 앞쪽 풀밭과 꽃
+    r(0, 292, TW, 1, P.ol); r(0, 293, TW, TH - 293, '#7fae55');
+    for (let y = 297; y < TH; y += 7) for (let x = (y % 14) ? 3 : 9; x < TW; x += 12) r(x, y, 1, 2, '#6a9a45');
+    [[14, 300, P.red], [40, 310, P.yellow], [150, 304, '#e79ab0'], [168, 314, P.yellow], [128, 312, P.cream]].forEach(function (f) {
+      r(f[0], f[1], 3, 3, f[2]); r(f[0] + 1, f[1] + 1, 1, 1, P.yellowLight);
+    });
+    ctx = prev;
+  }
+
   function init(canvas) {
     ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
@@ -1602,7 +1721,7 @@ window.LL = window.LL || {};
 
   LL.Office = {
     W: W, H: H,
-    init: init,
+    renderTitle: renderTitle, init: init,
     render: render,
     renderHospital: renderHospital,
     renderZoo: renderZoo,

@@ -1113,3 +1113,40 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .setting-row small { display: block; font-size: 2.3cqw; color: var(--wood-dark); font-weight: 700; }
 .setting-list.compact { gap: 1.3cqw; }
 .setting-list.compact .setting-row { padding-top: 1.2cqw; padding-bottom: 1.2cqw; }
+
+/* ===== 시작 화면: 픽셀 마을 그림 위에 제목, 아무 곳이나 누르면 시작 ===== */
+.overlay.title-screen { background: #2b2350; cursor: pointer; display: none; }
+.overlay.title-screen.show { display: block; }
+#titleCanvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  image-rendering: pixelated; object-fit: cover;
+}
+.title-top {
+  position: absolute; left: 0; right: 0; top: 13%;
+  display: flex; flex-direction: column; align-items: center; gap: 2.4cqw;
+  pointer-events: none; text-align: center;
+}
+/* 진한 밤하늘에서도 보이게: 진한 테두리 + 아래로 산호색 두께 + 다시 진한 그림자 */
+.title-screen .title { font-size: 15cqw; -webkit-text-stroke: 2.4cqw var(--ol); text-shadow: 0 1.6cqw 0 #e8705f, 0 2.8cqw 0 var(--ol), 0 0 6cqw rgba(247, 207, 122, 0.45); }
+.title-screen .subtitle {
+  color: var(--cream); font-size: 3.5cqw; font-weight: 800;
+  padding: 1.2cqw 3.6cqw; background: rgba(43, 33, 27, 0.72); border-radius: 4cqw;
+}
+.tap-start {
+  position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%);
+  padding: 2.2cqw 6cqw; border: 0.7cqw solid var(--ol); border-radius: 5cqw;
+  background: var(--cream); color: var(--ol); font: inherit; font-size: 4.2cqw; font-weight: 900;
+  box-shadow: 0 1cqw 0 var(--ol); white-space: nowrap; cursor: pointer;
+  animation: tapBlink 1.2s steps(2) infinite;
+}
+@keyframes tapBlink { 50% { opacity: 0.45; } }
+.title-note {
+  position: absolute; left: 0; right: 0; bottom: 2.4%;
+  text-align: center; font-size: 2.6cqw; font-weight: 700; color: #f6ead0;
+  text-shadow: 0 0.4cqw 0 rgba(0, 0, 0, 0.5); pointer-events: none;
+}
+.title-ver {
+  position: absolute; right: 3cqw; bottom: 2.4%;
+  font-size: 2.4cqw; font-weight: 800; color: #f6ead0; opacity: 0.8; pointer-events: none;
+}
+.setting-act.danger { color: #8f2f20; }

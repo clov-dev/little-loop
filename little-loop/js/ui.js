@@ -49,7 +49,7 @@ window.LL = window.LL || {};
       sheetTabs: $('sheetTabs'), sheetBody: $('sheetBody'),
       upgradeBadge: $('upgradeBadge'),
       toast: $('toast'), startOverlay: $('startOverlay'), startBtn: $('startBtn'),
-      newGameBtn: $('newGameBtn'), startNote: $('startNote'),
+      startNote: $('startNote'), titleCanvas: $('titleCanvas'),
       modalOverlay: $('modalOverlay'), modal: $('modal'), goal: $('goalText')
     };
 
@@ -57,7 +57,6 @@ window.LL = window.LL || {};
     LL.Office.drawIcon($('iconCoin'), 'coin');
     LL.Office.drawIcon($('iconStaff'), 'staff');
     LL.Office.drawIcon($('iconGear'), 'gear');
-    LL.Office.drawIcon($('logoIcon'), 'logo');
     LL.Office.drawIcon($('iconUpgrades'), 'upgrade');
     LL.Office.drawIcon($('iconCompany'), 'company');
     LL.Office.drawIcon($('iconGem'), 'gem');
@@ -135,8 +134,10 @@ window.LL = window.LL || {};
     });
     $('floorDown').addEventListener('click', function () { handlers.changeFloor(-1); });
     $('floorUp').addEventListener('click', function () { handlers.changeFloor(1); });
-    els.startBtn.addEventListener('click', function () { handlers.start(); });
-    els.newGameBtn.addEventListener('click', function () { handlers.newGameFromStart(); });
+    // 시작 화면은 아무 곳이나 누르면 시작 (새 게임은 설정 → 게임 → 새로 하기)
+    els.startOverlay.addEventListener('click', function () {
+      if (els.startOverlay.classList.contains('show') && !isModalOpen()) handlers.start();
+    });
 
 
     window.addEventListener('resize', fitStage);
@@ -406,14 +407,15 @@ window.LL = window.LL || {};
 
   // ---------- 시작 화면 ----------
   function showStart(hasSave, storageOk) {
-    els.startBtn.textContent = hasSave ? '이어하기' : '게임 시작';
-    els.newGameBtn.style.display = hasSave ? '' : 'none';
+    els.startBtn.textContent = hasSave ? '화면을 눌러 이어하기' : '화면을 눌러 시작';
     els.startNote.textContent = storageOk
-      ? (hasSave ? '저장된 오피스를 찾았습니다.' : '저장 위치: 이 브라우저 (localStorage)')
-      : '이 브라우저에서는 저장이 막혀 있어 새로고침하면 진행이 사라집니다.';
+      ? '진행은 이 브라우저에 자동 저장돼요'
+      : '이 브라우저는 저장이 막혀 있어 새로고침하면 진행이 사라져요';
+    $('titleVer').textContent = LL.GAME_VERSION || '';
     els.startOverlay.classList.add('show');
   }
   function hideStart() { els.startOverlay.classList.remove('show'); }
+  function isStartShown() { return els.startOverlay.classList.contains('show'); }
 
   // ---------- 공용 팝업 ----------
   // opts: { title, html, buttons: [{label, cls, onClick}], dev: [{label, cls, onClick}] }
@@ -1066,7 +1068,7 @@ window.LL = window.LL || {};
   // ---------- 설정창 ----------
   // settings: 현재 설정, onChange(새 설정): 바뀔 때마다 호출
   // ---------- 설정 창: 오디오 · 게임 · 저장 탭 ----------
-  //   h: { onChange(새 설정), onReplay, onSaveNow, onExport, onFile, onImport, info() }
+  //   h: { onChange(새 설정), onNewGame, onSaveNow, onExport, onFile, onImport, info() }
   let settingsTab = 'audio';
   function showSettings(settings, h, tab) {
     if (tab) settingsTab = tab;
@@ -1087,7 +1089,7 @@ window.LL = window.LL || {};
     } else if (settingsTab === 'game') {
       html += toggleRow('setCompact', '숫자 줄여 쓰기 (1.2만)', st.compactNumbers) +
         toggleRow('setSettlement', '결산 팝업', st.settlementPopup) +
-        '<button type="button" class="menu-btn setting-act" data-act="replay">튜토리얼 다시 보기</button>' +
+        '<button type="button" class="menu-btn setting-act danger" data-act="newGame">새로 하기 (처음부터)</button>' +
         '<p class="setting-note">Little Loop ' + escapeHtml(info.version) + ' · 바뀐 점은 메뉴 → 새 소식</p>';
     } else {
       html += '<div class="setting-row"><span>마지막 저장</span><b id="lastSavedText">' + agoText(info.lastSaved) + '</b></div>' +
@@ -1112,7 +1114,7 @@ window.LL = window.LL || {};
       b.addEventListener('click', function () {
         const act = b.getAttribute('data-act');
         if (LL.Sound) LL.Sound.play('click');
-        if (act === 'replay') { hideModal(); h.onReplay(); }
+        if (act === 'newGame') h.onNewGame();
         else if (act === 'saveNow') { h.onSaveNow(); const t = $('lastSavedText'); if (t) t.textContent = agoText(h.info().lastSaved); }
         else if (act === 'export') h.onExport();
         else if (act === 'file') h.onFile();
@@ -1214,6 +1216,8 @@ window.LL = window.LL || {};
     toast: toast,
     showStart: showStart,
     hideStart: hideStart,
+    isStartShown: isStartShown,
+    titleCanvas: function () { return els.titleCanvas; },
     showModal: showModal,
     hideModal: hideModal,
     isModalOpen: isModalOpen,

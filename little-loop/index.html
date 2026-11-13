@@ -130,16 +130,16 @@
     <button class="shop-btn rec" id="btn-rec" type="button"></button>
   </footer>
 
-  <!-- ===== 시작 화면 ===== -->
-  <div class="overlay show" id="startOverlay">
-    <div class="panel start-panel">
-      <canvas class="logo-icon" id="logoIcon" width="16" height="16"></canvas>
+  <!-- ===== 시작 화면: 픽셀 마을 그림 + 제목. 아무 곳이나 누르면 시작 ===== -->
+  <div class="overlay show title-screen" id="startOverlay">
+    <canvas id="titleCanvas" width="180" height="320"></canvas>
+    <div class="title-top">
       <h1 class="title">Little Loop</h1>
       <p class="subtitle">작은 회사에서 시작해 나만의 마을을 키워요</p>
-      <button class="big-btn" id="startBtn" type="button">게임 시작</button>
-      <button class="sub-btn" id="newGameBtn" type="button">새 게임으로 시작</button>
-      <p class="note" id="startNote"></p>
     </div>
+    <button class="tap-start" id="startBtn" type="button">화면을 눌러 시작</button>
+    <p class="title-note" id="startNote"></p>
+    <span class="title-ver" id="titleVer"></span>
   </div>
 
   <!-- ===== 아래에서 올라오는 창 (업그레이드, 회사 현황) ===== -->

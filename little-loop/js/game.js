@@ -67,7 +67,6 @@ window.LL = window.LL || {};
     Office.init(document.getElementById('officeCanvas'));
     UI.init({
       start: startGame,
-      newGameFromStart: newGameFromStart,
       buy: buy,
       openMenu: openMenu,
       changeFloor: changeFloor,
@@ -272,16 +271,6 @@ window.LL = window.LL || {};
     saveNow();
   }
 
-  function newGameFromStart() {
-    UI.confirmBox('새 게임', '저장된 오피스를 지우고 처음부터 시작할까요?', '새 게임 시작', function () {
-      Save.backup(state);
-      state = E.createInitialState();
-      viewFloor = 0;
-      hasSave = false;
-      startGame();
-      UI.toast('새 게임을 시작했습니다', 'ok');
-    });
-  }
 
   // ---------- 8초 수익 ----------
   function processIncome(now) {
@@ -484,6 +473,8 @@ window.LL = window.LL || {};
     lastFrameAt = t;
     const now = Date.now();
     processIncome(now);
+    // 시작 화면이 보이는 동안은 마을 그림을 움직임
+    if (UI.isStartShown()) Office.renderTitle(UI.titleCanvas(), now, dt);
 
     const ms = cycleMs();
     const remainingMs = running ? Math.max(0, nextPayAt - now) : ms;
@@ -590,11 +581,8 @@ window.LL = window.LL || {};
         applySettings(st);
         Save.saveSettings(st);
       },
-      // 튜토리얼 다시 보기: 진행 기록은 그대로 두고 처음부터 보여 줌
-      onReplay: function () {
-        UI.closeSheet && UI.closeSheet();
-        Tutorial.startReplay();
-      },
+      // 새로 하기: 확인 창을 띄움
+      onNewGame: askRestart,
       // 지금 저장
       onSaveNow: function () {
         if (!running) return;
@@ -689,8 +677,7 @@ window.LL = window.LL || {};
         { label: '계속하기', cls: 'primary' },
         { label: '튜토리얼', onClick: function () { UI.closeSheet(); Tutorial.startReplay(); } },
         { label: (LL.News.hasUnseen(settings.newsSeen) ? '● ' : '') + '새 소식', onClick: openNews },
-        { label: '설정', onClick: openSettings },
-        { label: '게임 재시작', cls: 'danger', onClick: askRestart }
+        { label: '설정', onClick: openSettings }
       ],
       dev: !DEV_MODE ? null : [
         { label: '돈 +100', onClick: function () { if (!running) return; state.money += 100; UI.bumpMoney(); saveNow(); } },
@@ -705,8 +692,9 @@ window.LL = window.LL || {};
     });
   }
 
+  // 새로 하기 (설정 → 게임): 지금 진행을 백업하고 처음부터
   function askRestart() {
-    UI.confirmBox('게임 재시작', '처음부터 다시 시작할까요?<br>현재 진행은 백업 후 초기화됩니다.', '재시작', function () {
+    UI.confirmBox('새로 하기', '처음부터 다시 시작할까요?<br>지금 진행은 백업한 뒤 지워져요.', '새로 하기', function () {
       saveNow();          // 재시작 직전 저장
       Save.backup(state); // 이전 진행을 백업 키에 보관
       resetToNewGame();
