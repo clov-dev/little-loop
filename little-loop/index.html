@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Little Loop</title>
+<!-- 모든 파일은 상대 경로로 불러옵니다 (itch.io 업로드용) -->
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<!-- 게임 전체를 담는 9:16 세로형 상자 -->
+<div id="app">
+
+  <!-- ===== 위: 픽셀 그림 + 그 위에 떠 있는 상태 알약 ===== -->
+  <main class="office" id="officeArea">
+    <div class="stage" id="stage">
+      <canvas id="officeCanvas" width="180" height="192"></canvas>
+
+      <!-- 아래쪽 방 2개의 이름표 (왼쪽 A, 오른쪽 B) -->
+      <div class="room-label" id="roomLabelA"></div>
+      <div class="room-label" id="roomLabelB"></div>
+      <!-- 마을 지도의 땅 이름표 4개 -->
+      <div class="room-label town-label" id="townLabel0" hidden></div>
+      <div class="room-label town-label" id="townLabel1" hidden></div>
+      <div class="room-label town-label" id="townLabel2" hidden></div>
+      <div class="room-label town-label" id="townLabel3" hidden></div>
+    </div>
+
+    <!-- 왼쪽 위: 돈 · 한 번의 수익(막대) · 사람 수 -->
+    <div class="hud-col left">
+      <div class="hpill money" id="moneyPill">
+        <canvas class="icon" id="iconCoin" width="16" height="16"></canvas>
+        <b id="moneyValue">0</b>
+      </div>
+      <div class="hpill income-panel">
+        <div class="income-top">
+          <span><b id="incomeValue">+10</b> / <span id="cycleValue">8</span>초</span>
+          <span id="timerValue"></span>
+        </div>
+        <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+    </div>
+
+    <!-- 오른쪽 위: 날짜·컨디션 · 메뉴 · 보석 · 알림 버튼 -->
+    <div class="hud-col right">
+      <div class="hud-row-r">
+        <button type="button" class="hpill stage-info" id="stageInfo" aria-label="컨디션 보기">
+          <span id="dateText">1년차 1월 1주</span>
+          <span id="condText">컨디션 100%</span>
+        </button>
+        <div class="hpill small gem" id="gemPill" hidden>
+          <canvas class="icon" id="iconGem" width="16" height="16"></canvas>
+          <b id="gemValue">0</b>
+        </div>
+        <button class="gear-btn" id="menuBtn" type="button" aria-label="메뉴 열기">
+          <canvas class="icon" id="iconGear" width="16" height="16"></canvas>
+          <span class="dot" id="menuDot" hidden></span>
+        </button>
+      </div>
+      <div class="hpill small">
+        <canvas class="icon" id="iconStaff" width="16" height="16"></canvas>
+        <span id="staffValue">1 / 6</span>
+      </div>
+      <!-- 마을 지도 열기 / 닫기 -->
+      <button type="button" class="hpill small map-btn" id="mapBtn">
+        <canvas class="icon" id="iconTown" width="16" height="16"></canvas>
+        <span id="mapLabel">마을</span>
+      </button>
+      <!-- 이벤트 카드 / 응급 환자가 오면 보이는 버튼 -->
+      <button type="button" class="event-btn" id="eventBtn" hidden>✉ 이벤트</button>
+      <button type="button" class="event-btn emerg" id="emergBtn" hidden>🚑 응급 환자</button>
+    </div>
+
+    <!-- "+10" 같은 떠오르는 숫자 -->
+    <div class="float-layer" id="floatLayer"></div>
+  </main>
+
+  <!-- ===== 그림 아래 줄: 층 이동 · 구역 탭 ===== -->
+  <div class="nav-strip" id="navStrip">
+    <div class="floor-nav" id="floorNav" hidden>
+      <button type="button" class="floor-btn" id="floorDown" aria-label="아래층 보기">▼</button>
+      <span class="floor-name" id="floorName">1F</span>
+      <button type="button" class="floor-btn" id="floorUp" aria-label="위층 보기">▲</button>
+    </div>
+    <div class="zone-tabs" id="zoneTabs" hidden>
+      <button type="button" data-zone="town">마을</button>
+      <button type="button" data-zone="office">오피스</button>
+      <button type="button" data-zone="hospital">병원</button>
+      <button type="button" data-zone="zoo">동물원</button>
+    </div>
+  </div>
+
+  <!-- ===== 다음 목표 띠 ===== -->
+  <div class="goal-bar">
+    <span class="goal-flag" aria-hidden="true">!</span>
+    <div class="goal" id="goalText"></div>
+  </div>
+
+  <!-- ===== 아래 버튼판: [작은 버튼 4개] [큰 고용 버튼] [추천] ===== -->
+  <footer class="shop">
+    <div class="tile-grid">
+      <!-- 업그레이드 창 열기 -->
+      <button class="shop-btn small tile" id="btn-upgrades" type="button">
+        <span class="btn-icon"><canvas id="iconUpgrades" width="16" height="16"></canvas></span>
+        <span class="btn-name">업그레이드</span>
+        <span class="btn-status" id="upgradeBadge"></span>
+      </button>
+      <!-- 프로젝트 창 열기 -->
+      <button class="shop-btn small tile" id="btn-projects" type="button">
+        <span class="btn-icon"><canvas id="iconProjects" width="16" height="16"></canvas></span>
+        <span class="btn-name">프로젝트</span>
+        <span class="btn-status" id="projectBadge"></span>
+      </button>
+      <!-- 회사 / 병원 현황 창 열기 (보고 있는 구역에 따라) -->
+      <button class="shop-btn small tile" id="btn-company" type="button">
+        <span class="btn-icon"><canvas id="iconCompany" width="16" height="16"></canvas></span>
+        <span class="btn-name" id="companyName">회사</span>
+        <span class="btn-status done" id="companyBadge">스타트업</span>
+      </button>
+      <!-- 동물원 (펫 뽑기) -->
+      <button class="shop-btn small tile" id="btn-zoo" type="button">
+        <span class="btn-icon"><canvas id="iconZoo" width="16" height="16"></canvas></span>
+        <span class="btn-name">펫</span>
+        <span class="btn-status done" id="zooBadge">🔒 대기업</span>
+      </button>
+    </div>
+    <!-- 큰 노란 버튼 (고용 · 확장 · 병원) -->
+    <button class="shop-btn hire" id="btn-hire" type="button"></button>
+    <!-- 추천 업그레이드 (바로 구매) -->
+    <button class="shop-btn rec" id="btn-rec" type="button"></button>
+  </footer>
+
+  <!-- ===== 시작 화면 ===== -->
+  <div class="overlay show" id="startOverlay">
+    <div class="panel start-panel">
+      <canvas class="logo-icon" id="logoIcon" width="16" height="16"></canvas>
+      <h1 class="title">Little Loop</h1>
+      <p class="subtitle">작은 회사에서 시작해 나만의 마을을 키워요</p>
+      <button class="big-btn" id="startBtn" type="button">게임 시작</button>
+      <button class="sub-btn" id="newGameBtn" type="button">새 게임으로 시작</button>
+      <p class="note" id="startNote"></p>
+    </div>
+  </div>
+
+  <!-- ===== 아래에서 올라오는 창 (업그레이드, 회사 현황) ===== -->
+  <div class="overlay sheet-overlay" id="sheetOverlay">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-head">
+        <h2 id="sheetTitle">업그레이드</h2>
+        <button type="button" class="sheet-close" id="sheetClose" aria-label="닫기">✕</button>
+      </div>
+      <div class="sheet-tabs" id="sheetTabs" role="tablist"></div>
+      <div class="sheet-body" id="sheetBody"></div>
+    </div>
+  </div>
+
+  <!-- ===== 공용 팝업 (메뉴, 확인창, 오프라인 보상) ===== -->
+  <div class="overlay" id="modalOverlay">
+    <div class="panel" id="modal" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- 처음 하는 사람 안내 (말풍선 + 화살표) -->
+  <div class="tutor" id="tutor" hidden>
+    <div class="tutor-bubble">
+      <p id="tutorText"></p>
+      <div class="tutor-btns"><button type="button" id="tutorNext" hidden>다음 ▸</button><button type="button" id="tutorSkip">안내 건너뛰기</button></div>
+    </div>
+    <div class="tutor-arrow" id="tutorArrow"></div>
+  </div>
+
+  <!-- 짧은 알림 메시지 -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<!-- 스크립트 순서가 중요합니다: 경제 → 저장 → 소리 → 그림 → 화면 → 게임 -->
+<script src="js/economy.js"></script>
+<script src="js/company.js"></script>
+<script src="js/zoo.js"></script>
+<script src="js/hospital.js"></script>
+<script src="js/save.js"></script>
+<script src="js/news.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/tablock.js"></script>
+<script src="js/office.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/tutorial.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

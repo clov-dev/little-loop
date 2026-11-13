@@ -1,0 +1,1153 @@
+/* =========================================================
+   ui.js — HTML 화면(HUD, 버튼, 팝업, 알림) 갱신
+   게임 규칙은 모르고, 받은 상태를 화면에 보여 주기만 합니다.
+   ========================================================= */
+window.LL = window.LL || {};
+
+(function (LL) {
+  'use strict';
+
+  const $ = function (id) { return document.getElementById(id); };
+  // 숫자 표시: 기본은 1,234 / 설정에서 켜면 1.2만, 3.4억처럼 줄여 씀
+  let compactNumbers = false;
+  function shortNum(n, unit) {
+    const v = n / unit;
+    return (v >= 100 ? Math.floor(v).toLocaleString('ko-KR') : (Math.floor(v * 10) / 10).toString());
+  }
+  const fmt = function (n) {
+    n = Math.floor(n);
+    if (compactNumbers && n >= 100000000) return shortNum(n, 100000000) + '억';
+    if (compactNumbers && n >= 10000) return shortNum(n, 10000) + '만';
+    return n.toLocaleString('ko-KR');
+  };
+  function setCompactNumbers(on) {
+    compactNumbers = !!on;
+    shopKey = ''; // 버튼 글자를 다시 그리게 함
+    labelKey = '';
+    goalKey = '';
+    sheetKey = '';
+  }
+
+  // 클릭으로 구매하는 하단 버튼: 큰 버튼(고용·확장)과 추천 버튼
+  const SHOP_IDS = ['hire', 'rec'];
+  let sheetKey = '';
+  let els = {};
+  let handlers = {};
+  let shopKey = '';
+  let labelKey = '';
+  let toastTimer = null;
+
+  function init(h) {
+    handlers = h;
+    els = {
+      money: $('moneyValue'), moneyPill: $('moneyPill'), staff: $('staffValue'),
+      income: $('incomeValue'), cycle: $('cycleValue'), timer: $('timerValue'),
+      progress: $('progressFill'), floatLayer: $('floatLayer'),
+      officeArea: $('officeArea'), stage: $('stage'),
+      roomLabels: [$('roomLabelA'), $('roomLabelB')],
+      sheetOverlay: $('sheetOverlay'), sheetTitle: $('sheetTitle'),
+      sheetTabs: $('sheetTabs'), sheetBody: $('sheetBody'),
+      upgradeBadge: $('upgradeBadge'),
+      toast: $('toast'), startOverlay: $('startOverlay'), startBtn: $('startBtn'),
+      newGameBtn: $('newGameBtn'), startNote: $('startNote'),
+      modalOverlay: $('modalOverlay'), modal: $('modal'), goal: $('goalText')
+    };
+
+    // 픽셀 아이콘 그리기
+    LL.Office.drawIcon($('iconCoin'), 'coin');
+    LL.Office.drawIcon($('iconStaff'), 'staff');
+    LL.Office.drawIcon($('iconGear'), 'gear');
+    LL.Office.drawIcon($('logoIcon'), 'logo');
+    LL.Office.drawIcon($('iconUpgrades'), 'upgrade');
+    LL.Office.drawIcon($('iconCompany'), 'company');
+    LL.Office.drawIcon($('iconGem'), 'gem');
+    LL.Office.drawIcon($('iconZoo'), 'zoo');
+    LL.Office.drawIcon($('iconTown'), 'town');
+    $('mapBtn').addEventListener('click', function () { if (handlers.toggleMap) handlers.toggleMap(); });
+    // 마을 지도: 그림을 누른 위치를 그림 좌표로 바꿔서 알려 줌
+    $('officeCanvas').addEventListener('click', function (e) {
+      if (!handlers.stageClick) return;
+      const rc = this.getBoundingClientRect();
+      handlers.stageClick((e.clientX - rc.left) / rc.width * LL.Office.W, (e.clientY - rc.top) / rc.height * LL.Office.H);
+    });
+    $('btn-zoo').addEventListener('click', function () { if (handlers.openZoo) handlers.openZoo(); });
+    $('emergBtn').addEventListener('click', function () { if (handlers.openEmergency) handlers.openEmergency(); });
+    LL.Office.drawIcon($('iconProjects'), 'projects');
+    $('btn-projects').addEventListener('click', function () { handlers.openSheet('projects'); });
+    $('stageInfo').addEventListener('click', function () { handlers.openSheet('condition'); });
+    $('eventBtn').addEventListener('click', function () { if (handlers.openEvent) handlers.openEvent(); });
+
+    // 업그레이드·회사 현황 창
+    $('btn-upgrades').addEventListener('click', function () { handlers.openSheet('upgrades'); });
+    $('btn-company').addEventListener('click', function () { handlers.openSheet('company'); });
+    $('sheetClose').addEventListener('click', function () { closeSheet(); if (LL.Sound) LL.Sound.play('click'); });
+    // 창 바깥(어두운 부분)을 누르면 닫힘
+    els.sheetOverlay.addEventListener('click', function (e) { if (e.target === els.sheetOverlay) closeSheet(); });
+    // 탭과 구매 버튼은 창 내용이 자주 다시 그려지므로 "이벤트 위임"으로 처리
+    els.sheetTabs.addEventListener('click', function (e) {
+      const t = e.target.closest('[data-tab]');
+      if (!t) return;
+      sheet.tab = t.getAttribute('data-tab');
+      sheetKey = '';
+      if (LL.Sound) LL.Sound.play('click');
+    });
+    els.sheetBody.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-buy]');
+      if (b && !b.disabled) handlers.buy(b.getAttribute('data-buy'));
+      const a = e.target.closest('[data-accept]');
+      if (a && !a.disabled) handlers.acceptProject(Number(a.getAttribute('data-accept')));
+      const q = e.target.closest('[data-abandon]');
+      if (q) handlers.abandonProject(Number(q.getAttribute('data-abandon')));
+      const pl = e.target.closest('[data-pull]');
+      if (pl && !pl.disabled && handlers.pull) handlers.pull(pl.getAttribute('data-pull'));
+      const eq = e.target.closest('[data-equip]');
+      if (eq && !eq.disabled && handlers.equipPet) handlers.equipPet(eq.getAttribute('data-equip'));
+      const o = e.target.closest('[data-outsource]');
+      if (o && !o.disabled && handlers.outsource) handlers.outsource(Number(o.getAttribute('data-outsource')));
+    });
+
+    // 상점 버튼 만들기 + 클릭(마우스·터치 모두 click 이벤트로 처리)
+    SHOP_IDS.forEach(function (id) {
+      const btn = $('btn-' + id);
+      buildShopButton(btn, id);
+      // 큰 버튼은 "고용"과 "확장"을 오가므로 지금 표시된 항목 id로 구매
+      btn.addEventListener('click', function () { handlers.buy(btn._itemId || id); });
+      els['btn_' + id] = btn;
+    });
+
+    $('menuBtn').addEventListener('click', function () { handlers.openMenu(); });
+
+    // 비활성 버튼은 클릭이 통과(pointer-events: none)하므로
+    // 하단 영역에서 눌린 위치를 확인해 "돈 부족" 안내를 띄웁니다
+    document.querySelector('.shop').addEventListener('click', function (e) {
+      if (e.target.closest('.shop-btn')) return;
+      SHOP_IDS.forEach(function (id) {
+        const btn = els['btn_' + id];
+        const rc = btn.getBoundingClientRect();
+        if (btn.disabled && e.clientX >= rc.left && e.clientX <= rc.right && e.clientY >= rc.top && e.clientY <= rc.bottom) {
+          handlers.denied(btn._itemId || id);
+        }
+      });
+    });
+    $('zoneTabs').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-zone]');
+      if (b && handlers.changeZone) handlers.changeZone(b.getAttribute('data-zone'));
+    });
+    $('floorDown').addEventListener('click', function () { handlers.changeFloor(-1); });
+    $('floorUp').addEventListener('click', function () { handlers.changeFloor(1); });
+    els.startBtn.addEventListener('click', function () { handlers.start(); });
+    els.newGameBtn.addEventListener('click', function () { handlers.newGameFromStart(); });
+
+
+    window.addEventListener('resize', fitStage);
+    if (window.ResizeObserver) new ResizeObserver(fitStage).observe(els.officeArea);
+    fitStage();
+  }
+
+  // 버튼 안쪽 구조: 아이콘 / 이름 / 비용 / 효과 / 구매 가능 여부
+  function buildShopButton(btn, id) {
+    btn.innerHTML =
+      '<span class="btn-icon"><canvas width="16" height="16"></canvas></span>' +
+      '<span class="btn-body">' +
+        '<span class="btn-name"></span>' +
+        '<span class="btn-cost"><canvas width="16" height="16"></canvas><span class="cost-num"></span></span>' +
+        '<span class="btn-effect"></span>' +
+      '</span>' +
+      '<span class="btn-status"></span>';
+    const canvases = btn.querySelectorAll('canvas');
+    LL.Office.drawIcon(canvases[0], id);
+    LL.Office.drawIcon(canvases[1], 'coin');
+    btn._iconCanvas = canvases[0];
+    btn._icon = id;
+    btn._itemId = id;
+    btn._name = btn.querySelector('.btn-name');
+    btn._cost = btn.querySelector('.cost-num');
+    btn._effect = btn.querySelector('.btn-effect');
+    btn._status = btn.querySelector('.btn-status');
+  }
+
+  // 오피스 canvas를 남는 공간에 비율을 지키며 맞춤
+  //   빈 띠가 남지 않게 더 큰 쪽 배율을 씀 (cover).
+  //   양옆이 넘치면 가운데 기준으로 잘리고, 위아래가 넘치면 위(벽)가 잘림 → 아래 방은 항상 보임
+  function fitStage() {
+    const a = els.officeArea;
+    if (!a) return;
+    const aw = a.clientWidth, ah = a.clientHeight;
+    const s = Math.max(aw / LL.Office.W, ah / LL.Office.H);
+    if (!(s > 0)) return;
+    const w = Math.ceil(LL.Office.W * s), h = Math.ceil(LL.Office.H * s);
+    els.stage.style.width = w + 'px';
+    els.stage.style.height = h + 'px';
+    els.stage.style.left = Math.floor((aw - w) / 2) + 'px';
+    els.stage.style.top = (h > ah ? ah - h : 0) + 'px';
+  }
+
+  // ---------- 상단 HUD ----------
+  function updateHud(state, info) {
+    els.money.textContent = fmt(state.money);
+    const h = state.hospital;
+    const staffText = info.zone === 'hospital' && h
+      ? '의료진 ' + (h.doctors + h.nurses) + ' / ' + h.wards * 6
+      : '직원 ' + state.employees + ' / ' + LL.Economy.getMaxEmployees(state);
+    if (els.staff.textContent !== staffText) els.staff.textContent = staffText;
+    const gp = $('gemPill');
+    const showGem = state.gems > 0 || LL.Zoo.unlocked(state);
+    if (gp.hidden === showGem) gp.hidden = !showGem;
+    $('gemValue').textContent = state.gems;
+    els.income.textContent = '+' + fmt(info.income);
+    els.cycle.textContent = info.cycle;
+    els.timer.textContent = info.running ? '다음 수익 ' + info.remaining.toFixed(1) + '초' : '대기 중';
+    els.progress.style.width = (Math.max(0, Math.min(1, info.progress)) * 100).toFixed(1) + '%';
+  }
+
+  // ---------- 하단 버튼 (상태가 바뀔 때만 다시 그림) ----------
+  function updateShop(state, running) {
+    const E = LL.Economy;
+    const items = E.getShopItems(state);
+    // 추천할 것이 없으면 "모두 완료" 카드
+    if (!items[1]) items[1] = { id: 'none', icon: 'upgrade', name: '추천 없음', cost: 0, effect: '모두 업그레이드했어요', done: true, status: 'done', doneText: '완료' };
+    const affordable = E.countAffordable(state);
+    const perSec = E.getExpectedPerSecond(state);
+    const key = running + '|' + affordable + '|' + state.reputation + '|' + Math.round(perSec * 10) + '|' + items.map(function (it) {
+      return [it.id, it.status, it.cost, it.name, it.need, it.effect].join(':');
+    }).join('|');
+    if (key === shopKey) return;
+    shopKey = key;
+
+    // 업그레이드 타일: 지금 살 수 있는 개수
+    els.upgradeBadge.textContent = affordable > 0 ? affordable + '개' : '';
+    els.upgradeBadge.className = 'btn-status badge';
+
+    // [0] 큰 노란 버튼(고용 또는 확장), [1] 추천 업그레이드
+    items.forEach(function (it, idx) {
+      const btn = els['btn_' + SHOP_IDS[idx]];
+      btn._itemId = it.id;
+      if (btn._icon !== it.icon) {
+        LL.Office.drawIcon(btn._iconCanvas, it.icon);
+        btn._icon = it.icon;
+      }
+      btn._name.textContent = it.name;
+      // 더 살 수 없는 항목(최대 인원, 최대 레벨)은 비용 대신 "-"
+      btn._cost.textContent = it.done && !it.cost ? '-' : fmt(it.cost);
+      btn._effect.textContent = it.effect;
+      let statusText;
+      // 살 수 있을 때는 버튼 색으로 충분하니 글을 비움
+      if (it.status === 'done') statusText = it.doneText + ' ✓';
+      else if (it.status === 'ok') statusText = '';
+      else if (it.status === 'locked') statusText = '🔒 ' + it.lockText + lockRepText(state, it);
+      else statusText = fmt(it.need) + ' 부족';
+      btn._status.textContent = statusText;
+      btn._status.className = 'btn-status ' + it.status;
+      // 돈이 부족하거나 이미 구매했으면 누를 수 없음
+      btn.disabled = !running || it.status !== 'ok';
+      btn.classList.toggle('is-done', it.status === 'done');
+      btn.setAttribute('aria-label', it.name + ', 비용 ' + it.cost + ', ' + it.effect + ', ' + statusText);
+    });
+  }
+
+  // 방 이름표: 잠김 / 해금
+  // 보고 있는 층의 시설 2개 이름표
+  //   잠긴 방은 자물쇠 아래, 해금된 방은 칸막이 위(문패처럼)에 표시
+  function updateRoomLabels(state, floor, zone) {
+    const E = LL.Economy;
+    updateTownLabels(state, zone);
+    const hideLabels = zone === 'zoo' || zone === 'town';
+    els.roomLabels.forEach(function (el) { if (el.hidden !== hideLabels) el.hidden = hideLabels; });
+    if (hideLabels) { labelKey = 'zoo'; return; }
+    if (zone === 'hospital') {
+      if (labelKey === 'hospital') return;
+      labelKey = 'hospital';
+      setLabel(els.roomLabels[0], 44, 143, true, '대기실', '');
+      setLabel(els.roomLabels[1], 136, 143, true, '병실', '');
+      return;
+    }
+    const ids = E.facilitiesOnFloor(floor + 1);
+    const key = floor + '|' + ids.map(function (id) { return E.facilityLevel(state, id); }).join(',');
+    if (key === labelKey) return;
+    labelKey = key;
+    ids.forEach(function (id, slot) {
+      const f = E.FACILITIES[id];
+      const lv = E.facilityLevel(state, id);
+      const open = lv > 0;
+      setLabel(els.roomLabels[slot], slot === 0 ? 44 : 136, open ? 143 : 186, open,
+        f.name + ' Lv.' + lv, '🔒 ' + f.name + ' · ' + fmt(f.costs[1]));
+    });
+  }
+
+  // 마을 지도 땅 이름표: "오피스 5층" / "🔒 병원 · 대기업" ...
+  let townKey = '';
+  function updateTownLabels(state, zone) {
+    const on = zone === 'town';
+    const zooOpen = LL.Zoo.unlocked(state);
+    const h = state.hospital;
+    const texts = [
+      ['오피스 ' + state.floors + '층', true],
+      [h ? '병원 ' + h.wards + '병동' : '🔒 병원 · 대기업 + ' + fmt(LL.Economy.CONFIG.HOSPITAL.OPEN_COST), !!h],
+      [zooOpen ? '동물원 · 펫 ' + Object.keys(state.pets).length + '/12' : '🔒 동물원 · 대기업', zooOpen],
+      ['🚧 준비 중', 'soon']
+    ];
+    const key = on + '|' + JSON.stringify(texts);
+    if (key === townKey) return;
+    townKey = key;
+    els.stage.classList.toggle('clickable', on);
+    LL.Office.TOWN_LOTS.forEach(function (lot, i) {
+      const el = $('townLabel' + i);
+      el.hidden = !on;
+      if (!on) return;
+      el.style.left = ((lot.x + lot.w / 2) / LL.Office.W * 100) + '%';
+      el.style.top = ((lot.y + lot.h - 3) / LL.Office.H * 100) + '%';
+      el.textContent = texts[i][0];
+      el.className = 'room-label town-label ' + (texts[i][1] === 'soon' ? 'soon' : (texts[i][1] ? 'open' : 'locked'));
+    });
+  }
+
+  // 층 확장이 잠겼을 때 " · 평판 120/200"
+  function lockRepText(state, it) {
+    if (it.progressText) return it.progressText;
+    if (it.needRank === undefined) return '';
+    return ' · 평판 ' + state.reputation + '/' + LL.Economy.CONFIG.RANKS[it.needRank].rep;
+  }
+
+  // 다음 목표 한 줄: "다음 목표 회의실 해금 · 320 남음 (약 40초)"
+  let goalKey = '';
+  function updateGoal(state, running) {
+    const E = LL.Economy;
+    const g = E.getNextGoal(state);
+    const main = E.getMainItem(state);
+    let text, ready = false;
+    if (main.status === 'locked') {
+      // 확장·병원 개업에 회사 등급이 필요할 때: 평판 목표를 보여 줌
+      const needRank = main.needRank;
+      if (main.id === 'ward') {
+        text = main.name.replace(' 열기', '') + ': 응급 환자로 신뢰도' + main.progressText.replace(' · 신뢰도', '') + ' → ' + main.lockText.replace(' 필요', '');
+      } else {
+      const what = main.id === 'expand' ? (state.floors + 1) + '층' : '병원';
+      text = what + ': 프로젝트로 평판 ' + state.reputation + '/' + E.CONFIG.RANKS[needRank].rep + ' → ' + E.CONFIG.RANKS[needRank].name;
+      }
+    } else if (!g) {
+      // 살 것을 다 샀으면 다음 회사 등급 → 업적 순서로 목표를 보여 줌
+      const R = E.CONFIG.RANKS, ri = E.getRankIndex(state);
+      const got = Object.keys(state.achievements).length, total = LL.Company.ACHIEVEMENTS.length;
+      if (ri < R.length - 1) text = R[ri + 1].name + '까지 평판 ' + state.reputation + '/' + R[ri + 1].rep;
+      else if (got < total) text = '업적 모으기 ' + got + '/' + total;
+      else text = '모든 목표 달성! 🎉';
+    } else if (g.need <= 0) {
+      text = g.item.name + ' 살 수 있어요!';
+      ready = true;
+    } else {
+      text = '다음: ' + g.item.name + ' · 약 ' + shortTime(g.seconds);
+    }
+    const key = text + ready + running;
+    if (key === goalKey) return;
+    goalKey = key;
+    els.goal.textContent = text;
+    els.goal.classList.toggle('ready', ready && running);
+  }
+  // 초 → "40초", "3분", "1시간 5분"
+  function shortTime(sec) {
+    if (sec < 60) return Math.max(1, sec) + '초';
+    if (sec < 3600) return Math.round(sec / 60) + '분';
+    const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    return h + '시간' + (m ? ' ' + m + '분' : '');
+  }
+  function setLabel(el, x, y, open, openText, lockedText) {
+    el.style.left = (x / LL.Office.W * 100) + '%';
+    el.style.top = (y / LL.Office.H * 100) + '%';
+    el.textContent = open ? openText : lockedText;
+    el.className = 'room-label ' + (open ? 'open' : 'locked');
+  }
+
+  // 층 이동 버튼: 2층 이상 열렸을 때만 보임
+  let floorKey = '';
+  function updateFloorNav(state, floor, zone) {
+    const hosp = zone === 'hospital';
+    const zooOpen = LL.Zoo.unlocked(state);
+    const count = (zone === 'zoo' || zone === 'town') ? 1 : (hosp ? (state.hospital ? state.hospital.wards : 1) : state.floors);
+    $('mapLabel').textContent = zone === 'town' ? '나가기' : '마을';
+    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen;
+    if (key === floorKey) return;
+    floorKey = key;
+    $('floorNav').hidden = count < 2;
+    const stripEmpty = count < 2 && !state.hospital && !zooOpen;
+    if ($('navStrip').hidden !== stripEmpty) { $('navStrip').hidden = stripEmpty; fitStage(); }
+    $('floorName').textContent = hosp ? (floor + 1) + '병동' : (floor + 1) + 'F';
+    $('floorDown').disabled = floor <= 0;
+    $('floorUp').disabled = floor >= count - 1;
+    // 구역 탭: 병원이나 동물원이 열렸을 때만. 아직 안 열린 구역 버튼은 숨김
+    $('zoneTabs').hidden = !state.hospital && !zooOpen;
+    $('zoneTabs').querySelectorAll('[data-zone]').forEach(function (b) {
+      const z = b.getAttribute('data-zone');
+      b.hidden = (z === 'hospital' && !state.hospital) || (z === 'zoo' && !zooOpen);
+      b.classList.toggle('active', z === zone);
+    });
+  }
+
+  // ---------- 피드백 ----------
+  function floatText(text, big) {
+    const d = document.createElement('div');
+    d.className = 'float-text' + (big ? ' big' : '');
+    d.textContent = text;
+    els.floatLayer.appendChild(d);
+    setTimeout(function () { d.remove(); }, 1300);
+  }
+
+  function bumpMoney() {
+    els.moneyPill.classList.remove('bump');
+    void els.moneyPill.offsetWidth; // 애니메이션 다시 시작
+    els.moneyPill.classList.add('bump');
+  }
+
+  function toast(msg, type) {
+    els.toast.textContent = msg;
+    els.toast.className = 'toast show ' + (type || '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { els.toast.className = 'toast'; }, 1800);
+  }
+
+  // ---------- 시작 화면 ----------
+  function showStart(hasSave, storageOk) {
+    els.startBtn.textContent = hasSave ? '이어하기' : '게임 시작';
+    els.newGameBtn.style.display = hasSave ? '' : 'none';
+    els.startNote.textContent = storageOk
+      ? (hasSave ? '저장된 오피스를 찾았습니다.' : '저장 위치: 이 브라우저 (localStorage)')
+      : '이 브라우저에서는 저장이 막혀 있어 새로고침하면 진행이 사라집니다.';
+    els.startOverlay.classList.add('show');
+  }
+  function hideStart() { els.startOverlay.classList.remove('show'); }
+
+  // ---------- 공용 팝업 ----------
+  // opts: { title, html, buttons: [{label, cls, onClick}], dev: [{label, cls, onClick}] }
+  function showModal(opts) {
+    const m = els.modal;
+    m.innerHTML = '';
+    if (opts.title) {
+      const h = document.createElement('h2');
+      h.textContent = opts.title;
+      m.appendChild(h);
+    }
+    if (opts.html) {
+      const body = document.createElement('div');
+      body.innerHTML = opts.html;
+      body.style.display = 'flex';
+      body.style.flexDirection = 'column';
+      body.style.gap = '2cqw';
+      m.appendChild(body);
+    }
+    function makeButtons(list, parent) {
+      list.forEach(function (b) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'menu-btn ' + (b.cls || '');
+        btn.textContent = b.label;
+        if (b.disabled) btn.disabled = true;
+        btn.addEventListener('click', function () {
+          if (LL.Sound) LL.Sound.play('click');
+          if (!b.keepOpen) hideModal();
+          if (b.onClick) b.onClick();
+        });
+        parent.appendChild(btn);
+      });
+    }
+    const stack = document.createElement('div');
+    stack.className = 'btn-stack';
+    makeButtons(opts.buttons || [], stack);
+    m.appendChild(stack);
+    if (opts.dev && opts.dev.length) {
+      // 개발용 도구는 접어 두고, 눌러야 펼쳐짐
+      const dev = document.createElement('details');
+      dev.className = 'dev-box';
+      const t = document.createElement('summary');
+      t.className = 'dev-title';
+      t.textContent = '개발용 도구';
+      dev.appendChild(t);
+      makeButtons(opts.dev, dev);
+      m.appendChild(dev);
+    }
+    els.modalOverlay.classList.add('show');
+    const first = m.querySelector('button');
+    if (first) first.focus();
+  }
+  function hideModal() { els.modalOverlay.classList.remove('show'); }
+  function isModalOpen() { return els.modalOverlay.classList.contains('show'); }
+
+  // 확인창 (브라우저 confirm 대신 게임 안 팝업 사용)
+  function confirmBox(title, message, yesLabel, onYes) {
+    showModal({
+      title: title,
+      html: '<p>' + message + '</p>',
+      buttons: [
+        { label: yesLabel, cls: 'danger', onClick: onYes },
+        { label: '취소' }
+      ]
+    });
+  }
+
+  // 초 → "1시간 2분 3초"
+  function formatDuration(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    const parts = [];
+    if (h) parts.push(h + '시간');
+    if (m) parts.push(m + '분');
+    if (!h && (s || !parts.length)) parts.push(s + '초');
+    return parts.join(' ');
+  }
+
+  // 오프라인 보상 팝업
+  function showOffline(pending, onClaim, rate) {
+    showModal({
+      title: '다녀오셨군요!',
+      html:
+        '<p><b>' + formatDuration(pending.seconds) + '</b> 동안 번 돈' + (pending.capped ? ' (최대 24시간)' : '') + '</p>' +
+        '<div class="reward">+' + fmt(pending.amount) + '</div>',
+      buttons: [{ label: '보상 받기', cls: 'primary', onClick: onClaim }]
+    });
+  }
+
+  // ---------- 아래에서 올라오는 창: 업그레이드 / 회사 현황 ----------
+  const sheet = { kind: null, tab: 'common' };
+  const FLOOR_TABS = ['common', '1', '2', '3', '4', '5', 'hospital'];
+
+  function openSheet(kind, state, tab) {
+    sheet.kind = kind;
+    if (kind === 'company') sheet.tab = tab || 'company';
+    // 업그레이드 창은 "살 수 있는 것이 있는 첫 탭"을 먼저 보여 줌
+    if (kind === 'upgrades') {
+      const items = LL.Economy.getUpgrades(state);
+      const firstOk = FLOOR_TABS.find(function (t) { return tabItems(items, t).some(function (it) { return it.status === 'ok'; }); });
+      sheet.tab = firstOk || sheet.tab || 'common';
+    }
+    sheetKey = '';
+    els.sheetOverlay.classList.add('show');
+    updateSheet(state);
+    $('sheetClose').focus();
+  }
+  function closeSheet() { sheet.kind = null; els.sheetOverlay.classList.remove('show'); }
+  function isSheetOpen() { return !!sheet.kind; }
+
+  function tabItems(items, tab) {
+    return items.filter(function (it) { return String(it.group) === tab; });
+  }
+
+  // 매 프레임 호출: 창이 열려 있고 내용이 바뀌었을 때만 다시 그림
+  function updateSheet(state) {
+    if (!sheet.kind) return;
+    if (sheet.kind === 'upgrades') renderUpgrades(state);
+    else if (sheet.kind === 'projects') renderProjects(state);
+    else if (sheet.kind === 'condition') renderCondition(state);
+    else if (sheet.kind === 'news') renderNews();
+    else if (sheet.kind === 'zoo') renderZooSheet(state);
+    else renderCompany(state);
+  }
+
+  function renderUpgrades(state) {
+    const E = LL.Economy;
+    const items = E.getUpgrades(state);
+    const key = 'up|' + sheet.tab + '|' + state.floors + '|' + items.map(function (it) {
+      // it.need(부족한 돈)도 넣어야 돈이 들어올 때마다 "○○ 부족"이 바로 바뀜
+      return [it.id, it.status, it.level, it.cost, it.effect, it.need].join(':');
+    }).join('|');
+    if (key === sheetKey) return;
+    sheetKey = key;
+    els.sheetTitle.textContent = '업그레이드';
+
+    // 탭: 공통 / 1F ~ 5F (빨간 점 = 살 수 있는 것이 있음)
+    els.sheetTabs.innerHTML = FLOOR_TABS.filter(function (t) { return t !== 'hospital' || state.hospital; }).map(function (t) {
+      const locked = t !== 'common' && Number(t) > state.floors;
+      const hasOk = tabItems(items, t).some(function (it) { return it.status === 'ok'; });
+      const label = t === 'common' ? '공통' : (t === 'hospital' ? '병원' : (locked ? '🔒' : '') + t + 'F');
+      return '<button type="button" role="tab" class="sheet-tab' + (sheet.tab === t ? ' active' : '') +
+        (locked ? ' locked' : '') + '" data-tab="' + t + '" aria-selected="' + (sheet.tab === t) + '">' +
+        label + (hasOk ? '<span class="dot"></span>' : '') + '</button>';
+    }).join('');
+
+    const list = tabItems(items, sheet.tab);
+    let html = '';
+    list.forEach(function (it) {
+      // 처음 살 때는 얻는 효과만, 그다음부터는 "지금 → 다음"
+      const effectLine = !it.next ? '<b>' + escapeHtml(it.now) + '</b>'
+        : (it.level === 0 ? '<b>' + escapeHtml(it.next) + '</b>' : escapeHtml(it.now) + ' → <b>' + escapeHtml(it.next) + '</b>');
+      let btnText, sub, disabled = it.status !== 'ok';
+      if (it.status === 'done') { btnText = '최대'; sub = ''; }
+      else if (it.status === 'locked') { btnText = '🔒'; sub = sheet.tab + '층 필요'; }
+      else { btnText = fmt(it.cost); sub = it.status === 'ok' ? '' : fmt(it.need) + ' 부족'; }
+      html +=
+        '<div class="up-card' + (it.status === 'locked' ? ' locked' : '') + '">' +
+          '<canvas width="16" height="16" data-icon="' + it.icon + '"></canvas>' +
+          '<div class="up-info">' +
+            '<div class="up-name">' + escapeHtml(it.title) + '<span class="up-lv">Lv.' + it.level + '/' + it.maxLevel + '</span></div>' +
+            '<div class="up-effect">' + effectLine +
+              (LL.Company.RECOVERY_FACILITIES[it.id] ? ' <span class="up-tag">♥ 컨디션 회복</span>' : '') + '</div>' +
+          '</div>' +
+          '<button type="button" class="up-buy ' + it.status + '" data-buy="' + it.id + '"' + (disabled ? ' disabled' : '') + '>' +
+            btnText + (sub ? '<small>' + sub + '</small>' : '') + '</button>' +
+        '</div>';
+    });
+    els.sheetBody.innerHTML = html;
+    els.sheetBody.querySelectorAll('canvas[data-icon]').forEach(function (c) {
+      LL.Office.drawIcon(c, c.getAttribute('data-icon'));
+    });
+  }
+
+  // ---------- 컨디션 창 (사무실 오른쪽 위 날짜·컨디션을 누르면 열림) ----------
+  function renderCondition(state) {
+    const E = LL.Economy, Co = LL.Company;
+    const c = Math.round(state.condition);
+    const delta = Co.conditionDelta(state);
+    const key = 'cond|' + c + '|' + delta.toFixed(2) + '|' + JSON.stringify(state.facilities) + '|' + state.floors;
+    if (key === sheetKey) return;
+    sheetKey = key;
+    els.sheetTitle.textContent = '컨디션';
+    els.sheetTabs.innerHTML = '';
+    const working = state.projects.active.length > 0;
+    const speed = Math.round(Co.conditionFactor(state) * 100);
+    let html = '<div class="rank-card">' +
+      '<div class="rank-name">' + c + '%</div>' +
+      '<div class="proj-team"><span class="cond-bar"><div style="width:' + c + '%;background:' + conditionColor(c) + '"></div></span></div>' +
+      '<div class="proj-meta">' + (working ? '프로젝트 중' : '쉬는 중') + ' · 1주 <b' + (delta < 0 ? ' class="minus"' : '') + '>' +
+        (delta >= 0 ? '+' : '') + delta.toFixed(1) + '%</b> · 프로젝트 속도 ' + speed + '%</div>' +
+      '</div>';
+    html += '<div class="help-list">' +
+      helpRow('projects', '프로젝트를 하면 조금씩 줄어요') +
+      helpRow('lounge', '프로젝트가 없으면 저절로 차요') +
+      helpRow('company', '낮으면 프로젝트가 느려져요') +
+      '</div>';
+    // 회복을 돕는 시설 3개와 지금 레벨
+    html += '<div class="sheet-section">회복을 돕는 시설</div><div class="help-list">';
+    Object.keys(Co.RECOVERY_FACILITIES).forEach(function (id) {
+      const f = E.FACILITIES[id];
+      const lv = E.facilityLevel(state, id);
+      html += '<div class="help-row"><canvas width="16" height="16" data-icon="' + id + '"></canvas><div><b>' + f.name + '</b>' +
+        '<span>' + f.floor + '층 · ' + (lv > 0 ? 'Lv.' + lv : '아직 없음') + '</span></div></div>';
+    });
+    html += '</div><p class="sheet-note">레벨이 높을수록 덜 줄고 빨리 차요.</p>';
+    els.sheetBody.innerHTML = html;
+    drawSheetIcons();
+  }
+
+  // 아이콘 + 제목 + 설명 한 줄
+  function helpRow(icon, title, desc) {
+    return '<div class="help-row"><canvas width="16" height="16" data-icon="' + icon + '"></canvas><div>' +
+      (desc ? '<b>' + title + '</b><span>' + desc + '</span>' : '<span class="solo">' + title + '</span>') + '</div></div>';
+  }
+  function drawSheetIcons() {
+    els.sheetBody.querySelectorAll('canvas[data-icon]').forEach(function (cv) {
+      LL.Office.drawIcon(cv, cv.getAttribute('data-icon'));
+    });
+  }
+
+  function conditionColor(c) { return c >= 60 ? '#6fae4f' : (c >= 30 ? '#f2c14e' : '#c0573e'); }
+
+  // ---------- 프로젝트 창 (설명은 줄이고 한눈에 보이게) ----------
+  function renderProjects(state) {
+    const Co = LL.Company;
+    const pj = state.projects;
+    const key = 'pj|' + compactNumbers + '|' + JSON.stringify(pj) + '|' + Co.autoUnlocked(state) + '|' + LL.Economy.getRankIndex(state) + '|' +
+      pj.active.map(function (p) { return Co.canOutsource(state, p); }).join(',') + '|' +
+      Math.round(state.condition) + '|' + LL.Economy.getIncomePerCycle(state);
+    if (key === sheetKey) return;
+    sheetKey = key;
+    els.sheetTitle.textContent = '프로젝트';
+    els.sheetTabs.innerHTML = '';
+    const full = pj.active.length >= Co.maxActive(state);
+    let html = '';
+
+    // 자동 수락 (중소기업부터): 한 번에 하나씩 알아서 맡아요
+    if (Co.autoUnlocked(state)) {
+      html += '<div class="auto-row"><span>자동 수락 <small>' +
+        (pj.auto && pj.autoRest ? '쉬는 중 (컨디션 ' + Co.CFG.AUTO_RESUME + '%까지)' : '하나씩 알아서') + '</small></span>' +
+        '<button type="button" class="toggle' + (pj.auto ? ' on' : '') + '" id="autoToggle" aria-pressed="' + pj.auto + '">' +
+        (pj.auto ? '켜짐' : '꺼짐') + '</button></div>';
+    } else {
+      html += '<div class="auto-row locked"><span>🔒 자동 수락 <small>중소기업부터</small></span></div>';
+    }
+
+    html += '<p class="sheet-hint">끝내면 돈 + <b>평판</b> → 평판이 쌓이면 회사 등급 ↑ (수익 ↑ · 새 층)</p>';
+
+    // 진행 중: 이름 · 막대 하나 · 남은 날짜
+    pj.active.forEach(function (p) {
+      const oc = Co.outsourceCost(state, p);
+      const outsLeft = Co.CFG.OUTSOURCE_MAX - (p.outs || 0);
+      const outBtn = outsLeft > 0
+        ? '<button type="button" class="proj-boost" data-outsource="' + p.id + '"' + (Co.canOutsource(state, p) ? '' : ' disabled') + '>외주 +25% · ' + fmt(oc) + '</button>'
+        : '<span class="proj-meta">외주 끝</span>';
+      const pct = Math.floor(Math.min(1, p.done / p.work) * 100);
+      const late = Co.estimateDays(state, p) > p.left;
+      html += '<div class="proj-card active">' +
+        '<div class="proj-top"><div class="proj-title">' + kindChip(p) + escapeHtml(p.title) + (p.auto ? ' <small class="auto-mark">자동</small>' : '') + '</div>' +
+        '<span class="' + (late ? 'proj-warn' : 'proj-meta') + '">' + p.left + '주 남음</span></div>' +
+        '<div class="proj-one"><span class="track"><div class="fill" style="width:' + pct + '%"></div></span><b>' + pct + '%</b></div>' +
+        '<div class="proj-top"><div class="proj-meta">보상 <b>' + fmt(p.reward) + '</b> · 평판 <b>+' + p.rep + '</b></div>' +
+        '<button type="button" class="proj-quit" data-abandon="' + p.id + '">포기</button></div>' +
+        '<div class="proj-top">' + outBtn + (outsLeft > 0 ? '<span class="proj-meta">' + outsLeft + '번 남음</span>' : '') + '</div>' +
+        '</div>';
+    });
+
+    // 의뢰: 이름 · 보상 · 수락
+    if (pj.active.length && pj.offers.length) html += '<div class="sheet-section">의뢰</div>';
+    pj.offers.forEach(function (o) {
+      const btn = '<button type="button" class="proj-btn" data-accept="' + o.id + '"' + (full ? ' disabled' : '') + '>수락</button>';
+      html += '<div class="proj-card">' +
+        '<div class="proj-top"><div class="proj-title">' + kindChip(o) + escapeHtml(o.title) + '</div>' + btn + '</div>' +
+        '<div class="proj-meta">보상 <b>' + fmt(Co.rewardFor(state, o)) + '</b> · 평판 <b>+' + Co.repFor(state, o) + '</b> · ' +
+          o.weeks + '주 (기한 ' + o.deadline + '주)</div>' +
+        '</div>';
+    });
+    if (!pj.active.length && !pj.offers.length) html += '<p class="sheet-note">새 의뢰까지 ' + pj.nextOfferIn + '주</p>';
+    els.sheetBody.innerHTML = html;
+    const t = $('autoToggle');
+    if (t) t.addEventListener('click', function () {
+      state.projects.auto = !state.projects.auto;
+      sheetKey = '';
+      if (LL.Sound) LL.Sound.play('click');
+      if (handlers.onAutoToggle) handlers.onAutoToggle(state.projects.auto);
+    });
+  }
+  // 단기·보통·장기 표시
+  function kindChip(p) {
+    const k = LL.Company.KINDS[p.kind] || LL.Company.KINDS.normal;
+    return '<span class="kind-chip k-' + (p.kind || 'normal') + '">' + k.name + '</span>';
+  }
+
+  // ---------- 회사 창: [회사] 등급·직원 / [기록] 통계·업적 ----------
+  function renderCompany(state) {
+    const E = LL.Economy, Co = LL.Company;
+    const rows = E.getBreakdown(state);
+    const key = 'co|' + sheet.tab + '|' + compactNumbers + '|' + JSON.stringify(rows) + '|' + state.floors + '|' + state.reputation + '|' +
+      state.monthStats.projects + '|' + Math.floor(state.monthStats.revenue) + '|' + JSON.stringify(state.stats) + '|' +
+      Object.keys(state.achievements).length + '|' + state.staffXp.join(',') + '|' + JSON.stringify(state.hospital) + '|' + state.gems + '|' + state.zooPulls;
+    if (key === sheetKey) return;
+    sheetKey = key;
+    const tabs = [['company', '회사']].concat(state.hospital ? [['hospital', '병원']] : [], [['records', '기록']]);
+    if (sheet.tab === 'hospital' && !state.hospital) sheet.tab = 'company';
+    els.sheetTitle.textContent = { company: '회사', hospital: '병원', records: '기록' }[sheet.tab];
+    els.sheetTabs.innerHTML = tabs.map(function (t) {
+      return '<button type="button" role="tab" class="sheet-tab' + (sheet.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] +
+        '" aria-selected="' + (sheet.tab === t[0]) + '">' + t[1] + '</button>';
+    }).join('');
+
+    let html = '';
+    if (sheet.tab === 'hospital') {
+      // 병원 현황: 병동·사람 수·수익·업그레이드
+      const h = state.hospital, Hc = E.CONFIG.HOSPITAL;
+      const HR = Hc.RANKS, hri = E.getHospitalRankIndex(state), hn = HR[hri + 1];
+      const hprev = HR[hri].trust, hratio = hn ? (h.trust - hprev) / (hn.trust - hprev) : 1;
+      const nextWardRank = Hc.WARD_RANKS[h.wards + 1];
+      html += '<div class="rank-card"><div class="rank-name">' + HR[hri].name + ' · ' + h.wards + '병동</div>' +
+        '<div class="proj-team"><span>' + (hn ? hn.name + '까지 신뢰도 ' + h.trust + '/' + hn.trust : '최고 등급') + '</span>' +
+          '<span class="cond-bar"><div style="width:' + Math.min(100, hratio * 100).toFixed(1) + '%;background:#e8705f"></div></span></div>' +
+        '<div class="proj-meta">병원 수익 +' + Math.round(hri * Hc.RANK_BONUS * 100) + '% · ' +
+          (nextWardRank === undefined ? '병동 모두 열 수 있음' : (h.wards + 1) + '병동: ' + HR[nextWardRank].name + (hri >= nextWardRank ? ' ✓' : ' 필요')) + '</div>' +
+        '<div class="proj-meta">신뢰도는 <b>응급 환자</b>를 치료하면 올라요</div>' +
+        '<div class="proj-meta">한 번의 병원 수익 <b>+' + fmt(E.hospitalIncome(state)) + '</b> · 치료한 환자 ' + (h.treated || 0) + '명</div></div>';
+      html += '<div class="mini-stats">' +
+        '<div class="mini-stat"><span>의사</span><b>' + h.doctors + '명</b></div>' +
+        '<div class="mini-stat"><span>간호사</span><b>' + h.nurses + '/' + h.doctors * Hc.NURSES_PER_WARD + '명</b></div>' +
+        '<div class="mini-stat"><span>진료 장비</span><b>Lv.' + h.equip + '</b></div>' +
+        '<div class="mini-stat"><span>간호 교육</span><b>Lv.' + h.care + '</b></div>' +
+        '</div>';
+      html += '<p class="sheet-note">의사 1명 +' + fmt(Hc.DOCTOR_INCOME + Hc.EQUIP_BONUS * h.equip) + ' · 간호사 1명 +' +
+        fmt(Hc.NURSE_INCOME + Hc.CARE_BONUS * h.care) + ' (한 번에)</p>';
+      els.sheetBody.innerHTML = html;
+      return;
+    }
+    if (sheet.tab === 'records') {
+      // 통계 4칸
+      const st = state.stats;
+      html += '<div class="mini-stats">' +
+        '<div class="mini-stat"><span>총 번 돈</span><b>' + fmt(st.earned) + '</b></div>' +
+        '<div class="mini-stat"><span>총 고용</span><b>' + st.hired + '명</b></div>' +
+        '<div class="mini-stat"><span>프로젝트 성공</span><b>' + state.completedProjects + '개</b></div>' +
+        '<div class="mini-stat"><span>프로젝트 실패</span><b>' + st.failed + '개</b></div>' +
+        '<div class="mini-stat"><span>💎 보석</span><b>' + state.gems + '개</b></div>' +
+        '<div class="mini-stat"><span>펫 뽑기</span><b>' + (state.zooPulls || 0) + '번</b></div>' +
+        '</div>';
+      // 업적 목록
+      const got = Co.ACHIEVEMENTS.filter(function (a) { return state.achievements[a.id]; }).length;
+      html += '<div class="sheet-section">업적 ' + got + '/' + Co.ACHIEVEMENTS.length + '</div><div class="ach-list">';
+      Co.ACHIEVEMENTS.forEach(function (a) {
+        const ok = !!state.achievements[a.id];
+        html += '<div class="ach' + (ok ? ' ok' : '') + '"><b>' + (ok ? '★ ' : '☆ ') + escapeHtml(a.name) + '</b><span>' + escapeHtml(a.desc) +
+          ' · 💎' + Co.achievementGems(a.id) + '</span></div>';
+      });
+      html += '</div>';
+      els.sheetBody.innerHTML = html;
+      return;
+    }
+
+    const ri = E.getRankIndex(state);
+    const ranks = E.CONFIG.RANKS;
+    const next = ranks[ri + 1];
+    const prev = ranks[ri].rep;
+    const ratio = next ? (state.reputation - prev) / (next.rep - prev) : 1;
+    // 등급 카드: 이름 · 평판 막대 · 혜택 한 줄
+    html += '<div class="rank-card">' +
+      '<div class="rank-name">' + ranks[ri].name + '</div>' +
+      '<div class="proj-team"><span>' + (next ? next.name + '까지 ' + state.reputation + '/' + next.rep : '최고 등급') + '</span>' +
+        '<span class="cond-bar"><div style="width:' + Math.min(100, ratio * 100).toFixed(1) + '%;background:#d39a2c"></div></span></div>' +
+      '<div class="proj-meta">수익 +' + Math.round(ri * E.CONFIG.RANK_INCOME_BONUS * 100) + '% · ' + rankFloorText(state) + '</div>' +
+      '<div class="proj-meta">평판은 <b>프로젝트</b>를 끝내면 올라요 (결산·이벤트로도 조금)</div>' +
+      '</div>';
+    // 이번 결산 기간 요약 2칸
+    html += '<div class="mini-stats">' +
+      '<div class="mini-stat"><span>이번 반기 매출</span><b>' + fmt(state.monthStats.revenue) + '</b></div>' +
+      '<div class="mini-stat"><span>이번 반기 프로젝트</span><b>' + state.monthStats.projects + '개</b></div>' +
+      '</div>';
+    // 직원 레벨: 레벨별 인원
+    const byLv = [0, 0, 0, 0, 0];
+    for (let i = 0; i < state.employees; i++) byLv[E.staffLevel(state.staffXp[i] || 0) - 1] += 1;
+    html += '<div class="sheet-section">직원 레벨 <small>수익 +' + E.staffLevelBonus(state) + ' · 켜 둔 동안만 성장</small></div><div class="lv-row">';
+    for (let lv = 5; lv >= 1; lv--) {
+      html += '<div class="lv-chip' + (byLv[lv - 1] ? '' : ' empty') + '"><span>Lv.' + lv + '</span><b>' + byLv[lv - 1] + '</b></div>';
+    }
+    html += '</div>';
+    // 수익 계산은 궁금한 사람만 펼쳐 보기
+    html += '<details class="more"><summary>수익 계산 자세히</summary><div class="stat-list">';
+    rows.forEach(function (row, i) {
+      html += '<div class="stat-row' + (i === 5 || i === 8 ? ' total' : '') + '"><span>' +
+        escapeHtml(row[0]) + '</span><b>' + escapeHtml(row[1]) + '</b></div>';
+    });
+    html += '</div></details>';
+    // 다시 그릴 때 펼침 상태 유지
+    const wasOpen = els.sheetBody.querySelector('details.more[open]');
+    els.sheetBody.innerHTML = html;
+    if (wasOpen) els.sheetBody.querySelector('details.more').open = true;
+  }
+  function rankFloorText(state) {
+    const E = LL.Economy;
+    const nextFloor = state.floors + 1;
+    if (nextFloor > E.CONFIG.MAX_FLOORS) return '모든 층 열림';
+    const need = E.CONFIG.FLOOR_RANKS[nextFloor];
+    return nextFloor + '층: ' + E.CONFIG.RANKS[need].name + (E.getRankIndex(state) >= need ? ' ✓' : ' 필요');
+  }
+
+  // ---------- 오피스 위 날짜·등급·컨디션 ----------
+  let infoKey = '';
+  function updateCompanyInfo(state) {
+    const Co = LL.Company;
+    const key = state.days + '|' + state.reputation + '|' + Math.round(state.condition);
+    if (key === infoKey) return;
+    infoKey = key;
+    $('dateText').textContent = Co.dateText(state);
+    const c = $('condText');
+    c.textContent = '컨디션 ' + Math.round(state.condition) + '%';
+    c.className = state.condition < 30 ? 'cond-low' : '';
+  }
+
+  // 하단 프로젝트·회사 타일
+  let tileKey = '';
+  function updateTiles(state) {
+    const Co = LL.Company;
+    const pj = state.projects;
+    const key = pj.active.length + '|' + pj.offers.length + '|' + state.reputation + '|' + Co.maxActive(state) + '|' + tileZone + '|' +
+      state.gems + '|' + (state.hospital ? state.hospital.doctors : 0) + '|' + LL.Zoo.unlocked(state);
+    if (key === tileKey) return;
+    tileKey = key;
+    const badge = $('projectBadge');
+    const canStart = pj.active.length < Co.maxActive(state) && pj.offers.length > 0;
+    // 새 의뢰를 받을 수 있으면 "의뢰 2", 진행 중이면 "진행 중", 아니면 비움
+    badge.textContent = canStart ? '의뢰 ' + pj.offers.length : (pj.active.length ? '진행 중' : '');
+    badge.className = 'btn-status ' + (canStart ? 'badge' : 'done');
+    // 4번째 타일: 오피스 → 회사 / 병원 → 병원 / 동물원 → 동물원
+    const t = tileZone === 'hospital' && state.hospital
+      ? ['hospital', '병원', LL.Economy.CONFIG.HOSPITAL.RANKS[LL.Economy.getHospitalRankIndex(state)].name]
+      : ['company', '회사', LL.Economy.getRank(state).name];
+    const zb = $('zooBadge');
+    zb.textContent = LL.Zoo.unlocked(state) ? '💎 ' + state.gems : '🔒 대기업';
+    zb.className = 'btn-status ' + (LL.Zoo.unlocked(state) && state.gems >= LL.Zoo.CFG.GEM_COST ? 'badge' : 'done');
+    $('companyName').textContent = t[1];
+    $('companyBadge').textContent = t[2];
+    if (tileIcon !== t[0]) { LL.Office.drawIcon($('iconCompany'), t[0]); tileIcon = t[0]; }
+  }
+  let tileZone = 'office', tileIcon = 'company';
+  function setTileZone(z) { tileZone = z; }
+
+  // ---------- 반기 결산 ----------
+  function showSettlement(st, onClaim) {
+    showModal({
+      title: st.label + ' 결산',
+      html: '<p class="settle-line">매출 ' + fmt(st.revenue) + ' · 프로젝트 ' + st.projects + '개 · 평판 +' + st.rep +
+        (st.gems ? ' · 💎+' + st.gems : '') + '</p>' +
+        (st.bonus > 0 ? '<div class="reward">+' + fmt(st.bonus) + '</div>' : ''),
+      buttons: [{ label: st.bonus > 0 ? '보너스 받기' : '확인', cls: 'primary', onClick: onClaim }]
+    });
+  }
+
+  // ---------- 회사 등급 상승 ----------
+  function showRankUp(state, rankIndex) {
+    const E = LL.Economy;
+    const perks = ['수익 +' + Math.round(rankIndex * E.CONFIG.RANK_INCOME_BONUS * 100) + '%'];
+    if (rankIndex === 2) perks.push('프로젝트 2개 동시 진행');
+    if (rankIndex === LL.Zoo.CFG.UNLOCK_RANK) perks.push('동물원 개장! (펫 뽑기)');
+    if (rankIndex === E.CONFIG.HOSPITAL.OPEN_RANK) perks.push('병원 개업 가능');
+    Object.keys(E.CONFIG.FLOOR_RANKS).forEach(function (f) {
+      if (E.CONFIG.FLOOR_RANKS[f] === rankIndex && Number(f) > 1) perks.push(f + '층 확장 가능');
+    });
+    showModal({
+      title: '회사 등급 상승!',
+      html: '<div class="reward">' + E.CONFIG.RANKS[rankIndex].name + '</div>' +
+        '<p>' + perks.map(escapeHtml).join('<br>') + '</p>',
+      buttons: [{ label: '좋아요', cls: 'primary' }]
+    });
+  }
+
+  // 글자를 HTML에 넣기 전에 특수문자 처리 (보안상 안전하게)
+  function escapeHtml(t) {
+    return String(t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // ---------- 동물원 창: 뽑기 + 펫 도감 ----------
+  function renderZooSheet(state) {
+    const Z = LL.Zoo;
+    const mc = Z.moneyCost(state);
+    const key = 'zoo|' + compactNumbers + '|' + state.gems + '|' + JSON.stringify(state.pets) + '|' + state.pet + '|' +
+      state.zooFreeUsed + '|' + mc + '|' + (state.money >= mc);
+    if (key === sheetKey) return;
+    sheetKey = key;
+    els.sheetTitle.textContent = '동물원';
+    els.sheetTabs.innerHTML = '';
+    let html = '<div class="zoo-head"><canvas width="16" height="16" data-icon="gem"></canvas><b>' + state.gems + '</b>' +
+      '<span>업적·결산으로 모아요</span></div>';
+    html += '<div class="zoo-pulls">';
+    if (!state.zooFreeUsed) html += '<button type="button" class="proj-btn zoo-free" data-pull="free">무료 뽑기!</button>';
+    html += '<button type="button" class="proj-btn" data-pull="gem"' + (state.gems >= Z.CFG.GEM_COST ? '' : ' disabled') + '>💎 ' + Z.CFG.GEM_COST + ' 뽑기</button>' +
+      '<button type="button" class="proj-btn" data-pull="money"' + (state.money >= mc ? '' : ' disabled') + '>' + fmt(mc) + ' 뽑기</button></div>';
+    html += '<p class="sheet-hint">S 3% · A 12% · B 35% · C 50% · 같은 펫이 나오면 레벨 업 (최대 Lv.5)<br>펫은 한 마리만 데리고 다녀요</p>';
+    html += '<div class="pet-list">';
+    Z.PETS.forEach(function (p) {
+      const lv = state.pets[p.id] || 0;
+      const g = Z.GRADES[p.grade];
+      const on = state.pet === p.id;
+      html += '<div class="pet-card' + (lv ? '' : ' unknown') + (on ? ' on' : '') + '">' +
+        '<span class="pet-grade" style="background:' + g.color + '">' + p.grade + '</span>' +
+        (lv ? '<canvas width="16" height="16" data-icon="pet_' + p.id + '"></canvas>' : '<div class="pet-q">?</div>') +
+        '<b>' + (lv ? p.name + ' <small>Lv.' + lv + '</small>' : '???') + '</b>' +
+        '<span>' + Z.EFFECTS[p.effect].name + (lv ? ' +' + Math.round(Z.petValue(p.id, lv) * 100) + (p.effect === 'offline' || p.effect === 'crit' ? '%p' : '%') : '') + '</span>' +
+        (lv ? (on ? '<em>함께하는 중</em>' : '<button type="button" class="pet-equip" data-equip="' + p.id + '">데려가기</button>') : '') +
+        '</div>';
+    });
+    html += '</div>';
+    els.sheetBody.innerHTML = html;
+    drawSheetIcons();
+  }
+  // 뽑기 결과 창
+  function showPetResult(state, res, onEquip) {
+    const Z = LL.Zoo, p = res.pet, g = Z.GRADES[p.grade];
+    const line = res.maxed ? '이미 최대 레벨이라 💎 10개로 돌려받았어요' : (res.isNew ? '새 펫!' : '레벨 업! Lv.' + res.level);
+    showModal({
+      title: p.grade + '등급 · ' + p.name,
+      html: '<div class="pet-result" style="border-color:' + g.color + '"><canvas width="16" height="16" id="petResultIcon"></canvas></div>' +
+        '<p class="settle-line"><b>' + line + '</b><br>' + Z.effectText(p.id, state.pets[p.id]) + '</p>',
+      buttons: state.pet === p.id ? [{ label: '확인', cls: 'primary' }]
+        : [{ label: '데려가기', cls: 'primary', onClick: onEquip }, { label: '확인' }]
+    });
+    LL.Office.drawIcon($('petResultIcon'), 'pet_' + p.id);
+  }
+
+  // ---------- 새 소식 창 (메뉴 → 새 소식) ----------
+  function renderNews() {
+    if (sheetKey === 'news') return;
+    sheetKey = 'news';
+    els.sheetTitle.textContent = '새 소식';
+    els.sheetTabs.innerHTML = '';
+    els.sheetBody.innerHTML = LL.News.list.map(function (n, i) {
+      return '<div class="news-card' + (i === 0 ? ' latest' : '') + '">' +
+        '<div class="news-head"><b>' + n.title + '</b><span>' + n.date + '</span></div>' +
+        '<ul>' + n.items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></div>';
+    }).join('');
+  }
+  // 메뉴 버튼의 빨간 점 (안 본 소식이 있을 때)
+  function setMenuDot(on) {
+    const d = $('menuDot');
+    if (d && d.hidden === on) d.hidden = !on;
+  }
+
+  // ---------- 저장 코드 창 ----------
+  function showSaveCode(code) {
+    showModal({
+      title: '저장 코드',
+      html: '<p class="event-text">이 코드를 메모장 등에 보관하세요.<br>다른 기기에서 "저장 코드 불러오기"로 이어 할 수 있어요.</p>' +
+        '<textarea class="save-code" id="saveCodeBox" readonly></textarea>',
+      buttons: [
+        { label: '복사하기', cls: 'primary', keepOpen: true, onClick: function () {
+          const box = $('saveCodeBox');
+          box.select();
+          const done = function () { toast('저장 코드를 복사했어요', 'ok'); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () { document.execCommand('copy'); done(); });
+          else { document.execCommand('copy'); done(); }
+        } },
+        { label: '닫기' }
+      ]
+    });
+    $('saveCodeBox').value = code;
+  }
+  function showImport(onSubmit) {
+    showModal({
+      title: '저장 코드 불러오기',
+      html: '<p class="event-text">복사해 둔 저장 코드를 붙여 넣으세요.<br><b>지금 진행은 백업된 뒤 바뀌어요.</b></p>' +
+        '<textarea class="save-code" id="importBox" placeholder="LL1. 로 시작하는 코드"></textarea>',
+      buttons: [
+        { label: '불러오기', cls: 'primary', keepOpen: true, onClick: function () { onSubmit($('importBox').value); } },
+        { label: '취소' }
+      ]
+    });
+  }
+
+  // ---------- 응급 환자 ----------
+  function showEmergency(state, onTreat, onTransfer) {
+    const Hs = LL.Hospital, h = state.hospital;
+    const c = h && h.emerg && Hs.findCase(h.emerg.id);
+    if (!c) return;
+    const lv = Hs.LEVELS[c.level];
+    const ok = Hs.canTreat(state, c);
+    showModal({
+      title: '🚑 ' + c.name,
+      html: '<p class="event-text"><b>' + lv.name + '</b> · ' + h.emerg.left + '주 안에 치료해 주세요' +
+        (ok ? '' : '<br><span class="need-red">' + Hs.needText(state, c) + '</span>') + '</p>',
+      buttons: [
+        { label: '치료하기 · 신뢰도 +' + lv.trust + ' · 돈 +' + fmt(Hs.moneyFor(state, c)), cls: 'primary event-choice', disabled: !ok, onClick: onTreat },
+        { label: '다른 병원으로 보내기 · 신뢰도 +' + Hs.CFG.TRANSFER_TRUST, cls: 'event-choice', onClick: onTransfer },
+        { label: '나중에', cls: 'event-later' }
+      ]
+    });
+  }
+  function showHospitalRankUp(state, idx) {
+    const Hc = LL.Economy.CONFIG.HOSPITAL;
+    const perks = ['병원 수익 +' + Math.round(idx * Hc.RANK_BONUS * 100) + '%'];
+    Object.keys(Hc.WARD_RANKS).forEach(function (w) { if (Hc.WARD_RANKS[w] === idx) perks.push(w + '병동 열기 가능'); });
+    showModal({
+      title: '병원 등급 상승!',
+      html: '<div class="reward">' + Hc.RANKS[idx].name + '</div><p>' + perks.join('<br>') + '</p>',
+      buttons: [{ label: '좋아요', cls: 'primary' }]
+    });
+  }
+
+  // ---------- 이벤트 카드 ----------
+  // 사무실 오른쪽 위 "✉ 이벤트" 버튼: 카드가 있을 때만 보임
+  function updateEventButton(state) {
+    const b = $('eventBtn');
+    const show = !!state.event;
+    if (b.hidden === show) b.hidden = !show;
+    const e = $('emergBtn');
+    const em = !!(state.hospital && state.hospital.emerg);
+    if (e.hidden === em) e.hidden = !em;
+  }
+  // 카드 창: 상황 한 줄 + 고를 것 2개 (각각 결과가 미리 보임)
+  //   onChoose(번호)
+  function showEvent(state, onChoose) {
+    const Co = LL.Company;
+    const ev = state.event && Co.findEvent(state.event.id);
+    if (!ev) return;
+    const btns = ev.choices.map(function (c, i) {
+      const cost = Co.choiceCost(state, c);
+      return {
+        label: c.label + '  ·  ' + Co.choiceText(state, c, fmt),
+        cls: i === 0 ? 'primary event-choice' : 'event-choice',
+        disabled: cost > state.money,
+        onClick: function () { onChoose(i); }
+      };
+    });
+    btns.push({ label: '나중에 (' + state.event.left + '주 뒤 사라져요)', cls: 'event-later' });
+    showModal({
+      title: '✉ ' + ev.title,
+      html: '<p class="event-text">' + ev.text + '</p>',
+      buttons: btns
+    });
+  }
+
+  // ---------- 설정창 ----------
+  // settings: 현재 설정, onChange(새 설정): 바뀔 때마다 호출
+  function showSettings(settings, onChange, onReplay, onExport, onImport) {
+    const st = Object.assign({}, settings);
+    showModal({
+      title: '설정',
+      html:
+        '<div class="setting-list">' +
+          toggleRow('setSound', '효과음', st.sound) +
+          '<label class="setting-row" for="setVolume"><span>볼륨</span>' +
+            '<input type="range" id="setVolume" min="0" max="100" step="5" value="' + Math.round(st.volume * 100) + '">' +
+            '<b id="setVolumeText">' + Math.round(st.volume * 100) + '%</b></label>' +
+          toggleRow('setIncomeSound', '8초 수익 소리', st.incomeSound) +
+          toggleRow('setCompact', '숫자 줄여 쓰기 (1.2만)', st.compactNumbers) +
+          toggleRow('setSettlement', '결산 팝업', st.settlementPopup) +
+        '</div>',
+      buttons: [
+        { label: '튜토리얼 다시 보기', onClick: onReplay },
+        { label: '저장 코드 복사 (백업)', onClick: onExport },
+        { label: '저장 코드 불러오기', onClick: onImport },
+        { label: '닫기', cls: 'primary' }
+      ]
+    });
+    function bindToggle(id, key) {
+      const b = $(id);
+      b.addEventListener('click', function () {
+        st[key] = !st[key];
+        b.textContent = st[key] ? '켜짐' : '꺼짐';
+        b.classList.toggle('on', st[key]);
+        b.setAttribute('aria-pressed', st[key]);
+        onChange(Object.assign({}, st));
+        if (LL.Sound) LL.Sound.play('click');
+      });
+    }
+    bindToggle('setSound', 'sound');
+    bindToggle('setIncomeSound', 'incomeSound');
+    bindToggle('setCompact', 'compactNumbers');
+    bindToggle('setSettlement', 'settlementPopup');
+    const vol = $('setVolume');
+    vol.addEventListener('input', function () {
+      st.volume = Number(vol.value) / 100;
+      $('setVolumeText').textContent = vol.value + '%';
+      onChange(Object.assign({}, st));
+    });
+    // 손을 뗐을 때 바뀐 크기를 들려줌
+    vol.addEventListener('change', function () { if (LL.Sound) LL.Sound.play('coin'); });
+  }
+  function toggleRow(id, label, on) {
+    return '<div class="setting-row"><span>' + label + '</span>' +
+      '<button type="button" class="toggle' + (on ? ' on' : '') + '" id="' + id + '" aria-pressed="' + on + '">' +
+      (on ? '켜짐' : '꺼짐') + '</button></div>';
+  }
+
+  LL.UI = {
+    fmt: fmt,
+    setCompactNumbers: setCompactNumbers,
+    showSettings: showSettings,
+    showEvent: showEvent,
+    showPetResult: showPetResult,
+    showSaveCode: showSaveCode,
+    showImport: showImport,
+    showEmergency: showEmergency,
+    showHospitalRankUp: showHospitalRankUp,
+    setTileZone: setTileZone,
+    setMenuDot: setMenuDot,
+    updateEventButton: updateEventButton,
+    init: init,
+    fitStage: fitStage,
+    updateHud: updateHud,
+    updateShop: updateShop,
+    updateRoomLabels: updateRoomLabels,
+    updateCompanyInfo: updateCompanyInfo,
+    updateTiles: updateTiles,
+    showSettlement: showSettlement,
+    showRankUp: showRankUp,
+    openSheet: openSheet,
+    closeSheet: closeSheet,
+    isSheetOpen: isSheetOpen,
+    updateSheet: updateSheet,
+    updateGoal: updateGoal,
+    updateFloorNav: updateFloorNav,
+    floatText: floatText,
+    bumpMoney: bumpMoney,
+    toast: toast,
+    showStart: showStart,
+    hideStart: hideStart,
+    showModal: showModal,
+    hideModal: hideModal,
+    isModalOpen: isModalOpen,
+    confirmBox: confirmBox,
+    showOffline: showOffline,
+    formatDuration: formatDuration
+  };
+})(window.LL);

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little Loop 표지 만들기</title>
+<style>
+  /* itch.io 표지(630×500)를 게임 그림 코드로 직접 그려서 PNG로 저장하는 페이지 (게임 ZIP에는 넣지 않음) */
+  body { margin: 0; padding: 24px; background: #2b211b; color: #fbf1dc; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  canvas { display: block; max-width: 100%; image-rendering: pixelated; border: 4px solid #3b2a20; }
+  button { margin: 12px 8px 0 0; padding: 10px 18px; font: inherit; font-weight: 800; color: #3b2a20; background: #f2c14e; border: 3px solid #3b2a20; border-radius: 10px; cursor: pointer; }
+  p { font-size: 13px; color: #d8c6a4; }
+</style>
+</head>
+<body>
+<h1>Little Loop · itch.io 표지 (630×500)</h1>
+<canvas id="cover" width="630" height="500"></canvas>
+<button type="button" id="save">PNG로 저장</button>
+<button type="button" id="again">다시 그리기 (구름·펫 위치 바뀜)</button>
+<p>게임 코드(little-loop/js)의 그림 함수를 그대로 써서 그립니다. 저장한 파일을 itch.io의 Cover image에 올리세요.</p>
+
+<script src="little-loop/js/economy.js"></script>
+<script src="little-loop/js/company.js"></script>
+<script src="little-loop/js/zoo.js"></script>
+<script src="little-loop/js/office.js"></script>
+<script>
+(function () {
+  'use strict';
+  const LL = window.LL;
+  // 표지용 가짜 진행 상태: 5층 오피스 + 3병동 병원 + 펫 몇 마리
+  const s = LL.Economy.createInitialState();
+  s.employees = 30; s.floors = 5; s.reputation = 450;
+  s.hospital = { wards: 3, doctors: 3, nurses: 15, equip: 3, care: 2, trust: 120, emerg: { id: 'car', left: 3 } };
+  s.pets = { dog: 2, rabbit: 1, tiger: 1 }; s.pet = 'dog';
+
+  const cover = document.getElementById('cover');
+  const c = cover.getContext('2d');
+
+  function draw() {
+    // 1) 마을 지도를 작은 캔버스(180×192)에 그림
+    const off = document.createElement('canvas');
+    off.width = 180; off.height = 192;
+    LL.Office.init(off);
+    const now = Date.now() + Math.random() * 100000;
+    for (let i = 0; i < 40; i++) LL.Office.drawPet(s, 'town', now, 0.25); // 펫이 길 위로 조금 걸어 나오게
+    LL.Office.renderTown(s, now, 0);
+    LL.Office.drawPet(s, 'town', now, 0);
+    // 2) 크게 키워서 표지에 (픽셀이 흐려지지 않게)
+    c.imageSmoothingEnabled = false;
+    const scale = 630 / 150;               // 양옆 15칸씩 잘라서 가운데를 크게
+    c.drawImage(off, 15, 8, 150, 500 / scale, 0, 0, 630, 500);  // 위 8칸은 하늘이라 살짝 잘라 펫이 보이게
+    // 3) 제목 (외곽선 + 아래 그림자)
+    c.textAlign = 'center';
+    c.lineJoin = 'round';
+    c.font = '900 92px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+    c.fillStyle = '#3b2a20';
+    c.fillText('Little Loop', 315, 118);
+    c.lineWidth = 16; c.strokeStyle = '#3b2a20';
+    c.strokeText('Little Loop', 315, 106);
+    c.fillStyle = '#f2c14e';
+    c.fillText('Little Loop', 315, 106);
+    // 4) 한 줄 소개 (어두운 알약)
+    const tag = '작은 회사에서 시작해 나만의 마을을 키워요';
+    c.font = '800 24px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+    const tw = c.measureText(tag).width + 40;
+    c.fillStyle = 'rgba(43, 33, 27, 0.92)';
+    roundRect(315 - tw / 2, 132, tw, 42, 21); c.fill();
+    c.fillStyle = '#fbf1dc';
+    c.fillText(tag, 315, 161);
+  }
+  function roundRect(x, y, w, h, rad) {
+    c.beginPath();
+    c.moveTo(x + rad, y); c.arcTo(x + w, y, x + w, y + h, rad); c.arcTo(x + w, y + h, x, y + h, rad);
+    c.arcTo(x, y + h, x, y, rad); c.arcTo(x, y, x + w, y, rad); c.closePath();
+  }
+
+  draw();
+  document.getElementById('again').addEventListener('click', draw);
+  document.getElementById('save').addEventListener('click', function () {
+    cover.toBlob(function (blob) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'little-loop-cover-630x500.png';
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+  });
+})();
+</script>
+</body>
+</html>

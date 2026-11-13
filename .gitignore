@@ -1,0 +1,14 @@
+# 다시 만들 수 있는 결과물 (little-loop 폴더에서 언제든 다시 압축)
+Little-Loop-itch.zip
+
+# 테스트 중 찍은 화면들 (용량만 크고 코드와 상관없음)
+스크린샷-모음/
+preview-ui/
+
+# 예전 손 백업 (이제 Git 기록이 대신함)
+backups/
+
+# 운영체제가 만드는 파일
+Thumbs.db
+desktop.ini
+.DS_Store

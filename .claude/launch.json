@@ -1,0 +1,31 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "little-loop",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8791",
+        "--directory",
+        "C:\\Users\\mbc\\Desktop\\고우진\\Little Loop\\little-loop"
+      ],
+      "port": 8791,
+      "autoPort": false
+    },
+    {
+      "name": "little-loop-root",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8792",
+        "--directory",
+        "C:\\Users\\mbc\\Desktop\\고우진\\Little Loop"
+      ],
+      "port": 8792,
+      "autoPort": false
+    }
+  ]
+}

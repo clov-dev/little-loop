@@ -1,0 +1,728 @@
+/* =========================================================
+   game.js — 게임 진행 (시작, 8초 수익, 구매, 저장, 오프라인 보상)
+   ========================================================= */
+window.LL = window.LL || {};
+
+(function (LL) {
+  'use strict';
+
+  const E = LL.Economy, Save = LL.Save, UI = LL.UI, Office = LL.Office, Sound = LL.Sound;
+  const TabLock = LL.TabLock, Tutorial = LL.Tutorial, Company = LL.Company;
+  const C = E.CONFIG;
+  // 수익 주기는 서버실 레벨에 따라 바뀌므로 매번 계산
+  function cycleMs() { return E.getCycleSeconds(state) * 1000; }
+
+  let state = null;        // 현재 게임 상태
+  let hasSave = false;     // 저장 데이터가 있었는지
+  let storageOk = true;    // localStorage 사용 가능 여부
+  let running = false;     // 시작 버튼을 눌러 게임이 진행 중인지
+  let nextPayAt = 0;       // 다음 수익이 들어올 시각 (ms)
+  let lastAutosaveAt = 0;
+  let lastFrameAt = 0;
+  let blockSave = false;   // 초기화·테스트용 새로고침 중에는 저장 금지
+  let viewFloor = 0;       // 화면에 보이는 층 (0 = 1층). 저장하지 않음
+  let zone = 'office';     // 보고 있는 구역: 'office' · 'hospital' · 'zoo' · 'town'(마을 지도)
+  let zoneBeforeMap = 'office'; // 마을 지도를 닫으면 돌아갈 구역
+  let viewWard = 0;        // 병원에서 보고 있는 병동 (0 = 1병동)
+  const HOSPITAL_IDS = { hospOpen: 1, nurse: 1, doctor: 1, ward: 1, equip: 1, care: 1 };
+  let settings = null;     // 소리·숫자 표시 설정
+  let lockLost = false;    // 다른 탭이 게임을 가져가서 이 탭이 멈췄는지
+  // 개발용 도구는 내 컴퓨터에서 열었을 때(localhost·파일)나 주소에 ?dev 가 있을 때만 보임
+  //   itch.io·공유 링크로 들어온 플레이어에게는 보이지 않음
+  const DEV_MODE = (function () {
+    try {
+      const h = location.hostname;
+      return location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1' ||
+        new URLSearchParams(location.search).has('dev');
+    } catch (e) { return false; }
+  })();
+  const modalQueue = [];   // 다른 팝업이 닫힌 뒤 차례로 보여 줄 팝업 (등급 상승 등)
+
+  // 설정을 게임 전체에 적용
+  function applySettings(st) {
+    settings = st;
+    Sound.setEnabled(st.sound);
+    Sound.setVolume(st.volume);
+    UI.setCompactNumbers(st.compactNumbers);
+  }
+
+  // 구매 항목별 효과음 (시설은 처음 열 때 'unlock', 레벨업은 'upgrade')
+  function buySound(id) {
+    if (id === 'hire' || id === 'nurse' || id === 'doctor') return 'hire';
+    if (id === 'expand' || id === 'ward' || id === 'hospOpen') return 'expand';
+    if (E.FACILITIES[id]) return E.facilityLevel(state, id) === 1 ? 'unlock' : 'upgrade';
+    return 'upgrade';
+  }
+
+  // 가장 최근 직원이 앉은 층 (새 직원이 들어갈 층)
+  function latestFloor() {
+    return Math.min(state.floors - 1, Math.floor((state.employees - 1) / C.DESKS_PER_FLOOR));
+  }
+
+  // ---------- 시작 ----------
+  function boot() {
+    Office.init(document.getElementById('officeCanvas'));
+    UI.init({
+      start: startGame,
+      newGameFromStart: newGameFromStart,
+      buy: buy,
+      openMenu: openMenu,
+      changeFloor: changeFloor,
+      denied: denied,
+      // 4번째 타일은 보고 있는 구역의 창을 엶 (회사 / 병원 / 동물원)
+      openSheet: function (kind) {
+        Sound.play('click');
+        if (kind === 'company') UI.openSheet('company', state, zone === 'hospital' && state.hospital ? 'hospital' : 'company');
+        else UI.openSheet(kind, state);
+      },
+      acceptProject: acceptProject,
+      abandonProject: abandonProject,
+      openEvent: openEvent,
+      pull: doPull,
+      openZoo: function () {
+        if (!LL.Zoo.unlocked(state)) { UI.toast('대기업이 되면 동물원이 열려요', 'error'); Sound.play('error'); return; }
+        Sound.play('click');
+        UI.openSheet('zoo', state);
+      },
+      openEmergency: openEmergency,
+      // 마을 버튼: 지도 열기 ↔ 원래 구역으로
+      toggleMap: function () {
+        Sound.play('click');
+        if (zone === 'town') zone = zoneBeforeMap;
+        else { zoneBeforeMap = zone; zone = 'town'; }
+        Office.clearParticles();
+      },
+      // 마을 지도에서 건물을 누르면 그 구역으로
+      stageClick: function (cx, cy) {
+        if (zone !== 'town' || !running) return;
+        const id = Office.townHit(cx, cy);
+        if (!id) return;
+        if (id === 'office' || (id === 'hospital' && state.hospital) || (id === 'zoo' && LL.Zoo.unlocked(state))) {
+          zone = id; Office.clearParticles(); Sound.play('click'); return;
+        }
+        Sound.play('error');
+        if (id === 'hospital') UI.toast('오피스를 다 채우고 대기업이 되면 병원을 열 수 있어요', 'error');
+        else if (id === 'zoo') UI.toast('대기업이 되면 동물원이 열려요', 'error');
+        else UI.toast('🚧 다음 구역을 준비하고 있어요!', 'error');
+      },
+      equipPet: function (id) {
+        const res = LL.Zoo.equip(state, id);
+        UI.toast(res.message, res.ok ? 'ok' : 'error');
+        Sound.play(res.ok ? 'click' : 'error');
+        if (res.ok) { saveNow(); }
+      },
+      changeZone: function (z) {
+        if (z === zone || (z === 'hospital' && !state.hospital) || (z === 'zoo' && !LL.Zoo.unlocked(state))) return;
+        if (z === 'town') zoneBeforeMap = zone;
+        zone = z;
+        Office.clearParticles();
+        Sound.play('click');
+      },
+      outsource: function (id) {
+        if (!running) return;
+        const res = Company.outsource(state, id);
+        UI.toast(res.message, res.ok ? 'ok' : 'error');
+        Sound.play(res.ok ? 'upgrade' : 'error');
+        if (res.ok) { UI.bumpMoney(); saveNow(); }
+      },
+      // 자동 수락을 켜면 바로 하나 맡아 봄
+      onAutoToggle: function (on) {
+        if (on) handleCompanyEvents((function () {
+          const p = Company.autoPick(state);
+          return p ? [{ type: 'autoAccept', project: p }] : [];
+        })());
+        saveNow();
+      }
+    });
+    applySettings(Save.loadSettings());
+    UI.setMenuDot(LL.News.hasUnseen(settings.newsSeen));
+    Tutorial.init(skipTutorial);
+
+    // 다른 탭이 "이 탭에서 플레이"를 누르면: 마지막으로 저장하고 이 탭은 멈춤
+    TabLock.onTakenOver(function () {
+      if (!running) return;
+      saveNow();
+      pauseForOtherTab();
+    });
+
+    storageOk = Save.isAvailable();
+    const loaded = Save.load();
+    hasSave = !!loaded;
+    state = loaded || E.createInitialState();
+    viewFloor = latestFloor();
+    UI.showStart(hasSave, storageOk);
+
+    // 페이지를 닫거나 탭을 숨길 때 저장
+    window.addEventListener('pagehide', function () {
+      saveIfRunning();
+      TabLock.release(); // 닫히는 탭의 잠금을 풀어 다른 탭이 바로 시작할 수 있게
+    });
+    window.addEventListener('beforeunload', saveIfRunning);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) saveIfRunning();
+      else processIncome(Date.now());
+    });
+
+    // 탭이 백그라운드여도 1초마다 수익·자동 저장 확인
+    setInterval(tick, 1000);
+    lastFrameAt = performance.now();
+    requestAnimationFrame(frame);
+  }
+
+  // 시작 버튼: 다른 탭에서 이미 게임 중이면 먼저 물어봄
+  function startGame() {
+    Sound.play('click'); // 첫 클릭에서 오디오를 깨워 둠
+    if (TabLock.otherTabActive()) {
+      UI.showModal({
+        title: '다른 탭에서 플레이 중',
+        html: '<p>이 게임이 다른 탭에서 이미 열려 있습니다.<br>' +
+          '두 탭에서 동시에 진행하면 저장이 꼬일 수 있어요.</p>' +
+          '<p class="muted">여기서 플레이하면 다른 탭은 자동으로 멈추고, 그 탭의 진행을 이어받습니다.</p>',
+        buttons: [
+          { label: '이 탭에서 플레이', cls: 'primary', onClick: takeOverFromOtherTab },
+          { label: '취소' }
+        ]
+      });
+      return;
+    }
+    beginGame();
+  }
+
+  // 다른 탭에서 게임을 가져옴: 잠금을 가져가면 그 탭이 마지막 저장을 하므로
+  // 잠시 기다렸다가 최신 저장을 불러와 시작
+  function takeOverFromOtherTab() {
+    TabLock.claim();
+    UI.toast('다른 탭의 진행을 불러오는 중...', 'ok');
+    setTimeout(function () {
+      const loaded = Save.load();
+      if (loaded) { state = loaded; hasSave = true; viewFloor = latestFloor(); }
+      beginGame();
+    }, 700);
+  }
+
+  // 다른 탭에 게임을 넘겨주고 이 탭은 멈춤 (이후 이 탭은 저장하지 않음)
+  function pauseForOtherTab() {
+    running = false;
+    lockLost = true;
+    UI.showModal({
+      title: '다른 탭에서 열렸어요',
+      html: '<p>이 게임을 다른 탭에서 열어서 이 탭은 멈췄습니다.<br>진행 상황은 저장되어 있어요.</p>',
+      buttons: [{ label: '이 탭에서 다시 플레이', cls: 'primary', onClick: function () { location.reload(); } }]
+    });
+  }
+
+  function beginGame() {
+    const now = Date.now();
+    TabLock.claim();
+    Company.ensureOffers(state); // 처음이면 의뢰 2개 준비
+    // 저장 데이터가 있으면 마지막 저장 이후 시간을 오프라인 보상으로 계산
+    if (hasSave) {
+      const off = E.calcOffline(state, now - state.lastSaved);
+      if (off.reward > 0) addPendingOffline(off);
+    }
+    running = true;
+    hasSave = true;
+    nextPayAt = now + cycleMs();
+    UI.hideStart();
+    // 계산 직후 바로 저장: lastSaved가 지금으로 바뀌어 같은 시간을 두 번 보상하지 않음
+    saveNow();
+    if (state.pendingOffline) showOfflineReward();
+  }
+
+  // 받지 않은 보상이 있으면 합치되, 24시간 분량을 넘지 않게
+  function addPendingOffline(off) {
+    const prev = state.pendingOffline || { amount: 0, seconds: 0, capped: false };
+    state.pendingOffline = {
+      amount: Math.min(prev.amount + off.reward, E.getMaxOfflineReward(state)),
+      seconds: Math.min(prev.seconds + off.seconds, C.OFFLINE_MAX_SECONDS),
+      capped: prev.capped || off.capped
+    };
+  }
+
+  function showOfflineReward() {
+    UI.showOffline(state.pendingOffline, function () {
+      if (!state.pendingOffline) return; // 이미 받았으면 무시 (중복 지급 방지)
+      const amount = state.pendingOffline.amount;
+      state.pendingOffline = null;
+      Company.earn(state, amount);
+      saveNow();
+      UI.floatText('+' + UI.fmt(amount), true);
+      UI.bumpMoney();
+      Sound.play('reward');
+      Office.celebrate('offline', state);
+      UI.toast('오프라인 보상 ' + UI.fmt(amount) + '을 받았습니다', 'ok');
+    }, E.getOfflineRate(state));
+  }
+
+  function resetToNewGame() {
+    state = E.createInitialState();
+    viewFloor = 0;
+    nextPayAt = Date.now() + cycleMs();
+    Office.clearParticles();
+    saveNow();
+  }
+
+  function newGameFromStart() {
+    UI.confirmBox('새 게임', '저장된 오피스를 지우고 처음부터 시작할까요?', '새 게임 시작', function () {
+      Save.backup(state);
+      state = E.createInitialState();
+      viewFloor = 0;
+      hasSave = false;
+      startGame();
+      UI.toast('새 게임을 시작했습니다', 'ok');
+    });
+  }
+
+  // ---------- 8초 수익 ----------
+  function processIncome(now) {
+    if (!running) return;
+    const ms = cycleMs();
+    // 컴퓨터 시계가 뒤로 바뀐 경우: 대기 시간을 다시 맞춤
+    if (nextPayAt - now > ms) { nextPayAt = now + ms; return; }
+    if (now < nextPayAt) return;
+    // 탭이 잠시 멈췄다면 밀린 주기를 한꺼번에 지급 (최대 24시간 분량)
+    let cycles = Math.floor((now - nextPayAt) / ms) + 1;
+    cycles = Math.min(cycles, Math.floor(C.OFFLINE_MAX_SECONDS * 1000 / ms));
+    const income = E.getIncomePerCycle(state);
+    const chance = E.getCritChance(state), critMult = E.getCritMultiplier(state);
+    let amount, crit = false;
+    if (cycles === 1) {
+      // 디자인 스튜디오: 확률적으로 "대박" (수익 × 배율)
+      crit = chance > 0 && Math.random() < chance;
+      amount = crit ? income * critMult : income;
+    } else {
+      // 밀린 주기는 대박을 평균값으로 계산
+      amount = Math.round(income * cycles * (1 + chance * (critMult - 1)));
+    }
+    Company.earn(state, amount);
+    state.monthStats.revenue += amount;
+    if (crit) state.stats.crits += 1;
+    nextPayAt += cycles * ms;
+    if (nextPayAt <= now) nextPayAt = now + ms;
+    // 시각 피드백
+    UI.floatText((crit ? '대박! ×' + critMult + ' ' : '') + '+' + UI.fmt(amount), crit);
+    UI.bumpMoney();
+    Tutorial.notifyPaid();
+    if (crit) Sound.play('reward');
+    else if (settings.incomeSound) Sound.play('coin');
+    if (zone === 'hospital') Office.spawnHospitalIncome(state, viewWard);
+    else if (zone === 'office') Office.spawnIncome(state, viewFloor);
+    else if (zone === 'town') Office.spawnTownIncome(state);
+    // 수익 주기 1번 = 1주: 프로젝트·컨디션·직원 경험치·날짜 진행
+    handleCompanyEvents(Company.tick(state, cycles));
+    handleHospitalEvents(LL.Hospital.tick(state, cycles));
+  }
+
+  // 병원 이벤트: 응급 환자가 왔다 / 놓쳤다
+  function handleHospitalEvents(events) {
+    events.forEach(function (ev) {
+      if (ev.type === 'emergency') {
+        UI.toast('🚑 응급 환자: ' + ev.name + ' (오른쪽 위를 눌러요)', 'error');
+        Sound.play('click');
+      } else if (ev.type === 'emergMiss') {
+        UI.toast(ev.name + '가 다른 병원으로 갔어요', 'error');
+      }
+    });
+    if (events.length) saveNow();
+  }
+  // 응급 환자 창: 치료하기 / 보내기
+  function openEmergency() {
+    if (!running || !state.hospital || !state.hospital.emerg) return;
+    Sound.play('click');
+    UI.showEmergency(state, function () { finishEmergency(LL.Hospital.treat(state)); },
+      function () { finishEmergency(LL.Hospital.transfer(state)); });
+  }
+  function finishEmergency(res) {
+    if (!res.ok) { UI.toast(res.message, 'error'); Sound.play('error'); return; }
+    UI.toast(res.message + (res.money ? ' · +' + UI.fmt(res.money) : ''), 'ok');
+    if (res.money) { UI.floatText('+' + UI.fmt(res.money), true); UI.bumpMoney(); }
+    Sound.play('reward');
+    if (res.rankUp >= 0) { Sound.play('expand'); modalQueue.push(function () { UI.showHospitalRankUp(state, res.rankUp); }); }
+    saveNow();
+  }
+
+  // 회사 운영 이벤트 처리 (프로젝트 완료·실패, 월말, 등급 상승)
+  function handleCompanyEvents(events) {
+    events.forEach(function (ev) {
+      if (ev.type === 'done') {
+        const p = ev.project;
+        UI.toast('프로젝트 완료! "' + p.title + '" +' + UI.fmt(p.reward) + ' · 평판 +' + p.rep, 'ok');
+        UI.floatText('+' + UI.fmt(p.reward), true);
+        Sound.play('reward');
+        Office.celebrate('offline', state);
+      } else if (ev.type === 'fail') {
+        UI.toast('기한 초과로 "' + ev.project.title + '" 프로젝트에 실패했어요', 'error');
+        Sound.play('error');
+      } else if (ev.type === 'eventCard') {
+        UI.toast('✉ 이벤트: ' + ev.event.title + ' (오른쪽 위를 눌러요)', 'ok');
+        Sound.play('click');
+      } else if (ev.type === 'autoAccept') {
+        UI.toast('자동 수락: "' + ev.project.title + '"', 'ok');
+      } else if (ev.type === 'levelUp') {
+        UI.toast('직원 레벨 업! ×' + ev.count + ' · 수익 +' + ev.count, 'ok');
+        Sound.play('upgrade');
+      } else if (ev.type === 'rankUp') {
+        Sound.play('expand');
+        modalQueue.push(function () { UI.showRankUp(state, ev.rank); });
+      }
+    });
+    if (events.length) saveNow();
+  }
+
+  // 업적 확인: 새로 달성하면 알림 + 보너스 (여러 개면 한 번에)
+  let achieveCheckAt = 0;
+  function checkAchievements() {
+    if (!running || lockLost) return;
+    const now = Date.now();
+    if (now < achieveCheckAt) return;
+    achieveCheckAt = now + 500;
+    const res = Company.checkAchievements(state);
+    if (!res) return;
+    const name = res.list.length === 1 ? '"' + res.list[0].name + '"' : res.list.length + '개';
+    UI.toast('업적 ' + name + ' 달성! 💎+' + res.gems, 'ok');
+    UI.floatText('💎+' + res.gems, true);
+    Sound.play('reward');
+    saveNow();
+  }
+
+  // 팝업 차례로 보여 주기: 다른 팝업·창이 없을 때만
+  function flushPopups() {
+    if (!running || lockLost || UI.isModalOpen() || UI.isSheetOpen()) return;
+    const st = state.pendingSettlement;
+    if (st) {
+      if (settings.settlementPopup) {
+        UI.showSettlement(st, claimSettlement);
+      } else {
+        // 팝업을 끈 경우: 알림만 띄우고 보너스 자동 지급
+        const bonus = Company.claimSettlement(state);
+        UI.toast(st.label + ' 결산 · 평판 +' + st.rep + (bonus ? ' · 보너스 +' + UI.fmt(bonus) : ''), 'ok');
+        saveNow();
+      }
+      return;
+    }
+    if (modalQueue.length) modalQueue.shift()();
+  }
+  function claimSettlement() {
+    const bonus = Company.claimSettlement(state);
+    if (bonus > 0) {
+      UI.floatText('+' + UI.fmt(bonus), true);
+      UI.bumpMoney();
+      Sound.play('reward');
+    }
+    saveNow();
+  }
+
+  // ---------- 프로젝트 ----------
+  function acceptProject(id) {
+    if (!running) return;
+    const res = Company.accept(state, id);
+    UI.toast(res.message, res.ok ? 'ok' : 'error');
+    Sound.play(res.ok ? 'unlock' : 'error');
+    if (res.ok) saveNow();
+  }
+  function abandonProject(id) {
+    UI.confirmBox('프로젝트 포기', '진행한 일은 모두 사라지고 보상도 받을 수 없어요.<br>포기할까요?', '포기', function () {
+      const res = Company.abandon(state, id);
+      UI.toast(res.message, res.ok ? 'ok' : 'error');
+      saveNow();
+    });
+  }
+
+  // ---------- 저장 ----------
+  function saveNow() {
+    if (blockSave || lockLost || !running) return;
+    const now = Date.now();
+    processIncome(now);
+    state.lastSaved = now;
+    Save.save(state);
+    lastAutosaveAt = now;
+  }
+  function saveIfRunning() { if (running) saveNow(); }
+
+  function tick() {
+    const now = Date.now();
+    // 1초마다 "이 탭이 게임 중"이라고 표시. 다른 탭이 가져갔으면 저장하지 않고 멈춤
+    if (running && !TabLock.heartbeat()) { pauseForOtherTab(); return; }
+    processIncome(now);
+    if (running && now - lastAutosaveAt >= C.AUTOSAVE_SECONDS * 1000) saveNow();
+  }
+
+  // ---------- 매 프레임 화면 갱신 ----------
+  function frame(t) {
+    const dt = Math.min(0.1, (t - lastFrameAt) / 1000);
+    lastFrameAt = t;
+    const now = Date.now();
+    processIncome(now);
+
+    const ms = cycleMs();
+    const remainingMs = running ? Math.max(0, nextPayAt - now) : ms;
+    if (zone === 'hospital' && !state.hospital) zone = 'office'; // 재시작 등으로 병원이 없어졌을 때
+    if (zone === 'zoo' && !LL.Zoo.unlocked(state)) zone = 'office';
+    UI.setTileZone(zone);
+    if (zone === 'town') Office.renderTown(state, now, dt);
+    else if (zone === 'zoo') Office.renderZoo(state, now, dt);
+    else if (zone === 'hospital') Office.renderHospital(state, now, dt, viewWard);
+    else Office.render(state, now, dt, viewFloor);
+    Office.drawPet(state, zone, now, dt); // 데리고 다니는 펫이 돌아다님
+    UI.updateHud(state, {
+      zone: zone,
+      income: E.getIncomePerCycle(state),
+      cycle: E.getCycleSeconds(state),
+      progress: running ? 1 - Math.min(1, remainingMs / ms) : 0,
+      remaining: remainingMs / 1000,
+      running: running
+    });
+    UI.updateShop(state, running);
+    UI.updateRoomLabels(state, zone === 'hospital' ? viewWard : viewFloor, zone);
+    UI.updateFloorNav(state, zone === 'hospital' ? viewWard : viewFloor, zone);
+    UI.updateGoal(state, running);
+    checkAchievements();
+    UI.updateSheet(state);
+    UI.updateCompanyInfo(state);
+    UI.updateTiles(state);
+    UI.updateEventButton(state);
+    flushPopups();
+    // 안내 말풍선: 게임 중이고 팝업·창이 없을 때만
+    if (Tutorial.update(state, running && !UI.isModalOpen() && !UI.isSheetOpen())) {
+      Sound.play('click');
+      saveNow();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- 구매 ----------
+  function buy(id) { doBuy(id); }
+
+  function doBuy(id, opts) {
+    if (!running) return;
+    const res = E.buy(state, id, opts);
+    if (!res.ok) { UI.toast(res.message, 'error'); Sound.play('error'); return; }
+    UI.toast(res.message, 'ok');
+    Sound.play(buySound(id));
+    // 병원 구매: 병원 화면으로 가서 바뀐 병동을 보여 줌
+    if (HOSPITAL_IDS[id]) {
+      const h = state.hospital;
+      zone = 'hospital';
+      if (id === 'ward' || id === 'hospOpen' || id === 'doctor') viewWard = (id === 'doctor' ? h.doctors : h.wards) - 1;
+      else if (id === 'nurse') viewWard = Math.floor((h.nurses - 1) / 5);
+      Office.celebrateHospital(id, state, viewWard);
+      saveNow();
+      return;
+    }
+    zone = 'office';
+    // 고용·확장 후에는 새 자리가 있는 층을 보여 줌
+    if (id === 'hire' || id === 'expand') viewFloor = id === 'expand' ? state.floors - 1 : latestFloor();
+    // 시설은 그 시설이 있는 층으로 이동
+    if (E.FACILITIES[id]) viewFloor = E.FACILITIES[id].floor - 1;
+    Office.celebrate(id, state, viewFloor);
+    saveNow(); // 구매 직후 저장
+  }
+
+  // 비활성 버튼을 눌렀을 때: 돈 부족이면 얼마가 모자란지 알려 줌
+  function denied(id) {
+    if (!running) return;
+    const item = E.getShopItems(state).find(function (it) { return it && it.id === id; });
+    if (item && item.status === 'locked') {
+      UI.toast(item.lockText + ' · ' + (item.lockHint || '프로젝트를 끝내 평판을 쌓으세요'), 'error');
+      Sound.play('error');
+      return;
+    }
+    if (!item || item.status !== 'need') return;
+    UI.toast(UI.fmt(item.need) + ' 더 모으면 살 수 있어요', 'error');
+    Sound.play('error');
+  }
+
+  // ▲▼ 버튼으로 층 이동
+  function changeFloor(delta) {
+    if (zone === 'zoo' || zone === 'town') return;
+    if (zone === 'hospital') {
+      const nw = Math.max(0, Math.min((state.hospital ? state.hospital.wards : 1) - 1, viewWard + delta));
+      if (nw !== viewWard) Sound.play('click');
+      viewWard = nw;
+      return;
+    }
+    const next = Math.max(0, Math.min(state.floors - 1, viewFloor + delta));
+    if (next !== viewFloor) Sound.play('click');
+    viewFloor = next;
+  }
+
+  function skipTutorial() {
+    state.tutorialStep = Tutorial.DONE;
+    Sound.play('click');
+    saveNow();
+  }
+
+  function openSettings() {
+    UI.showSettings(settings, function (st) {
+      applySettings(st);
+      Save.saveSettings(st);
+    }, function () {
+      // 튜토리얼 다시 보기: 진행 기록은 그대로 두고 처음부터 보여 줌
+      UI.closeSheet && UI.closeSheet();
+      Tutorial.startReplay();
+    }, function () {
+      // 저장 코드 복사: 지금 상태를 먼저 저장한 뒤 코드로 바꿈
+      saveNow();
+      UI.showSaveCode(Save.exportCode(state));
+    }, function () {
+      UI.showImport(importSave);
+    });
+  }
+
+  // 저장 코드 불러오기: 코드 확인 → 지금 진행 백업 → 바꾼 뒤 새로고침
+  function importSave(text) {
+    const loaded = Save.importCode(text);
+    if (!loaded) { UI.toast('저장 코드가 올바르지 않아요', 'error'); Sound.play('error'); return; }
+    UI.hideModal();
+    UI.confirmBox('저장 코드 불러오기', '돈 ' + UI.fmt(loaded.money) + ' · 직원 ' + loaded.employees + '명 진행으로 바꿀까요?<br>지금 진행은 백업돼요.', '불러오기', function () {
+      saveNow();
+      Save.backup(state);
+      blockSave = true;          // 새로고침하면서 지금 상태가 다시 저장되지 않게
+      loaded.lastSaved = Date.now();
+      Save.save(loaded);
+      location.reload();
+    });
+  }
+
+  // ---------- 동물원 뽑기 ----------
+  function doPull(how) {
+    if (!running) return;
+    const res = LL.Zoo.pull(state, how);
+    if (!res.ok) { UI.toast(res.message, 'error'); Sound.play('error'); return; }
+    Sound.play(res.pet.grade === 'S' || res.pet.grade === 'A' ? 'expand' : 'reward');
+    zone = 'zoo';
+    Office.celebratePet(res.pet.id);
+    if (how === 'money') UI.bumpMoney();
+    saveNow();
+    UI.showPetResult(state, res, function () {
+      LL.Zoo.equip(state, res.pet.id);
+      UI.toast(LL.Zoo.findPet(res.pet.id).name + '와(과) 함께해요!', 'ok');
+      saveNow();
+    });
+  }
+
+  // ---------- 이벤트 카드 ----------
+  function openEvent() {
+    if (!running || !state.event) return;
+    Sound.play('click');
+    UI.showEvent(state, function (i) {
+      const res = Company.chooseEvent(state, i, UI.fmt);
+      if (!res.ok) { UI.toast(res.message, 'error'); Sound.play('error'); return; }
+      UI.toast(res.message, res.lucky === false ? 'error' : 'ok');
+      Sound.play(res.lucky === false ? 'error' : 'reward');
+      if (res.levelUps > 0) UI.toast('직원 레벨 업! ×' + res.levelUps, 'ok');
+      UI.bumpMoney();
+      saveNow();
+    });
+  }
+
+  // 새 소식: 열면 "다 봤음"으로 기록하고 빨간 점을 끔
+  function openNews() {
+    UI.openSheet('news', state);
+    settings.newsSeen = LL.News.latest;
+    Save.saveSettings(settings);
+    UI.setMenuDot(false);
+  }
+
+  // ---------- 메뉴 ----------
+  function openMenu() {
+    Sound.play('click');
+    UI.showModal({
+      title: '메뉴',
+      html: '',
+      buttons: [
+        { label: '계속하기', cls: 'primary' },
+        { label: '튜토리얼', onClick: function () { UI.closeSheet(); Tutorial.startReplay(); } },
+        { label: (LL.News.hasUnseen(settings.newsSeen) ? '● ' : '') + '새 소식', onClick: openNews },
+        { label: '설정', onClick: openSettings },
+        { label: '게임 재시작', cls: 'danger', onClick: askRestart }
+      ],
+      dev: !DEV_MODE ? null : [
+        { label: '돈 +100', onClick: function () { if (!running) return; state.money += 100; UI.bumpMoney(); saveNow(); } },
+        { label: '돈 +10만', onClick: function () { if (!running) return; state.money += 100000; UI.bumpMoney(); saveNow(); } },
+        { label: '평판 +50', onClick: function () { if (!running) return; handleCompanyEvents(devAddRep(50)); } },
+        { label: '10주 지나가기', onClick: function () { if (!running) return; handleCompanyEvents(Company.tick(state, 10)); } },
+        { label: '이벤트 카드 바로 받기', onClick: function () { if (!running) return; state.event = null; state.nextEventIn = 1; handleCompanyEvents(Company.tick(state, 1)); } },
+        { label: '다음 수익 바로 받기', onClick: function () { if (!running) return; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
+        { label: '오프라인 1시간 테스트 (새로고침)', onClick: devOfflineTest },
+        { label: '저장 데이터 초기화', cls: 'danger', onClick: devResetSave }
+      ]
+    });
+  }
+
+  function askRestart() {
+    UI.confirmBox('게임 재시작', '처음부터 다시 시작할까요?<br>현재 진행은 백업 후 초기화됩니다.', '재시작', function () {
+      saveNow();          // 재시작 직전 저장
+      Save.backup(state); // 이전 진행을 백업 키에 보관
+      resetToNewGame();
+      if (!running) startGame();
+      UI.toast('새 게임을 시작했습니다', 'ok');
+    });
+  }
+
+  // 개발용: 평판 추가 (등급이 오르면 이벤트로 알려 줌)
+  function devAddRep(n) {
+    const before = E.getRankIndex(state);
+    state.reputation += n;
+    const after = E.getRankIndex(state);
+    return after > before ? [{ type: 'rankUp', rank: after }] : [];
+  }
+
+  // 마지막 저장 시간을 1시간 전으로 옮기고 새로고침 → 오프라인 보상 확인용
+  function devOfflineTest() {
+    if (!running) return;
+    saveNow();
+    blockSave = true;
+    if (!Save.shiftLastSaved(-60 * 60 * 1000)) {
+      blockSave = false;
+      UI.toast('저장소를 사용할 수 없어 테스트할 수 없습니다', 'error');
+      return;
+    }
+    location.reload();
+  }
+
+  function devResetSave() {
+    UI.confirmBox('저장 데이터 초기화', '저장된 데이터를 모두 지우고 새로고침합니다.<br>되돌릴 수 없습니다.', '초기화', function () {
+      blockSave = true;
+      Save.clear();
+      location.reload();
+    });
+  }
+
+  // 키보드 Esc로 팝업 닫기
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (UI.isModalOpen()) { if (!lockLost && !(state && state.pendingOffline)) UI.hideModal(); }
+    else if (UI.isSheetOpen()) UI.closeSheet();
+  });
+
+  // 테스트 확인용으로 현재 상태를 콘솔에서 볼 수 있게 노출
+  LL.Game = {
+    getState: function () { return state; },
+    isRunning: function () { return running; },
+    getNextPayAt: function () { return nextPayAt; }
+  };
+
+  // ---------- 실행 ----------
+  // Artifact로 공유할 때는 새 버전을 배포하면 열려 있는 화면도 자동으로 바뀝니다.
+  //   1) 바뀌기 직전(snapshot): 지금 진행을 localStorage에 저장
+  //   2) 바뀐 뒤(ready): 게임 중이었다면 시작 화면 없이 바로 이어서 진행
+  // itch.io나 로컬 파일에는 window.claude가 없으므로 평소처럼 시작 화면부터 나옵니다.
+  const hot = window.claude && window.claude.hot;
+  if (hot && typeof hot.snapshot === 'function') {
+    hot.snapshot(function () {
+      saveIfRunning();
+      return { resume: running };
+    });
+  }
+  function startup(data) {
+    boot();
+    if (data && data.resume && hasSave) beginGame();
+  }
+  function launch() {
+    if (hot && typeof hot.ready === 'function') hot.ready(startup);
+    else startup((hot && hot.data) || {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', launch);
+  else launch();
+})(window.LL);

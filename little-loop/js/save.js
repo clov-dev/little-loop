@@ -1,0 +1,358 @@
+/* =========================================================
+   save.js — localStorage 저장 / 불러오기
+   저장이 막힌 브라우저(사생활 보호 모드 등)에서도
+   게임이 멈추지 않도록 모든 접근을 try/catch로 감쌉니다.
+   ========================================================= */
+window.LL = window.LL || {};
+
+(function (LL) {
+  'use strict';
+
+  const SAVE_KEY = 'littleLoop.save.v1';
+  const BACKUP_KEY = 'littleLoop.save.backup';
+  const SETTINGS_KEY = 'littleLoop.settings';
+
+  // 설정 기본값
+  const DEFAULT_SETTINGS = {
+    sound: true,           // 효과음 켜기
+    volume: 0.6,           // 볼륨 0 ~ 1
+    incomeSound: true,     // 8초마다 돈 소리
+    compactNumbers: false, // 큰 숫자를 "1.2만"처럼 줄여 쓰기
+    settlementPopup: true, // 결산을 팝업으로 보여 주기 (끄면 알림만)
+    newsSeen: 0            // 마지막으로 본 새 소식 번호
+  };
+
+  // localStorage를 실제로 쓸 수 있는지 확인
+  function isAvailable() {
+    try {
+      const k = '__littleLoop_test__';
+      localStorage.setItem(k, '1');
+      localStorage.removeItem(k);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // 저장할 값만 골라서 JSON으로 만듭니다
+  function toData(s) {
+    return {
+      version: 3,            // 3: 직군·평판·프로젝트·날짜 추가 (2: 시설 레벨을 facilities에 저장)
+      money: Math.floor(s.money),
+      employees: s.employees,
+      floors: s.floors,
+      deskLevel: s.deskLevel,
+      facilities: s.facilities,
+      staffRoles: s.staffRoles,
+      staffXp: s.staffXp,
+      stats: s.stats,
+      achievements: s.achievements,
+      event: s.event,
+      nextEventIn: s.nextEventIn,
+      lastEvent: s.lastEvent,
+      reputation: s.reputation,
+      condition: s.condition,
+      days: s.days,
+      monthStats: s.monthStats,
+      projects: s.projects,
+      completedProjects: s.completedProjects,
+      pendingSettlement: s.pendingSettlement,
+      tutorialStep: s.tutorialStep,
+      tutorialVersion: s.tutorialVersion,
+      tips: s.tips,
+      hospital: s.hospital,
+      gems: s.gems,
+      pets: s.pets,
+      pet: s.pet,
+      zooFreeUsed: s.zooFreeUsed,
+      zooPulls: s.zooPulls,
+      lastSaved: s.lastSaved,
+      pendingOffline: s.pendingOffline
+    };
+  }
+
+  function save(s) {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(toData(s)));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // 게임 재시작 직전 진행 상황을 따로 백업
+  function backup(s) {
+    try {
+      localStorage.setItem(BACKUP_KEY, JSON.stringify(toData(s)));
+    } catch (e) { /* 무시 */ }
+  }
+
+  // 숫자가 정상인지 확인하는 도우미
+  function num(v, fallback) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  // 저장 데이터가 깨졌거나 조작돼도 안전한 값으로 고칩니다
+  function sanitize(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const C = LL.Economy.CONFIG;
+    const s = LL.Economy.createInitialState();
+    s.money = Math.max(0, Math.floor(num(raw.money, C.START_MONEY)));
+    // 예전 저장 데이터에는 floors가 없으므로 1층으로 처리
+    s.floors = Math.min(C.MAX_FLOORS, Math.max(1, Math.floor(num(raw.floors, 1))));
+    s.employees = Math.min(s.floors * C.DESKS_PER_FLOOR, Math.max(1, Math.floor(num(raw.employees, 1))));
+    // 예전 저장 데이터(deskUpgraded: true)는 책상 Lv.1로 변환
+    const legacyDesk = raw.deskUpgraded === true ? 1 : 0;
+    s.deskLevel = Math.min(C.DESK_MAX_LEVEL, Math.max(0, Math.floor(num(raw.deskLevel, legacyDesk))));
+    // 시설 레벨 불러오기
+    //   v2: raw.facilities = { pantry: 2, server: 1, ... }
+    //   v1: raw.pantryLevel / raw.meetingLevel
+    //   더 예전: raw.pantryUnlocked: true → Lv.1
+    const savedFac = (raw.facilities && typeof raw.facilities === 'object') ? raw.facilities : {};
+    const legacy = {
+      pantry: num(raw.pantryLevel, raw.pantryUnlocked === true ? 1 : 0),
+      meeting: num(raw.meetingLevel, raw.meetingUnlocked === true ? 1 : 0)
+    };
+    LL.Economy.FACILITY_IDS.forEach(function (id) {
+      const lv = Math.floor(num(savedFac[id], legacy[id] || 0));
+      s.facilities[id] = Math.min(C.FACILITY_MAX_LEVEL, Math.max(0, lv));
+    });
+    // ---- v3: 회사 운영 데이터 (없으면 새로 시작 값) ----
+    const ROLE_IDS = ['dev', 'design', 'sales'];
+    // 직군 목록: 직원 수와 길이를 맞춤. 예전 저장은 개발·디자인·영업 순서로 나눠 배정
+    const roles = Array.isArray(raw.staffRoles) ? raw.staffRoles.filter(function (r) { return ROLE_IDS.indexOf(r) >= 0; }) : [];
+    while (roles.length < s.employees) roles.push(ROLE_IDS[roles.length % 3]);
+    s.staffRoles = roles.slice(0, s.employees);
+    // 직원 경험치 (예전 저장은 모두 0 → Lv.1부터)
+    const xp = Array.isArray(raw.staffXp) ? raw.staffXp.map(function (x) { return Math.max(0, Math.floor(num(x, 0))); }) : [];
+    while (xp.length < s.employees) xp.push(0);
+    s.staffXp = xp.slice(0, s.employees);
+    // 통계와 업적
+    const st = (raw.stats && typeof raw.stats === 'object') ? raw.stats : {};
+    s.stats = {
+      earned: Math.max(0, Math.floor(num(st.earned, 0))),
+      hired: Math.max(0, Math.floor(num(st.hired, 0))),
+      failed: Math.max(0, Math.floor(num(st.failed, 0))),
+      crits: Math.max(0, Math.floor(num(st.crits, 0))),
+      events: Math.max(0, Math.floor(num(st.events, 0)))
+    };
+    // 이벤트 카드: 없는 이벤트 이름이면 버림
+    const ev = raw.event;
+    s.event = (ev && LL.Company && LL.Company.findEvent(String(ev.id)))
+      ? { id: String(ev.id), left: Math.max(1, Math.min(99, Math.floor(num(ev.left, 16)))) } : null;
+    s.nextEventIn = Math.max(1, Math.min(60, Math.floor(num(raw.nextEventIn, 12))));
+    s.lastEvent = String(raw.lastEvent || '').slice(0, 20);
+    s.achievements = {};
+    if (raw.achievements && typeof raw.achievements === 'object') {
+      Object.keys(raw.achievements).forEach(function (k) { if (raw.achievements[k] === true) s.achievements[k] = true; });
+    }
+    s.reputation = Math.max(0, Math.floor(num(raw.reputation, 0)));
+    s.condition = Math.max(0, Math.min(100, num(raw.condition, 100)));
+    s.days = Math.max(0, Math.floor(num(raw.days, 0)));
+    s.completedProjects = Math.max(0, Math.floor(num(raw.completedProjects, 0)));
+    if (raw.monthStats && typeof raw.monthStats === 'object') {
+      s.monthStats = {
+        revenue: Math.max(0, num(raw.monthStats.revenue, 0)),
+        projects: Math.max(0, Math.floor(num(raw.monthStats.projects, 0))),
+        rep: Math.max(0, Math.floor(num(raw.monthStats.rep, 0)))
+      };
+    }
+    s.projects = sanitizeProjects(raw.projects, s.projects);
+    const ps = raw.pendingSettlement;
+    if (ps && typeof ps === 'object') {
+      s.pendingSettlement = {
+        label: String(ps.label || ''),
+        revenue: Math.max(0, Math.floor(num(ps.revenue, 0))),
+        projects: Math.max(0, Math.floor(num(ps.projects, 0))),
+        rep: Math.max(0, Math.floor(num(ps.rep, 0))),
+        bonus: Math.max(0, Math.floor(num(ps.bonus, 0)))
+      };
+    }
+    // 안내 단계가 없는 예전 저장 데이터는 이미 플레이한 사람이므로 안내를 끝난 것으로 처리
+    s.tutorialStep = Math.max(0, Math.floor(num(raw.tutorialStep, 99)));
+    // 안내에 새 단계(직원 레벨 등)가 생겼으면 예전에 끝낸 사람도 그 단계만 한 번 봄
+    if (LL.Tutorial) s.tutorialStep = LL.Tutorial.migrate(s.tutorialStep, num(raw.tutorialVersion, 1));
+    s.tutorialVersion = LL.Tutorial ? LL.Tutorial.VERSION : 3;
+    // 병원: 병동 1~5, 의사 ≤ 병동, 간호사 ≤ 의사 × 5, 업그레이드 0~5
+    const hr = raw.hospital;
+    if (hr && typeof hr === 'object') {
+      const clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, Math.floor(num(v, lo)))); };
+      const wards = clamp(hr.wards, 1, 5);
+      const doctors = clamp(hr.doctors, 1, wards);
+      s.hospital = {
+        wards: wards, doctors: doctors,
+        nurses: clamp(hr.nurses, 0, doctors * 5),
+        equip: clamp(hr.equip, 0, 5), care: clamp(hr.care, 0, 5),
+        trust: Math.max(0, Math.floor(num(hr.trust, 0))),
+        nextEmergIn: clamp(hr.nextEmergIn === undefined ? 3 : hr.nextEmergIn, 1, 20),
+        treated: Math.max(0, Math.floor(num(hr.treated, 0))),
+        emerg: null
+      };
+      // 응급 환자: 아는 환자만
+      if (hr.emerg && LL.Hospital && LL.Hospital.findCase(String(hr.emerg.id))) {
+        s.hospital.emerg = { id: String(hr.emerg.id), left: clamp(hr.emerg.left, 1, 20) };
+      }
+    } else s.hospital = null;
+    // 보석·펫. 💎이 없던 예전 저장은 이미 깬 업적만큼 💎을 한 번에 줌
+    if (raw.gems === undefined && LL.Company) {
+      s.gems = Object.keys(s.achievements).reduce(function (sum, id) { return sum + LL.Company.achievementGems(id); }, 0);
+    } else s.gems = Math.max(0, Math.floor(num(raw.gems, 0)));
+    s.pets = {};
+    if (raw.pets && typeof raw.pets === 'object' && LL.Zoo) {
+      LL.Zoo.PET_IDS.forEach(function (id) {
+        const lv = Math.floor(num(raw.pets[id], 0));
+        if (lv > 0) s.pets[id] = Math.min(LL.Zoo.CFG.MAX_LEVEL, lv);
+      });
+    }
+    s.pet = s.pets[raw.pet] ? String(raw.pet) : '';
+    s.zooFreeUsed = raw.zooFreeUsed === true;
+    s.zooPulls = Math.max(0, Math.floor(num(raw.zooPulls, 0)));
+    // 이미 본 도움말 (아는 이름만)
+    s.tips = {};
+    if (raw.tips && typeof raw.tips === 'object' && LL.Tutorial) {
+      LL.Tutorial.TIP_IDS.forEach(function (id) { if (raw.tips[id] === true) s.tips[id] = true; });
+    }
+    s.lastSaved = num(raw.lastSaved, Date.now());
+    const p = raw.pendingOffline;
+    if (p && num(p.amount, 0) > 0) {
+      s.pendingOffline = {
+        amount: Math.floor(num(p.amount, 0)),
+        seconds: Math.max(0, Math.floor(num(p.seconds, 0))),
+        capped: p.capped === true
+      };
+    }
+    return s;
+  }
+
+  // 프로젝트 하나가 올바른 모양인지 확인하고 숫자를 정리
+  //   예전 저장(need/progress = 직군별 일)은 합계로 바꿔서 이어 갑니다
+  function cleanProject(p, active) {
+    if (!p || typeof p !== 'object') return null;
+    let work = num(p.work, 0), done = num(p.done, 0);
+    if (p.need && typeof p.need === 'object') {
+      work = 0; done = 0;
+      Object.keys(p.need).forEach(function (r) {
+        work += Math.max(0, num(p.need[r], 0));
+        done += Math.max(0, Math.min(num(p.need[r], 0), num(p.progress && p.progress[r], 0)));
+      });
+    }
+    if (!(work > 0)) return null;
+    const out = {
+      id: Math.floor(num(p.id, 0)),
+      title: String(p.title || '프로젝트').slice(0, 40),
+      work: Math.floor(work),
+      deadline: Math.max(1, Math.floor(num(p.deadline, 30))),
+      reward: Math.max(0, Math.floor(num(p.reward, 0))),
+      rep: Math.max(0, Math.floor(num(p.rep, 0))),
+      // 예전 의뢰(크기만 있음)는 "보통"으로, 걸리는 주 수 = 24 × 크기
+      kind: ['short', 'normal', 'long'].indexOf(p.kind) >= 0 ? p.kind : 'normal',
+      weeks: Math.max(4, Math.min(80, Math.round(num(p.weeks, 24 * Math.max(0.5, Math.min(2, num(p.size, 1)))))))
+    };
+    if (active) out.auto = p.auto === true;
+    if (active) out.outs = Math.max(0, Math.min(3, Math.floor(num(p.outs, 0)))); // 외주 쓴 횟수
+    if (num(p.boost, 1) > 1) out.boost = Math.min(2, num(p.boost, 1)); // 급한 의뢰 보상 배수
+    if (active) { out.done = Math.max(0, Math.min(out.work, done)); out.left = Math.max(1, Math.floor(num(p.left, out.deadline))); }
+    return out;
+  }
+  function sanitizeProjects(raw, fallback) {
+    if (!raw || typeof raw !== 'object') return fallback;
+    const clean = function (list, active) {
+      return (Array.isArray(list) ? list : []).map(function (p) { return cleanProject(p, active); })
+        .filter(Boolean).slice(0, active ? 2 : 3);
+    };
+    return {
+      active: clean(raw.active, true),
+      offers: clean(raw.offers, false),
+      nextOfferIn: Math.max(1, Math.floor(num(raw.nextOfferIn, 8))),
+      nextId: Math.max(1, Math.floor(num(raw.nextId, 1))),
+      auto: raw.auto === true,
+      autoRest: raw.autoRest === true
+    };
+  }
+
+  // 저장된 상태를 불러옵니다 (없으면 null)
+  function load() {
+    try {
+      const text = localStorage.getItem(SAVE_KEY);
+      if (!text) return null;
+      return sanitize(JSON.parse(text));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // 설정 불러오기 (게임 진행과 따로 저장되어 초기화해도 유지)
+  function loadSettings() {
+    const out = Object.assign({}, DEFAULT_SETTINGS);
+    try {
+      const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        if (typeof raw.sound === 'boolean') out.sound = raw.sound;
+        if (typeof raw.incomeSound === 'boolean') out.incomeSound = raw.incomeSound;
+        if (typeof raw.compactNumbers === 'boolean') out.compactNumbers = raw.compactNumbers;
+        if (typeof raw.settlementPopup === 'boolean') out.settlementPopup = raw.settlementPopup;
+        out.volume = Math.max(0, Math.min(1, num(raw.volume, out.volume)));
+        out.newsSeen = Math.max(0, Math.floor(num(raw.newsSeen, 0)));
+      }
+    } catch (e) { /* 기본값 사용 */ }
+    return out;
+  }
+  function saveSettings(st) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(st)); } catch (e) { /* 무시 */ }
+  }
+
+  // 개발용: 저장 데이터 완전히 지우기
+  function clear() {
+    try {
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(BACKUP_KEY);
+    } catch (e) { /* 무시 */ }
+  }
+
+  // 개발용: 마지막 저장 시간을 과거로 옮겨 오프라인 보상을 테스트
+  function shiftLastSaved(deltaMs) {
+    try {
+      const text = localStorage.getItem(SAVE_KEY);
+      if (!text) return false;
+      const data = JSON.parse(text);
+      data.lastSaved = num(data.lastSaved, Date.now()) + deltaMs;
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // ---------- 저장 코드 (다른 기기·브라우저로 옮기거나 백업할 때) ----------
+  //   "LL1." + 저장 데이터(JSON)를 base64로 바꾼 글자. 한글도 깨지지 않게 UTF-8로 바꿔서 처리
+  function exportCode(s) {
+    const json = JSON.stringify(toData(s));
+    return 'LL1.' + btoa(unescape(encodeURIComponent(json)));
+  }
+  // 코드를 읽어 안전한 상태로 고쳐서 돌려줌 (잘못된 코드면 null)
+  function importCode(text) {
+    try {
+      const t = String(text || '').trim().replace(/\s+/g, '');
+      if (t.indexOf('LL1.') !== 0) return null;
+      const json = decodeURIComponent(escape(atob(t.slice(4))));
+      return sanitize(JSON.parse(json));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  LL.Save = {
+    SAVE_KEY: SAVE_KEY,
+    exportCode: exportCode,
+    importCode: importCode,
+    isAvailable: isAvailable,
+    save: save,
+    backup: backup,
+    load: load,
+    clear: clear,
+    shiftLastSaved: shiftLastSaved,
+    loadSettings: loadSettings,
+    saveSettings: saveSettings
+  };
+})(window.LL);
