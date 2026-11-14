@@ -1117,6 +1117,7 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .map-btn { cursor: pointer; font: inherit; font-size: 2.8cqw; font-weight: 800; touch-action: manipulation; }
 .map-btn:focus-visible { outline: 0.6cqw solid var(--yellow); }
 .town-label[hidden] { display: none; }
+.town-label { font-size: 2.5cqw; padding: 0.4cqw 1.2cqw; } /* 6칸이라 조금 작게 */
 .town-label.soon { background: #f6e7b8; color: var(--wood-dark); }
 .stage.clickable canvas { cursor: pointer; }
 /* 저장 코드 */

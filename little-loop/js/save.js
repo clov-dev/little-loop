@@ -63,6 +63,7 @@ window.LL = window.LL || {};
       tips: s.tips,
       hospital: s.hospital,
       cafe: s.cafe,
+      apt: s.apt,
       gems: s.gems,
       pets: s.pets,
       pet: s.pet,
@@ -203,6 +204,14 @@ window.LL = window.LL || {};
       s.cafe = LL.Cafe.newCafe();
       LL.Cafe.MENU_IDS.forEach(function (id) { s.cafe[id] = Math.max(0, Math.min(LL.Cafe.CFG.MAX_LEVEL, Math.floor(num(cr[id], 0)))); });
     } else s.cafe = null;
+    // 아파트: 층 1~5, 세대 0~(층 × 4), 업그레이드 0~5 (없으면 아직 안 지은 것)
+    const ar = raw.apt;
+    if (ar && typeof ar === 'object' && LL.Apartment) {
+      const A = LL.Apartment.CFG;
+      const cl = function (v, lo, hi) { return Math.max(lo, Math.min(hi, Math.floor(num(v, lo)))); };
+      const floors = cl(ar.floors, 1, A.MAX_FLOORS);
+      s.apt = { floors: floors, units: cl(ar.units, 0, floors * A.UNITS_PER_FLOOR), remodel: cl(ar.remodel, 0, A.MAX_LEVEL), manage: cl(ar.manage, 0, A.MAX_LEVEL) };
+    } else s.apt = null;
     // 보석·펫. 💎이 없던 예전 저장은 이미 깬 업적만큼 💎을 한 번에 줌
     if (raw.gems === undefined && LL.Company) {
       s.gems = Object.keys(s.achievements).reduce(function (sum, id) { return sum + LL.Company.achievementGems(id); }, 0);

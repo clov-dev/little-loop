@@ -52,7 +52,8 @@ window.LL = window.LL || {};
   // 구매 항목별 효과음 (시설은 처음 열 때 'unlock', 레벨업은 'upgrade')
   function buySound(id) {
     if (id === 'hire' || id === 'nurse' || id === 'doctor') return 'hire';
-    if (id === 'expand' || id === 'ward' || id === 'hospOpen' || id === 'cafeOpen') return 'expand';
+    if (id === 'expand' || id === 'ward' || id === 'hospOpen' || id === 'cafeOpen' || id === 'aptOpen' || id === 'aptFloor') return 'expand';
+    if (id === 'aptUnit') return 'hire';
     if (E.FACILITIES[id]) return E.facilityLevel(state, id) === 1 ? 'unlock' : 'upgrade';
     return 'upgrade';
   }
@@ -106,7 +107,7 @@ window.LL = window.LL || {};
         if (zone !== 'town' || !running) return;
         const id = Office.townHit(cx, cy);
         if (!id) return;
-        if (id === 'office' || (id === 'hospital' && state.hospital) || (id === 'zoo' && LL.Zoo.unlocked(state)) || (id === 'cafe' && state.cafe)) {
+        if (id === 'office' || (id === 'hospital' && state.hospital) || (id === 'zoo' && LL.Zoo.unlocked(state)) || (id === 'cafe' && state.cafe) || (id === 'apt' && LL.Apartment.unlocked(state))) {
           zone = id; Office.clearParticles(); Sound.play('click'); return;
         }
         // 카페: 열 수 있으면 업그레이드 창의 카페 탭으로 (개업 버튼)
@@ -115,6 +116,7 @@ window.LL = window.LL || {};
         if (id === 'hospital') UI.toast('오피스를 다 채우고 대기업이 되면 병원을 열 수 있어요', 'error');
         else if (id === 'zoo') UI.toast('대기업이 되면 동물원이 열려요', 'error');
         else if (id === 'cafe') UI.toast('소기업이 되면 카페거리를 열 수 있어요', 'error');
+        else if (id === 'apt') UI.toast('병원을 ' + LL.Apartment.CFG.UNLOCK_WARDS + '병동까지 키우면 아파트를 지을 수 있어요', 'error');
         else UI.toast('🚧 다음 구역을 준비하고 있어요!', 'error');
       },
       equipPet: function (id) {
@@ -124,7 +126,7 @@ window.LL = window.LL || {};
         if (res.ok) { saveNow(); }
       },
       changeZone: function (z) {
-        if (z === zone || (z === 'hospital' && !state.hospital) || (z === 'zoo' && !LL.Zoo.unlocked(state)) || (z === 'cafe' && !LL.Cafe.unlocked(state))) return;
+        if (z === zone || (z === 'hospital' && !state.hospital) || (z === 'zoo' && !LL.Zoo.unlocked(state)) || (z === 'cafe' && !LL.Cafe.unlocked(state)) || (z === 'apt' && !LL.Apartment.unlocked(state))) return;
         // 카페는 열 수 있지만 아직 개업 전이면 업그레이드 창의 카페 탭을 엶
         if (z === 'cafe' && !state.cafe) { Sound.play('click'); UI.openSheet('upgrades', state, 'cafe'); return; }
         if (z === 'town') zoneBeforeMap = zone;
@@ -390,6 +392,12 @@ window.LL = window.LL || {};
         markTabTitle('✉ 이벤트!');
       } else if (ev.type === 'autoAccept') {
         UI.toast('자동 수락: "' + ev.project.title + '"', 'ok');
+      } else if (ev.type === 'rent') {
+        // 아파트 월세: 4주마다 한 번에
+        UI.toast('🏠 월세가 들어왔어요! +' + UI.fmt(ev.amount) + (ev.times > 1 ? ' (' + ev.times + '달치)' : ''), 'ok');
+        UI.floatText('🏠 +' + UI.fmt(ev.amount), true);
+        Sound.play('reward', 'auto');
+        if (zone === 'apt') Office.celebrateApt('rent');
       } else if (ev.type === 'levelUp') {
         UI.toast('직원 레벨 업! ×' + ev.count + ' · 수익 +' + ev.count, 'ok');
         Sound.play('upgrade', 'auto');
@@ -493,10 +501,12 @@ window.LL = window.LL || {};
     if (zone === 'hospital' && !state.hospital) zone = 'office'; // 재시작 등으로 병원이 없어졌을 때
     if (zone === 'zoo' && !LL.Zoo.unlocked(state)) zone = 'office';
     if (zone === 'cafe' && !state.cafe) zone = 'office';
+    if (zone === 'apt' && !LL.Apartment.unlocked(state)) zone = 'office';
     UI.setTileZone(zone);
     if (zone === 'town') Office.renderTown(state, now, dt);
     else if (zone === 'zoo') Office.renderZoo(state, now, dt);
     else if (zone === 'cafe') Office.renderCafe(state, now, dt);
+    else if (zone === 'apt') Office.renderApt(state, now, dt);
     else if (zone === 'hospital') Office.renderHospital(state, now, dt, viewWard);
     else Office.render(state, now, dt, viewFloor);
     Office.drawPet(state, zone, now, dt); // 데리고 다니는 펫이 돌아다님
@@ -545,6 +555,14 @@ window.LL = window.LL || {};
       saveNow();
       return;
     }
+    // 아파트 구매: 아파트 화면으로 가서 반짝임
+    if (LL.Apartment.BUY_IDS[id]) {
+      zone = 'apt';
+      Office.clearParticles();
+      Office.celebrateApt(id);
+      saveNow();
+      return;
+    }
     // 카페 구매: 카페 화면으로 가서 반짝임
     if (LL.Cafe.BUY_IDS[id]) {
       zone = 'cafe';
@@ -578,7 +596,7 @@ window.LL = window.LL || {};
 
   // ▲▼ 버튼으로 층 이동
   function changeFloor(delta) {
-    if (zone === 'zoo' || zone === 'town' || zone === 'cafe') return;
+    if (zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt') return;
     if (zone === 'hospital') {
       const nw = Math.max(0, Math.min((state.hospital ? state.hospital.wards : 1) - 1, viewWard + delta));
       if (nw !== viewWard) Sound.play('click');
@@ -708,7 +726,7 @@ window.LL = window.LL || {};
         { label: '10주 지나가기', onClick: function () { if (!running) return; handleCompanyEvents(Company.tick(state, 10)); } },
         { label: '이벤트 카드 바로 받기', onClick: function () { if (!running) return; state.event = null; state.nextEventIn = 1; handleCompanyEvents(Company.tick(state, 1)); } },
         { label: '다음 수익 바로 받기', onClick: function () { if (!running) return; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
-        { label: '만렙 만들기 (대기업 · 펫 전부 +5)', onClick: devMaxOut },
+        { label: '만렙 만들기 (모든 구역 · 건물 전부 최대)', onClick: devMaxOut },
         { label: '오프라인 1시간 테스트 (새로고침)', onClick: devOfflineTest },
         { label: '저장 데이터 초기화', cls: 'danger', onClick: devResetSave }
       ]
@@ -735,17 +753,44 @@ window.LL = window.LL || {};
   }
 
   // 개발용: 한 번에 끝 단계로 (최고 회사 등급 · 넉넉한 돈과 보석 · 펫 12종 전부 +5)
+  //   오피스 5층·30명·책상·시설 전부 최대, 직원 Lv.5 / 병원 5병동 꽉 참·업그레이드 최대·대학병원
+  //   카페 메뉴 전부 Lv.5 / 아파트 5층 20세대·업그레이드 최대 / 펫 12종 전부 +5 / 대기업
+  //   새 구역을 추가하면 여기에도 한 줄 더하기
   function devMaxOut() {
     if (!running) return;
     const top = E.CONFIG.RANKS[E.CONFIG.RANKS.length - 1].rep;
-    state.money += 1e9;
-    state.gems += 500;
+    const H = E.CONFIG.HOSPITAL, Hs = LL.Hospital;
+    // 오피스
+    state.floors = C.MAX_FLOORS;
+    const maxStaff = E.getMaxEmployees(state);
+    while (state.staffRoles.length < maxStaff) state.staffRoles.push(['dev', 'design', 'sales'][state.staffRoles.length % 3]);
+    state.employees = maxStaff;
+    const maxXp = C.STAFF_LEVEL_WEEKS[C.STAFF_LEVEL_WEEKS.length - 1];
+    state.staffXp = state.staffRoles.map(function (_, i) { return Math.max(maxXp, state.staffXp[i] || 0); });
+    state.deskLevel = C.DESK_MAX_LEVEL;
+    E.FACILITY_IDS.forEach(function (id) { state.facilities[id] = C.FACILITY_MAX_LEVEL; });
+    // 병원
+    const h = state.hospital || { queue: [], nextEmergIn: 3, treated: 0 };
+    h.wards = H.MAX_WARDS; h.doctors = H.MAX_WARDS; h.nurses = H.MAX_WARDS * H.NURSES_PER_WARD;
+    h.equip = H.MAX_LEVEL; h.care = H.MAX_LEVEL; h.team = Hs.TEAM_MAX;
+    h.trust = Math.max(h.trust || 0, H.RANKS[H.RANKS.length - 1].trust);
+    state.hospital = h;
+    // 카페
+    state.cafe = LL.Cafe.newCafe();
+    LL.Cafe.MENU_IDS.forEach(function (id) { state.cafe[id] = LL.Cafe.CFG.MAX_LEVEL; });
+    // 아파트
+    const AC = LL.Apartment.CFG;
+    state.apt = { floors: AC.MAX_FLOORS, units: AC.MAX_FLOORS * AC.UNITS_PER_FLOOR, remodel: AC.MAX_LEVEL, manage: AC.MAX_LEVEL };
+    // 동물원 · 돈 · 보석
     LL.Zoo.PET_IDS.forEach(function (id) { state.pets[id] = LL.Zoo.CFG.MAX_LEVEL; });
     if (!state.pet) state.pet = LL.Zoo.PET_IDS[0];
+    state.zooFreeUsed = true;
+    state.money += 1e9;
+    state.gems += 500;
     UI.bumpMoney();
     handleCompanyEvents(devAddRep(Math.max(0, top - state.reputation)));
     saveNow();
-    UI.toast('만렙으로 만들었어요', 'ok');
+    UI.toast('만렙으로 만들었어요 (모든 구역 최대)', 'ok');
   }
 
   // 마지막 저장 시간을 1시간 전으로 옮기고 새로고침 → 오프라인 보상 확인용

@@ -257,6 +257,7 @@ window.LL = window.LL || {};
   //   반환: 이벤트 목록 [{type:'done'|'fail'|'offer'|'month'|'rankUp', ...}]
   function tick(s, days) {
     const events = [];
+    let rentTotal = 0, rentTimes = 0; // 이번에 받은 아파트 월세 (여러 달이면 합침)
     const rankBefore = E.getRankIndex(s);
     const n = Math.min(days, 3000); // 너무 긴 시간은 잘라서 계산
     // 직원 경험치: 일한 주 수만큼 쌓임 → 레벨이 오른 직원 수를 셈
@@ -318,8 +319,11 @@ window.LL = window.LL || {};
 
       // 6) 날짜와 반기 결산
       s.days += 1;
+      // 7) 아파트 월세 (4주마다 한 번에)
+      if (LL.Apartment) { const r = LL.Apartment.weekTick(s); if (r > 0) { rentTotal += r; rentTimes += 1; s.monthStats.revenue += r; } }
       if (s.days % WEEKS_PER_SETTLE === 0) events.push({ type: 'month', settlement: closeMonth(s) });
     }
+    if (rentTotal > 0) events.push({ type: 'rent', amount: rentTotal, times: rentTimes });
     const rankAfter = E.getRankIndex(s);
     if (rankAfter > rankBefore) events.push({ type: 'rankUp', rank: rankAfter });
     return events;
@@ -361,6 +365,7 @@ window.LL = window.LL || {};
   //     proj: 진행 중 프로젝트 진행률 ± (0.2 = 20%), xp: 모든 직원 경험치 +주
   //     offer: 보상이 큰 급한 단기 의뢰 추가, cut: 진행 중 프로젝트 보상 × (1 - cut)
   //     luck: 이 확률로만 효과가 생김
+  //     rent: 아파트 월세 × 이 값 (needApt: 입주한 세대가 있을 때만 나오는 카드)
   const EVENTS = [
     { id: 'overtime', title: '야근 자청', text: '직원들이 프로젝트를 빨리 끝내자며 야근을 하겠대요.', needProject: true,
       choices: [{ label: '허락하기', proj: 0.2, cond: -15 }, { label: '칼퇴시키기', cond: 10 }] },
@@ -381,7 +386,14 @@ window.LL = window.LL || {};
     { id: 'cat', title: '사무실 고양이', text: '길고양이가 사무실에 들어왔어요!',
       choices: [{ label: '같이 지내기', cond: 15 }, { label: '보호소에 데려다주기', rep: 2 }] },
     { id: 'press', title: '취재 요청', text: '지역 신문이 회사를 취재하고 싶대요.',
-      choices: [{ label: '인터뷰하기', rep: 3, cond: -5 }, { label: '광고비 내고 크게 싣기', money: -3, rep: 6 }] }
+      choices: [{ label: '인터뷰하기', rep: 3, cond: -5 }, { label: '광고비 내고 크게 싣기', money: -3, rep: 6 }] },
+    // 아파트 입주민 이벤트 (입주한 세대가 있을 때만)
+    { id: 'noise', title: '층간소음 민원', text: '아파트에 층간소음 민원이 들어왔어요.', needApt: true,
+      choices: [{ label: '직접 중재하기', money: -1, rent: 1 }, { label: '안내문 붙이기', rep: 3 }] },
+    { id: 'newlywed', title: '신혼부부 입주', text: '신혼부부가 이사 와서 떡을 돌렸어요.', needApt: true,
+      choices: [{ label: '다 같이 축하하기', cond: 15 }, { label: '관리비 깎아 주기', money: -1, rent: 2 }] },
+    { id: 'festival', title: '단지 축제', text: '입주민들이 단지 축제를 열자고 해요.', needApt: true,
+      choices: [{ label: '축제 열기', money: -3, rent: 3, cond: 10 }, { label: '다음에', cond: 0 }] }
   ];
   function findEvent(id) { return EVENTS.find(function (e) { return e.id === id; }) || null; }
 
@@ -405,6 +417,7 @@ window.LL = window.LL || {};
     if (c.xp) parts.push('직원 경험치 +' + c.xp + '주');
     if (c.offer) parts.push('큰 단기 의뢰 (보상 ×1.5)');
     if (c.cut) parts.push('보상 -' + Math.round(c.cut * 100) + '%');
+    if (c.rent && LL.Apartment) parts.push('월세 ' + c.rent + '번분 +' + f(round10(LL.Apartment.rent(s) * c.rent)));
     let text = parts.join(' · ') || '변화 없음';
     if (c.luck) text = Math.round(c.luck * 100) + '% 확률로 ' + text;
     return text;
@@ -423,7 +436,8 @@ window.LL = window.LL || {};
     if (s.nextEventIn > 0) return null;
     s.nextEventIn = CFG.EVENT_MIN + Math.floor(Math.random() * (CFG.EVENT_MAX - CFG.EVENT_MIN + 1));
     const hasProject = s.projects.active.length > 0;
-    const list = EVENTS.filter(function (e) { return (!e.needProject || hasProject) && e.id !== s.lastEvent; });
+    const hasTenants = !!(LL.Apartment && LL.Apartment.hasTenants(s));
+    const list = EVENTS.filter(function (e) { return (!e.needProject || hasProject) && (!e.needApt || hasTenants) && e.id !== s.lastEvent; });
     const ev = pick(list);
     s.event = { id: ev.id, left: CFG.EVENT_LIFE };
     s.lastEvent = ev.id;
@@ -444,6 +458,7 @@ window.LL = window.LL || {};
     if (c.money > 0) earn(s, round10(inc * c.money));
     if (c.money < 0) s.money -= cost;
     if (c.cond) s.condition = Math.max(0, Math.min(100, s.condition + c.cond));
+    if (c.rent && LL.Apartment) earn(s, round10(LL.Apartment.rent(s) * c.rent));
     const gems = repAsGems(s, c);
     if (gems) s.gems = (s.gems || 0) + gems;
     else if (c.rep) s.reputation += c.rep;

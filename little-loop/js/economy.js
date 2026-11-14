@@ -83,6 +83,7 @@ window.LL = window.LL || {};
 
     OFFLINE_MAX_SECONDS: 24 * 60 * 60, // 오프라인 보상 최대 24시간
     OFFLINE_RATE: 0.5,                  // 오프라인 보상 기본 비율 (휴게 라운지가 올려 줌)
+    OFFLINE_MAX_RATE: 0.9,              // 오프라인 보상 상한. 켜 둔 쪽이 늘 더 낫게 100%는 못 넘김 (꺼 두면 대박·프로젝트·응급·이벤트도 없음)
     AUTOSAVE_SECONDS: 5                 // 자동 저장 간격
   };
 
@@ -144,6 +145,7 @@ window.LL = window.LL || {};
       tips: {},              // 이미 본 한 번짜리 도움말 { id: true }
       hospital: null,        // 병원 (개업 전 null) { wards, doctors, nurses, equip, care }
       cafe: null,            // 카페거리 (개업 전 null) { roast, dessert, brunch } 메뉴 레벨
+      apt: null,             // 아파트 (짓기 전 null) { floors, units, remodel, manage }
       gems: 0,              // 보석 💎 (업적·결산으로 얻고 펫 뽑기에 씀)
       pets: {},              // 가진 펫 { id: 레벨 }
       pet: '',               // 데리고 다니는 펫 id
@@ -202,7 +204,7 @@ window.LL = window.LL || {};
     const base = effect(s, 'server', CONFIG.CYCLE_SECONDS);
     return LL.Cafe ? Math.round(base * LL.Cafe.cycleFactor(s) * 10) / 10 : base;
   }
-  function getOfflineRate(s) { return Math.min(1, effect(s, 'lounge', CONFIG.OFFLINE_RATE) + petBonus(s, 'offline')); }
+  function getOfflineRate(s) { return Math.min(CONFIG.OFFLINE_MAX_RATE, effect(s, 'lounge', CONFIG.OFFLINE_RATE) + petBonus(s, 'offline') + (LL.Apartment ? LL.Apartment.offlineBonus(s) : 0)); }
   function getHireDiscount(s) { return effect(s, 'training', 0); }
   // 펫 효과 (zoo.js가 나중에 읽히므로 실행할 때 찾아 씀)
   function petBonus(s, type) { return LL.Zoo ? LL.Zoo.bonus(s, type) : 0; }
@@ -264,7 +266,8 @@ window.LL = window.LL || {};
   // 1초에 평균 얼마를 버는지 (대박 확률과 수익 주기까지 반영) — 추천 순위 계산용
   function getExpectedPerSecond(s) {
     const crit = 1 + getCritChance(s) * (getCritMultiplier(s) - 1);
-    return getIncomePerCycle(s) * crit / getCycleSeconds(s);
+    // 아파트 월세도 초당으로 나눠 더함 (4주마다 받지만 추천 비교용)
+    return getIncomePerCycle(s) * crit / getCycleSeconds(s) + (LL.Apartment ? LL.Apartment.rentPerSecond(s) : 0);
   }
 
   // 항목 하나를 샀다고 가정한 상태 (원래 상태는 건드리지 않음)
@@ -273,6 +276,7 @@ window.LL = window.LL || {};
       hospital: s.hospital ? Object.assign({}, s.hospital) : null });
     const h = copy.hospital;
     if (LL.Cafe && LL.Cafe.applyBuy(copy, id)) return copy;
+    if (LL.Apartment && LL.Apartment.applyBuy(copy, id)) return copy;
     if (id === 'hospOpen') copy.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, team: 0, trust: 0, queue: [] };
     else if (h && HOSPITAL_KEYS[id]) h[HOSPITAL_KEYS[id]] += 1;
     else if (id === 'hire') copy.employees += 1;
@@ -333,14 +337,18 @@ window.LL = window.LL || {};
     return {
       seconds: Math.floor(ms / 1000),
       cycles: cycles,
-      reward: Math.floor(cycles * getIncomePerCycle(s) * getOfflineRate(s)),
+      reward: offlineFor(s, cycles),
       capped: capped
     };
   }
+  // 꺼 둔 동안 번 돈: (한 번의 수익 × 주기 수 + 그동안의 아파트 월세) × 오프라인 비율
+  function offlineFor(s, cycles) {
+    const rentPart = LL.Apartment ? LL.Apartment.rent(s) * Math.floor(cycles / LL.Apartment.CFG.WEEKS_PER_RENT) : 0;
+    return Math.floor((cycles * getIncomePerCycle(s) + rentPart) * getOfflineRate(s));
+  }
   // 24시간 동안 받을 수 있는 최대 보상 (보상 중복 누적 방지용 상한)
   function getMaxOfflineReward(s) {
-    const cycles = Math.floor(CONFIG.OFFLINE_MAX_SECONDS / getCycleSeconds(s));
-    return Math.floor(cycles * getIncomePerCycle(s) * getOfflineRate(s));
+    return offlineFor(s, Math.floor(CONFIG.OFFLINE_MAX_SECONDS / getCycleSeconds(s)));
   }
 
   // ---------- 화면 표시용 문구 ----------
@@ -575,9 +583,65 @@ window.LL = window.LL || {};
     return list;
   }
 
-  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페)
+  // ---------- 아파트 ----------
+  // 큰 버튼: 아파트 짓기 → 입주자 모집(세대 채우기) → 층 올리기 → … → 만실
+  function getAptMainItem(s) {
+    const A = LL.Apartment;
+    if (!A) return null;
+    const a = s.apt;
+    if (!a) {
+      return withStatus(s, {
+        id: 'aptOpen', icon: 'apt', name: '아파트 짓기', cost: A.openCost(s),
+        effect: '새 구역! 1층 4세대 · 월세는 4주마다',
+        locked: !A.unlocked(s), lockText: '병원 ' + A.CFG.UNLOCK_WARDS + '병동 필요',
+        lockHint: '병원을 ' + A.CFG.UNLOCK_WARDS + '병동까지 키우면 지을 수 있어요', done: false
+      });
+    }
+    if (a.units < A.maxUnits(s)) {
+      const perUnit = Math.round(E_rentPerUnit(s));
+      return withStatus(s, {
+        id: 'aptUnit', icon: 'apt', name: '입주자 모집', cost: A.unitCost(s),
+        effect: (a.units + 1) + '번째 세대 · 월세 +' + perUnit, done: false
+      });
+    }
+    const fc = A.floorCost(s);
+    if (fc !== null) {
+      return withStatus(s, {
+        id: 'aptFloor', icon: 'apt', name: (a.floors + 1) + '층 올리기', cost: fc,
+        effect: A.CFG.UNITS_PER_FLOOR + '세대 더', done: false
+      });
+    }
+    return withStatus(s, { id: 'aptDone', icon: 'apt', name: '아파트 만실', cost: 0, effect: '모든 세대가 찼어요', done: true, doneText: '만실' });
+  }
+  // 한 세대가 한 달에 내는 월세 (버튼 표시용)
+  function E_rentPerUnit(s) {
+    const A = LL.Apartment;
+    return getIncomePerCycle(s) * A.CFG.RENT_RATE * A.remodelFactor(s);
+  }
+  // 아파트 업그레이드 카드 2개: 리모델링(월세) · 관리사무소(오프라인 보상)
+  function getAptUpgrades(s) {
+    const A = LL.Apartment;
+    if (!A || !A.unlocked(s)) return [];
+    return [['remodel', '리모델링', 'aptRemodel'], ['manage', '관리사무소', 'aptManage']].map(function (d) {
+      const lv = (s.apt && s.apt[d[0]]) || 0;
+      const cost = A.upgradeCost(s, d[0]);
+      return withStatus(s, {
+        id: d[2], icon: d[0] === 'remodel' ? 'apt' : 'gear', group: 'apt',
+        title: d[1], level: lv, maxLevel: A.CFG.MAX_LEVEL,
+        name: d[1] + ' Lv.' + (cost === null ? lv : lv + 1),
+        cost: cost || 0,
+        now: A.upgradeText(d[0], lv),
+        next: cost === null ? null : A.upgradeText(d[0], lv + 1),
+        effect: cost === null ? A.upgradeText(d[0], lv) : A.upgradeText(d[0], lv + 1),
+        locked: !s.apt, lockText: '아파트를 먼저 지어 주세요', lockShort: '짓기 필요',
+        done: cost === null, doneText: '최대 레벨'
+      });
+    });
+  }
+
+  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페 + 아파트)
   function getUpgrades(s) {
-    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s));
+    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s), getAptUpgrades(s));
   }
 
   // 지금 살 수 있는 업그레이드 수 (업그레이드 버튼 배지용)
@@ -611,11 +675,11 @@ window.LL = window.LL || {};
 
   // ---------- 구역별 버튼판 · 업그레이드 창 ----------
   //   아래 버튼판과 업그레이드 창은 "지금 보고 있는 구역" 것만 보여 줌
-  //   구역: office(오피스) · hospital(병원) · cafe(카페). 마을·동물원에서는 오피스 기준
-  const SHOP_ZONES = ['office', 'cafe', 'hospital'];
+  //   구역: office(오피스) · cafe(카페) · hospital(병원) · apt(아파트). 마을·동물원에서는 오피스 기준
+  const SHOP_ZONES = ['office', 'cafe', 'hospital', 'apt'];
   function shopZone(zone) { return SHOP_ZONES.indexOf(zone) >= 0 ? zone : 'office'; }
   // 업그레이드 카드가 어느 구역 것인지
-  function itemZone(it) { return it.group === 'hospital' ? 'hospital' : (it.group === 'cafe' ? 'cafe' : 'office'); }
+  function itemZone(it) { return it.group === 'hospital' || it.group === 'cafe' || it.group === 'apt' ? it.group : 'office'; }
   function getZoneUpgrades(s, zone) {
     const z = shopZone(zone);
     return getUpgrades(s).filter(function (it) { return itemZone(it) === z; });
@@ -624,6 +688,7 @@ window.LL = window.LL || {};
   function zoneOpen(s, zone) {
     if (zone === 'hospital') return !!s.hospital;
     if (zone === 'cafe') return !!(LL.Cafe && LL.Cafe.unlocked(s));
+    if (zone === 'apt') return !!(LL.Apartment && LL.Apartment.unlocked(s));
     return zone === 'office';
   }
 
@@ -631,6 +696,7 @@ window.LL = window.LL || {};
   function getZoneMainItem(s, zone) {
     const z = shopZone(zone);
     if (z === 'hospital') return getHospitalMainItem(s);
+    if (z === 'apt') return getAptMainItem(s);
     if (z === 'cafe') {
       const list = getCafeUpgrades(s);
       if (!list.length) return withStatus(s, { id: 'cafeOpen', icon: 'cafe', name: '카페거리 개업', cost: 0, effect: '소기업부터 열 수 있어요', locked: true, lockText: '소기업 필요', done: false });
@@ -747,6 +813,24 @@ window.LL = window.LL || {};
       s.hospital[id] += 1;
       return ok(it.title + ' Lv.' + s.hospital[id] + '! ' + it.next);
     }
+    // 아파트: 짓기 · 입주자 모집 · 층 올리기 (큰 버튼과 같은 계산) · 리모델링 · 관리사무소
+    if (LL.Apartment && LL.Apartment.BUY_IDS[id]) {
+      const A = LL.Apartment;
+      const it = (id === 'aptRemodel' || id === 'aptManage')
+        ? getAptUpgrades(s).find(function (x) { return x.id === id; })
+        : getAptMainItem(s);
+      if (!it || it.id !== id) return fail('지금은 살 수 없어요');
+      if (it.done) return fail(it.title ? it.title + '은(는) 이미 최대 레벨입니다' : '아파트가 다 찼어요');
+      if (it.locked) return fail(it.lockText);
+      if (s.money < it.cost) return lack(it.cost);
+      s.money -= it.cost;
+      const what = A.BUY_IDS[id];
+      if (what === 'open') { s.apt = A.newApt(); return ok('아파트를 지었어요! 🏠 입주자를 모집해 보세요'); }
+      if (what === 'unit') { s.apt.units += 1; return ok(s.apt.units + '번째 세대가 입주했어요! 월세 ' + A.rent(s) + ' (4주마다)'); }
+      if (what === 'floor') { s.apt.floors += 1; return ok(s.apt.floors + '층을 올렸어요! 세대 ' + A.CFG.UNITS_PER_FLOOR + '개 더'); }
+      s.apt[what] += 1;
+      return ok(it.title + ' Lv.' + s.apt[what] + '! ' + A.upgradeText(what, s.apt[what]));
+    }
     // 카페거리: 개업 · 메뉴 3가지
     if (LL.Cafe && LL.Cafe.BUY_IDS[id]) {
       const it = getCafeUpgrades(s).find(function (x) { return x.id === id; });
@@ -798,12 +882,14 @@ window.LL = window.LL || {};
       ['수익 주기', getCycleSeconds(s) + '초'],
       ['대박 확률 / 배율', pct(getCritChance(s)) + ' / ×' + getCritMultiplier(s)],
       ['평균 초당 수익', '+' + getExpectedPerSecond(s).toFixed(1)],
-      ['오프라인 보상', pct(getOfflineRate(s)) + ' (최대 24시간)'],
+      ['오프라인 보상', pct(getOfflineRate(s)) + ' (상한 ' + pct(CONFIG.OFFLINE_MAX_RATE) + ' · 최대 24시간)'],
       ['고용비 할인', pct(getHireDiscount(s))]
     ].concat(p.pet > 1 ? [['펫 보너스', '×' + p.pet.toFixed(2)]] : []).concat(s.hospital ? [
       ['오피스 수익 (한 번)', '+' + p.office],
       ['병원 수익 (한 번)', '+' + p.hospital],
       ['의사 / 간호사', s.hospital.doctors + '명 / ' + s.hospital.nurses + '명']
+    ] : []).concat(s.apt && LL.Apartment ? [
+      ['아파트 월세 (4주마다)', '+' + LL.Apartment.rent(s) + ' · ' + s.apt.units + '세대']
     ] : []);
   }
 
@@ -846,6 +932,7 @@ window.LL = window.LL || {};
     countZoneAffordable: countZoneAffordable,
     zoneHasAffordable: zoneHasAffordable,
     zoneOpen: zoneOpen,
+    getAptMainItem: getAptMainItem,
     getBreakdown: getBreakdown,
     wardDoctor: wardDoctor,
     wardNurses: wardNurses,
