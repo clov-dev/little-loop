@@ -1046,6 +1046,12 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .nav-strip .floor-nav { position: static; }
 .nav-strip .zone-tabs { position: static; transform: none; margin-left: auto; }
 .nav-strip .zone-tabs button { font-size: 2.9cqw; padding: 0.8cqw 2.4cqw; }
+/* 아이콘 탭: 평소엔 아이콘만, 보고 있는 구역은 아이콘 + 이름 */
+.nav-strip .zone-tabs button { display: flex; align-items: center; gap: 0.8cqw; padding: 0.8cqw 1.4cqw; }
+.zone-tabs button canvas { width: 4.6cqw; height: 4.6cqw; image-rendering: pixelated; flex: none; }
+.zone-tabs button span { display: none; white-space: nowrap; }
+.zone-tabs button.active span { display: inline; }
+.nav-strip .zone-tabs button[hidden] { display: none; }
 
 /* 다음 목표 띠 */
 .goal-bar {
@@ -1120,6 +1126,8 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .town-label { font-size: 2.5cqw; padding: 0.4cqw 1.2cqw; } /* 6칸이라 조금 작게 */
 .town-label.soon { background: #f6e7b8; color: var(--wood-dark); }
 .stage.clickable canvas { cursor: pointer; }
+.stage.clickable canvas { touch-action: none; } /* 마을 지도: 손가락으로 위아래 밀기 */
+.town-label.has-dot::after { content: ""; position: absolute; top: -1.2cqw; right: -1.2cqw; width: 2cqw; height: 2cqw; border-radius: 50%; background: var(--red); border: 0.4cqw solid var(--ol); }
 /* 저장 코드 */
 .save-code { width: 100%; height: 22cqw; padding: 1.6cqw; font: 2.6cqw/1.4 monospace; color: var(--ol); background: #fffaf0; border: 0.5cqw solid var(--ol); border-radius: 1.6cqw; resize: none; word-break: break-all; -webkit-user-select: text; user-select: text; }
 

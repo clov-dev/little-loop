@@ -62,13 +62,39 @@ window.LL = window.LL || {};
     LL.Office.drawIcon($('iconGem'), 'gem');
     LL.Office.drawIcon($('iconZoo'), 'zoo');
     LL.Office.drawIcon($('iconTown'), 'town');
+    // 구역 탭 아이콘
+    $('zoneTabs').querySelectorAll('[data-icon]').forEach(function (b) { LL.Office.drawIcon(b.querySelector('canvas'), b.getAttribute('data-icon')); });
     $('mapBtn').addEventListener('click', function () { if (handlers.toggleMap) handlers.toggleMap(); });
     // 마을 지도: 그림을 누른 위치를 그림 좌표로 바꿔서 알려 줌
-    $('officeCanvas').addEventListener('click', function (e) {
+    //   지도가 화면보다 길면 휠이나 끌기로 위아래로 밀어서 봄 (끈 뒤의 클릭은 무시)
+    const canvas = $('officeCanvas');
+    let drag = null, dragMoved = false;
+    function toMapDy(px) { return px / canvas.getBoundingClientRect().height * LL.Office.H; }
+    canvas.addEventListener('click', function (e) {
+      if (dragMoved) { dragMoved = false; return; }
       if (!handlers.stageClick) return;
       const rc = this.getBoundingClientRect();
       handlers.stageClick((e.clientX - rc.left) / rc.width * LL.Office.W, (e.clientY - rc.top) / rc.height * LL.Office.H);
     });
+    canvas.addEventListener('wheel', function (e) {
+      if (tileZone !== 'town' || !handlers.scrollTown) return;
+      e.preventDefault();
+      handlers.scrollTown(toMapDy(e.deltaY) * 0.5);
+    }, { passive: false });
+    canvas.addEventListener('pointerdown', function (e) {
+      if (tileZone !== 'town') return;
+      drag = { y: e.clientY, total: 0 };
+      dragMoved = false;
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!drag || !handlers.scrollTown) return;
+      const dy = drag.y - e.clientY;
+      drag.y = e.clientY;
+      drag.total += Math.abs(dy);
+      if (drag.total > 6) dragMoved = true;
+      handlers.scrollTown(toMapDy(dy));
+    });
+    window.addEventListener('pointerup', function () { drag = null; });
     $('btn-zoo').addEventListener('click', function () { if (handlers.openZoo) handlers.openZoo(); });
     $('emergBtn').addEventListener('click', function () { if (handlers.openEmergency) handlers.openEmergency(); });
     LL.Office.drawIcon($('iconProjects'), 'projects');
@@ -196,7 +222,8 @@ window.LL = window.LL || {};
     const showGem = state.gems > 0 || LL.Zoo.unlocked(state);
     if (gp.hidden === showGem) gp.hidden = !showGem;
     $('gemValue').textContent = state.gems;
-    els.income.textContent = '+' + fmt(info.income);
+    // 역 러시아워 중이면 수익 옆에 🚆×2
+    els.income.textContent = '+' + fmt(info.income) + (LL.Station.rushActive(state) ? ' 🚆×' + LL.Station.CFG.RUSH_MULT : '');
     els.cycle.textContent = info.cycle;
     els.timer.textContent = info.running ? '다음 수익 ' + info.remaining.toFixed(1) + '초' : '대기 중';
     els.progress.style.width = (Math.max(0, Math.min(1, info.progress)) * 100).toFixed(1) + '%';
@@ -256,7 +283,7 @@ window.LL = window.LL || {};
   function updateRoomLabels(state, floor, zone) {
     const E = LL.Economy;
     updateTownLabels(state, zone);
-    const hideLabels = zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt';
+    const hideLabels = zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station';
     els.roomLabels.forEach(function (el) { if (el.hidden !== hideLabels) el.hidden = hideLabels; });
     if (hideLabels) { labelKey = 'zoo'; return; }
     if (zone === 'hospital') {
@@ -279,35 +306,59 @@ window.LL = window.LL || {};
     });
   }
 
-  // 마을 지도 땅 이름표 (6칸이라 짧게): "오피스 5층" / "🔒 병원" / "☕ 카페 개업" ...
+  // 마을 지도 땅 이름표 (칸이 좁아서 짧게): "오피스 5층" / "🔒 병원" / "☕ 카페 개업" ...
   //   잠긴 땅의 조건은 누르면 알림으로 알려 줌
-  //   순서는 office.js의 TOWN_LOTS와 같음: 오피스 · 카페 · 병원 / 동물원 · 아파트 · 준비 중
+  //   살 수 있는 것이 있는 구역은 이름표 오른쪽 위에 빨간 점 (구역 탭과 같은 기준)
+  //   지도를 위아래로 밀면 이름표도 같이 움직이고, 화면 밖이면 숨김
+  //   칸 목록은 office.js의 TOWN_LOTS (이름표 칸은 모자라면 여기서 만들어 붙임)
   let townKey = '';
+  function townLabelEl(i) {
+    let el = $('townLabel' + i);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'townLabel' + i;
+      el.className = 'room-label town-label';
+      el.hidden = true;
+      els.stage.appendChild(el);
+    }
+    return el;
+  }
   function updateTownLabels(state, zone) {
     const on = zone === 'town';
     const zooOpen = LL.Zoo.unlocked(state);
-    const h = state.hospital, A = LL.Apartment, Cf = LL.Cafe;
+    const h = state.hospital, A = LL.Apartment, Cf = LL.Cafe, St = LL.Station, E = LL.Economy;
     const byId = {
       office: ['오피스 ' + state.floors + '층', true],
       cafe: state.cafe ? ['카페 Lv.' + Cf.totalLevel(state), true] : (Cf.unlocked(state) ? ['☕ 카페 개업', 'soon'] : ['🔒 카페', false]),
       hospital: h ? ['병원 ' + h.wards + '병동', true] : ['🔒 병원', false],
       zoo: zooOpen ? ['동물원 ' + Object.keys(state.pets).length + '/12', true] : ['🔒 동물원', false],
       apt: state.apt ? ['아파트 ' + state.apt.units + '세대', true] : (A.unlocked(state) ? ['🏠 아파트 짓기', 'soon'] : ['🔒 아파트', false]),
-      soon: ['🚧 준비 중', 'soon']
+      station: state.station ? [(St.rushActive(state) ? '🚆 러시아워' : '센트럴 역'), true] : (St.unlocked(state) ? ['🚆 역 짓기', 'soon'] : ['🔒 역', false]),
+      soon: ['🚧 준비 중', 'soon'],
+      empty1: null, empty2: null
     };
-    const texts = LL.Office.TOWN_LOTS.map(function (lot) { return byId[lot.id]; });
-    const key = on + '|' + JSON.stringify(texts);
+    const lots = on ? LL.Office.townLots(state) : [];
+    const scroll = LL.Office.getTownScroll();
+    const texts = lots.map(function (lot) {
+      const t = byId[lot.id];
+      return t ? t.concat([E.SHOP_ZONES.indexOf(lot.id) >= 0 && E.zoneHasAffordable(state, lot.id)]) : null;
+    });
+    const key = on + '|' + scroll + '|' + JSON.stringify(texts);
     if (key === townKey) return;
     townKey = key;
     els.stage.classList.toggle('clickable', on);
     LL.Office.TOWN_LOTS.forEach(function (lot, i) {
-      const el = $('townLabel' + i);
-      el.hidden = !on;
-      if (!on) return;
+      const el = townLabelEl(i);
+      const idx = lots.indexOf(lot);
+      const t = idx >= 0 ? texts[idx] : null;
+      const y = lot.y + lot.h - 3 - scroll;
+      const show = on && !!t && y > 4 && y < LL.Office.H - 2;
+      el.hidden = !show;
+      if (!show) return;
       el.style.left = ((lot.x + lot.w / 2) / LL.Office.W * 100) + '%';
-      el.style.top = ((lot.y + lot.h - 3) / LL.Office.H * 100) + '%';
-      el.textContent = texts[i][0];
-      el.className = 'room-label town-label ' + (texts[i][1] === 'soon' ? 'soon' : (texts[i][1] ? 'open' : 'locked'));
+      el.style.top = (y / LL.Office.H * 100) + '%';
+      el.textContent = t[0];
+      el.className = 'room-label town-label ' + (t[1] === 'soon' ? 'soon' : (t[1] ? 'open' : 'locked')) + (t[2] ? ' has-dot' : '');
     });
   }
 
@@ -372,14 +423,15 @@ window.LL = window.LL || {};
   function updateFloorNav(state, floor, zone) {
     const hosp = zone === 'hospital';
     const zooOpen = LL.Zoo.unlocked(state);
-    const count = (zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt') ? 1 : (hosp ? (state.hospital ? state.hospital.wards : 1) : state.floors);
+    const count = (zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station') ? 1 : (hosp ? (state.hospital ? state.hospital.wards : 1) : state.floors);
     $('mapLabel').textContent = zone === 'town' ? '나가기' : '마을';
     const cafeOn = LL.Cafe.unlocked(state);
     const aptOn = LL.Apartment.unlocked(state);
+    const stOn = LL.Station.unlocked(state);
     // 다른 구역에 살 수 있는 것이 있으면 그 구역 탭에 빨간 점
     const E = LL.Economy;
     const dots = E.SHOP_ZONES.filter(function (z) { return z !== zone && E.zoneHasAffordable(state, z); });
-    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen + '|' + cafeOn + '|' + aptOn + '|' + dots.join(',');
+    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen + '|' + cafeOn + '|' + aptOn + '|' + stOn + '|' + dots.join(',');
     if (key === floorKey) return;
     floorKey = key;
     $('floorNav').hidden = count < 2;
@@ -392,7 +444,7 @@ window.LL = window.LL || {};
     $('zoneTabs').hidden = !state.hospital && !zooOpen && !cafeOn;
     $('zoneTabs').querySelectorAll('[data-zone]').forEach(function (b) {
       const z = b.getAttribute('data-zone');
-      b.hidden = (z === 'hospital' && !state.hospital) || (z === 'zoo' && !zooOpen) || (z === 'cafe' && !cafeOn) || (z === 'apt' && !aptOn);
+      b.hidden = (z === 'hospital' && !state.hospital) || (z === 'zoo' && !zooOpen) || (z === 'cafe' && !cafeOn) || (z === 'apt' && !aptOn) || (z === 'station' && !stOn);
       b.classList.toggle('active', z === zone);
       b.classList.toggle('has-dot', dots.indexOf(z) >= 0);
     });
@@ -540,7 +592,7 @@ window.LL = window.LL || {};
   //   업그레이드 창은 구역마다 따로: 오피스 = 공통·1F~5F 탭, 병원·카페 = 탭 없이 카드만
   const sheet = { kind: null, tab: 'common', zone: 'office' };
   const OFFICE_TABS = ['common', '1', '2', '3', '4', '5'];
-  const ZONE_NAMES = { office: '오피스', hospital: '병원', cafe: '카페', apt: '아파트' };
+  const ZONE_NAMES = { office: '오피스', hospital: '병원', cafe: '카페', apt: '아파트', station: '센트럴 역' };
 
   // openSheet('upgrades', state, zone): zone을 안 주면 지금 보고 있는 구역
   function openSheet(kind, state, tab) {

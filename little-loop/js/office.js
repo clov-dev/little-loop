@@ -1497,21 +1497,131 @@ window.LL = window.LL || {};
   }
 
   // ==========================================================
-  //  마을 지도: 3칸 × 2줄 = 6칸과 길
-  //    윗줄: 오피스 · 카페 · 병원 / 아랫줄: 동물원 · 아파트 · 준비 중(다음 구역 자리)
+  //  센트럴 역: 역 건물(시계탑) · 승강장 · 선로. 러시아워 동안 기차가 서 있음
+  //    노선 레벨 = 행선지 표지판 수, 플랫폼 레벨 = 지붕 길이, 관광 안내소 = 💎 안내소
+  // ==========================================================
+  function drawClock(cx, cy, rad, now) {
+    disc(cx, cy, rad + 1, P.ol); disc(cx, cy, rad, P.paper);
+    const a1 = now / 4000, a2 = now / 600;
+    for (let k = 1; k < rad - 1; k++) r(cx + Math.round(Math.sin(a1) * k * 0.6), cy - Math.round(Math.cos(a1) * k * 0.6), 1, 1, P.ol);
+    for (let k = 1; k < rad; k++) r(cx + Math.round(Math.sin(a2) * k), cy - Math.round(Math.cos(a2) * k), 1, 1, P.red);
+  }
+  function drawTrain(x, y, now) {
+    // 기관차 + 객차 2량 (오른쪽을 봄)
+    for (let c = 0; c < 3; c++) {
+      const cx = x + c * 48;
+      box(cx, y, 46, 22, c === 2 ? P.red : P.teal);
+      r(cx + 1, y + 1, 44, 3, c === 2 ? '#d97a62' : P.tealLight);
+      for (let w = 0; w < 4; w++) box(cx + 4 + w * 10, y + 6, 8, 7, P.yellowLight);
+      disc(cx + 10, y + 23, 3, P.ol); disc(cx + 36, y + 23, 3, P.ol);
+    }
+    // 기관차 앞 굴뚝 김
+    const k = Math.floor(now / 250) % 3;
+    ctx.globalAlpha = 0.7;
+    r(x + 130, y - 6 - k, 5, 4, P.paper); r(x + 126, y - 11 - k, 4, 3, P.paper);
+    ctx.globalAlpha = 1;
+  }
+  function renderStation(state, now, dt) {
+    if (!ctx) return;
+    const St = LL.Station, st = state.station;
+    // 하늘 · 구름
+    r(0, 0, W, H, P.skyLight);
+    r(0, 0, W, 20, P.sky);
+    const cx0 = (Math.floor(now / 160) % (W + 30)) - 15;
+    r(cx0, 10, 14, 3, P.paper); r(cx0 + 4, 8, 6, 2, P.paper);
+    // 아래 승강장 · 선로 · 위 승강장
+    r(0, 112, W, 18, '#bfb49c'); r(0, 112, W, 2, P.ol); r(0, 127, W, 3, P.yellow);
+    r(0, 130, W, 32, '#8d8579');
+    for (let x = 2; x < W; x += 8) r(x, 136, 4, 22, P.woodDark);
+    r(0, 139, W, 2, P.grayDark); r(0, 152, W, 2, P.grayDark);
+    r(0, 162, W, 30, '#bfb49c'); r(0, 162, W, 3, P.yellow);
+    if (!st) { drawConstruction({ x: 64, y: 52, w: 52, h: 60 }, now); drawParticles(dt); return; }
+    // 역 건물 + 시계탑
+    box(18, 46, 144, 66, P.cream);
+    r(19, 47, 142, 6, BRICK); r(19, 53, 142, 2, BRICK_DARK);
+    box(76, 16, 28, 34, P.cream); r(77, 17, 26, 4, BRICK);
+    r(72, 12, 36, 5, P.ol); r(73, 13, 34, 3, BRICK_DARK);
+    drawClock(90, 34, 9, now);
+    // 아치 창 · 문
+    for (let k = 0; k < 4; k++) { const wx = 26 + k * 34; if (k === 2) continue; box(wx, 64, 18, 22, P.skyLight); r(wx + 1, 64, 16, 3, P.paper); }
+    box(80, 70, 20, 42, P.woodDark); r(89, 72, 2, 40, P.ol);
+    // 행선지 표지판 (노선 레벨 + 1개)
+    for (let k = 0; k <= St.level(state, 'lines'); k++) { box(20 + k * 26, 96, 22, 8, P.blue); r(23 + k * 26, 99, 16, 2, P.paper); }
+    // 승강장 지붕 (플랫폼 레벨만큼 길어짐)
+    const roofW = 60 + St.level(state, 'platform') * 22;
+    r(W - roofW, 112, roofW, 3, P.ol);
+    for (let x = W - roofW + 4; x < W; x += 22) r(x, 115, 2, 12, P.grayDark);
+    // 관광 안내소 (레벨 1부터)
+    if (St.level(state, 'tour') > 0) { box(4, 166, 26, 20, P.paper); r(4, 164, 26, 4, P.yellowDark); r(12, 172, 10, 8, '#6fc3e3'); }
+    // 기차: 러시아워 동안 정차, 다음 기차가 1주 남으면 들어오는 중
+    if (st.rushLeft > 0) drawTrain(12, 128, now);
+    else if (st.nextTrainIn <= 1) drawTrain(W - ((now / 12) % (W + 150)), 128, now);
+    // 기다리는 사람들 (아래 승강장)
+    for (let k = 0; k < 3 + St.level(state, 'tour'); k++) {
+      const px = 40 + k * 16, bob = Math.floor(now / 700 + k) % 2;
+      const sp = STAFF[(k + 2) % STAFF.length];
+      disc(px + 3, 170 - bob, 3, P.skin); r(px, 167 - bob, 6, 2, sp.hair); r(px, 173 - bob, 6, 8, sp.shirt);
+    }
+    drawParticles(dt);
+  }
+  function celebrateStation() { sparkleAt(90, 100, 30); }
+
+  // ==========================================================
+  //  마을 지도: 3칸 폭, 줄이 늘어나면 아래로 자람 (위아래로 밀어서 봄)
+  //    1줄: 오피스 · 카페 · 병원 / 2줄: 동물원 · 아파트 · 역
+  //    3줄 (역을 지으면 열림): 준비 중(다음 구역 자리) · 빈 땅 · 빈 땅
   //  건물을 누르면 그 구역으로 들어가요 (누른 위치는 townHit으로 확인)
+  //  구역을 더 넣을 때: 여기 한 줄 + 아래 renderTown에 그림 + townRows 조건
   // ==========================================================
   const TOWN_LOTS = [
-    { id: 'office',   x: 3,   y: 46,  w: 52, h: 62 },
-    { id: 'cafe',     x: 64,  y: 46,  w: 52, h: 62 },
-    { id: 'hospital', x: 125, y: 46,  w: 52, h: 62 },
-    { id: 'zoo',      x: 3,   y: 128, w: 52, h: 60 },
-    { id: 'apt',      x: 64,  y: 128, w: 52, h: 60 },
-    { id: 'soon',     x: 125, y: 128, w: 52, h: 60 }
+    { id: 'office',   row: 1, x: 3,   y: 46,  w: 52, h: 62 },
+    { id: 'cafe',     row: 1, x: 64,  y: 46,  w: 52, h: 62 },
+    { id: 'hospital', row: 1, x: 125, y: 46,  w: 52, h: 62 },
+    { id: 'zoo',      row: 2, x: 3,   y: 128, w: 52, h: 60 },
+    { id: 'apt',      row: 2, x: 64,  y: 128, w: 52, h: 60 },
+    { id: 'station',  row: 2, x: 125, y: 128, w: 52, h: 60 },
+    { id: 'soon',     row: 3, x: 3,   y: 210, w: 52, h: 60 },
+    { id: 'empty1',   row: 3, x: 64,  y: 210, w: 52, h: 60 },
+    { id: 'empty2',   row: 3, x: 125, y: 210, w: 52, h: 60 }
   ];
-  function townHit(cx, cy) {
-    const lot = TOWN_LOTS.find(function (l) { return cx >= l.x && cx < l.x + l.w && cy >= l.y && cy < l.y + l.h; });
+  // 보이는 줄 수: 역을 지으면 3줄
+  function townRows(state) { return state && state.station ? 3 : 2; }
+  function townLots(state) { const n = townRows(state); return TOWN_LOTS.filter(function (l) { return l.row <= n; }); }
+  // 지도 전체 높이와 스크롤 (그림 좌표)
+  let townScroll = 0;
+  function townHeight(state) { return townRows(state) >= 3 ? 274 : H; }
+  function townMaxScroll(state) { return Math.max(0, townHeight(state) - H); }
+  function scrollTown(state, dy) {
+    townScroll = Math.max(0, Math.min(townMaxScroll(state), townScroll + dy));
+    return townScroll;
+  }
+  function getTownScroll() { return townScroll; }
+  function townHit(cx, cy, state) {
+    const y = cy + townScroll;
+    const lot = townLots(state).find(function (l) { return cx >= l.x && cx < l.x + l.w && y >= l.y && y < l.y + l.h; });
     return lot ? lot.id : null;
+  }
+  // 빈 땅 (다음다음 구역 자리): 잔디 · 울타리 · 팻말
+  function drawEmptyLot(l) {
+    r(l.x, l.y, l.w, l.h, '#b5d488');
+    for (let x = l.x + 2; x < l.x + l.w - 2; x += 6) r(x, l.y + l.h - 12, 2, 8, P.woodLight);
+    r(l.x + 2, l.y + l.h - 9, l.w - 4, 1, P.woodDark);
+    box(l.x + l.w / 2 - 8, l.y + 18, 16, 12, P.woodLight);
+    r(l.x + l.w / 2 - 1, l.y + 30, 2, 10, P.woodDark);
+    r(l.x + l.w / 2 - 2, l.y + 21, 4, 1, P.ol); r(l.x + l.w / 2 + 1, l.y + 22, 1, 3, P.ol); r(l.x + l.w / 2 - 1, l.y + 26, 2, 1, P.ol);
+  }
+  // 마을 지도의 역: 작은 역 건물(시계탑) + 선로, 러시아워면 기차
+  function drawTownStation(l, state, now) {
+    r(l.x, l.y + l.h - 14, l.w, 14, '#8d8579');
+    r(l.x, l.y + l.h - 10, l.w, 1, P.grayDark); r(l.x, l.y + l.h - 5, l.w, 1, P.grayDark);
+    box(l.x + 6, l.y + 22, 40, 24, P.cream); r(l.x + 7, l.y + 23, 38, 3, BRICK);
+    box(l.x + 20, l.y + 8, 12, 16, P.cream); r(l.x + 19, l.y + 6, 14, 3, BRICK_DARK);
+    drawClock(l.x + 26, l.y + 16, 4, now);
+    box(l.x + 22, l.y + 34, 8, 12, P.woodDark);
+    if (state.station.rushLeft > 0) {
+      box(l.x + 2, l.y + l.h - 16, 22, 9, P.teal); box(l.x + 24, l.y + l.h - 16, 22, 9, P.red);
+      for (let k = 0; k < 4; k++) r(l.x + 5 + k * 10, l.y + l.h - 14, 5, 3, P.yellowLight);
+    }
   }
 
   // 층이 있는 건물 (층마다 창문 줄 하나)
@@ -1536,6 +1646,12 @@ window.LL = window.LL || {};
 
   function renderTown(state, now, dt) {
     if (!ctx) return;
+    // 지도가 화면보다 길면 위아래로 밀어서 봄 (townScroll만큼 위로 올려 그림)
+    townScroll = Math.max(0, Math.min(townMaxScroll(state), townScroll));
+    const TH = townHeight(state);
+    r(0, 0, W, H, '#9cc46a');
+    ctx.save();
+    ctx.translate(0, -townScroll);
     // 하늘과 언덕
     r(0, 0, W, 44, P.skyLight);
     r(0, 0, W, 14, P.sky);
@@ -1543,19 +1659,22 @@ window.LL = window.LL || {};
     const cx0 = (Math.floor(now / 140) % (W + 30)) - 15;
     r(cx0, 10, 12, 3, P.paper); r(cx0 + 3, 8, 6, 2, P.paper);
     // 잔디
-    r(0, 40, W, H - 40, '#9cc46a');
-    for (let y = 44; y < H; y += 9) for (let x = (y % 18) ? 3 : 8; x < W; x += 11) r(x, y, 1, 2, '#86b157');
-    // 길: 가로 1줄 · 세로 2줄 (3칸 사이)
-    r(0, 111, W, 15, '#d6cdb9'); r(0, 113, W, 11, P.grayDark);
-    for (let x = 2; x < W; x += 10) r(x, 118, 5, 1, P.cream);
+    r(0, 40, W, TH - 40, '#9cc46a');
+    for (let y = 44; y < TH; y += 9) for (let x = (y % 18) ? 3 : 8; x < W; x += 11) r(x, y, 1, 2, '#86b157');
+    // 길: 가로 (줄 사이마다) · 세로 2줄 (3칸 사이)
+    const roadsY = townRows(state) >= 3 ? [111, 193] : [111];
+    roadsY.forEach(function (ry) {
+      r(0, ry, W, 15, '#d6cdb9'); r(0, ry + 2, W, 11, P.grayDark);
+      for (let x = 2; x < W; x += 10) r(x, ry + 7, 5, 1, P.cream);
+    });
     [55, 116].forEach(function (rx) {
-      r(rx, 40, 9, H - 40, '#d6cdb9'); r(rx + 1, 40, 7, H - 40, P.grayDark);
-      for (let y = 44; y < H; y += 10) r(rx + 4, y, 1, 5, P.cream);
-      r(rx + 1, 113, 7, 11, P.grayDark);
+      r(rx, 40, 9, TH - 40, '#d6cdb9'); r(rx + 1, 40, 7, TH - 40, P.grayDark);
+      for (let y = 44; y < TH; y += 10) r(rx + 4, y, 1, 5, P.cream);
+      roadsY.forEach(function (ry) { r(rx + 1, ry + 2, 7, 11, P.grayDark); });
     });
 
     const lots = {};
-    TOWN_LOTS.forEach(function (l) { lots[l.id] = l; });
+    townLots(state).forEach(function (l) { lots[l.id] = l; });
     // 오피스: 층 수만큼 높아짐
     const lo = lots.office;
     r(lo.x, lo.y + lo.h - 6, lo.w, 6, '#d6cdb9');
@@ -1601,9 +1720,15 @@ window.LL = window.LL || {};
     if (state.apt) drawTownApt(la, state, now);
     else if (LL.Apartment && LL.Apartment.unlocked(state)) drawConstruction(la, now);
     else drawLocked(la.x, la.y, la.w, la.h);
-    // 준비 중 땅 (다음 구역 자리)
-    drawConstruction(lots.soon, now);
+    // 센트럴 역: 지으면 역 건물, 지을 수 있으면 공사장, 아니면 잠김
+    const lt = lots.station;
+    if (state.station) drawTownStation(lt, state, now);
+    else if (LL.Station && LL.Station.unlocked(state)) drawConstruction(lt, now);
+    else drawLocked(lt.x, lt.y, lt.w, lt.h);
+    // 3줄: 준비 중(다음 구역 자리) · 빈 땅 2칸
+    if (lots.soon) { drawConstruction(lots.soon, now); drawEmptyLot(lots.empty1); drawEmptyLot(lots.empty2); }
     drawParticles(dt);
+    ctx.restore();
   }
   // 공사장 (크레인 · 상자 · 줄무늬 바리케이드). 땅 폭 52칸
   function drawConstruction(ls, now) {
@@ -1654,6 +1779,7 @@ window.LL = window.LL || {};
     hospital: [{ x0: 70, x1: 94, y0: 58, y1: 124 }],
     cafe:     [{ x0: 110, x1: 160, y0: 84, y1: 96 }],     // 카페에서는 카운터 옆 빈자리
     apt:      [{ x0: 30, x1: 140, y0: 162, y1: 166 }],    // 아파트에서는 앞 보도를 산책
+    station:  [{ x0: 20, x1: 150, y0: 168, y1: 174 }],    // 역에서는 아래 승강장
     town:     [{ x0: 18, x1: 146, y0: 108, y1: 108 }]   // 마을에서는 가로 길을 따라 산책
   };
   const walker = { zone: '', x: 0, y: 0, tx: 0, ty: 0, wait: 0, flip: false };
@@ -1685,9 +1811,10 @@ window.LL = window.LL || {};
       moving = true;
     }
     const hop = moving ? (Math.floor(now / 160) % 2) : 0;
-    const x = Math.round(walker.x), y = Math.round(walker.y) - hop;
+    const oy = zone === 'town' ? townScroll : 0; // 마을 지도를 밀어 봤으면 그만큼 위로
+    const x = Math.round(walker.x), y = Math.round(walker.y) - hop - oy;
     // 그림자
-    ctx.globalAlpha = 0.25; r(x + 3, Math.round(walker.y) + 13, 11, 2, P.dark); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.25; r(x + 3, Math.round(walker.y) - oy + 13, 11, 2, P.dark); ctx.globalAlpha = 1;
     ctx.save();
     if (walker.flip) { ctx.translate(x + 16, y); ctx.scale(-1, 1); drawAnimal(state.pet, 0, 0); }
     else drawAnimal(state.pet, x, y);
@@ -1976,6 +2103,11 @@ window.LL = window.LL || {};
     } else if (name === 'lock') {
       r(4, 1, 8, 7, P.ol); r(5, 2, 6, 6, P.grayDark); r(6, 3, 4, 5, P.ol);
       r(2, 7, 12, 9, P.ol); r(3, 8, 10, 7, P.yellow); r(7, 10, 2, 3, P.ol);
+    } else if (name === 'station') {
+      // 기차 앞모습
+      r(3, 1, 10, 12, P.ol); r(4, 2, 8, 10, P.teal); r(5, 3, 6, 4, P.skyLight);
+      r(5, 9, 2, 2, P.yellowLight); r(9, 9, 2, 2, P.yellowLight);
+      r(2, 13, 4, 2, P.ol); r(10, 13, 4, 2, P.ol); r(1, 15, 14, 1, P.grayDark);
     } else if (name === 'apt') {
       // 작은 아파트 한 동
       r(2, 1, 12, 15, P.ol); r(3, 2, 10, 14, '#e3c9a8'); r(3, 2, 10, 2, P.grayDark);
@@ -2018,6 +2150,12 @@ window.LL = window.LL || {};
     renderZoo: renderZoo,
     renderCafe: renderCafe,
     renderApt: renderApt,
+    renderStation: renderStation,
+    celebrateStation: celebrateStation,
+    townLots: townLots,
+    scrollTown: scrollTown,
+    getTownScroll: getTownScroll,
+    townMaxScroll: townMaxScroll,
     celebrateApt: celebrateApt,
     celebrateCafe: celebrateCafe,
     renderTown: renderTown,

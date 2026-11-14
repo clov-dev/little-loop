@@ -146,6 +146,7 @@ window.LL = window.LL || {};
       hospital: null,        // 병원 (개업 전 null) { wards, doctors, nurses, equip, care }
       cafe: null,            // 카페거리 (개업 전 null) { roast, dessert, brunch } 메뉴 레벨
       apt: null,             // 아파트 (짓기 전 null) { floors, units, remodel, manage }
+      station: null,         // 센트럴 역 (짓기 전 null) { lines, platform, tour, nextTrainIn, rushLeft }
       gems: 0,              // 보석 💎 (업적·결산으로 얻고 펫 뽑기에 씀)
       pets: {},              // 가진 펫 { id: 레벨 }
       pet: '',               // 데리고 다니는 펫 id
@@ -267,7 +268,9 @@ window.LL = window.LL || {};
   function getExpectedPerSecond(s) {
     const crit = 1 + getCritChance(s) * (getCritMultiplier(s) - 1);
     // 아파트 월세도 초당으로 나눠 더함 (4주마다 받지만 추천 비교용)
-    return getIncomePerCycle(s) * crit / getCycleSeconds(s) + (LL.Apartment ? LL.Apartment.rentPerSecond(s) : 0);
+    // 역 러시아워는 켜 둔 동안 평균 수익을 올려 줌 (avgBoost)
+    const rush = 1 + (LL.Station ? LL.Station.avgBoost(s) : 0);
+    return getIncomePerCycle(s) * crit * rush / getCycleSeconds(s) + (LL.Apartment ? LL.Apartment.rentPerSecond(s) : 0);
   }
 
   // 항목 하나를 샀다고 가정한 상태 (원래 상태는 건드리지 않음)
@@ -277,6 +280,7 @@ window.LL = window.LL || {};
     const h = copy.hospital;
     if (LL.Cafe && LL.Cafe.applyBuy(copy, id)) return copy;
     if (LL.Apartment && LL.Apartment.applyBuy(copy, id)) return copy;
+    if (LL.Station && LL.Station.applyBuy(copy, id)) return copy;
     if (id === 'hospOpen') copy.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, team: 0, trust: 0, queue: [] };
     else if (h && HOSPITAL_KEYS[id]) h[HOSPITAL_KEYS[id]] += 1;
     else if (id === 'hire') copy.employees += 1;
@@ -639,9 +643,46 @@ window.LL = window.LL || {};
     });
   }
 
-  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페 + 아파트)
+  // ---------- 센트럴 역 ----------
+  // 업그레이드 카드 3개: 노선 확장(기차 간격) · 플랫폼 증설(러시아워 길이) · 관광 안내소(💎 확률)
+  function getStationUpgrades(s) {
+    const St = LL.Station;
+    if (!St || !St.unlocked(s)) return [];
+    return St.UPGRADES.map(function (u) {
+      const lv = St.level(s, u.key);
+      const cost = St.upgradeCost(s, u.key);
+      return withStatus(s, {
+        id: u.id, icon: u.icon, group: 'station',
+        title: u.name, level: lv, maxLevel: St.CFG.MAX_LEVEL,
+        name: u.name + ' Lv.' + (cost === null ? lv : lv + 1),
+        cost: cost || 0,
+        now: St.upgradeText(u.key, lv),
+        next: cost === null ? null : St.upgradeText(u.key, lv + 1),
+        effect: St.upgradeText(u.key, cost === null ? lv : lv + 1),
+        locked: !s.station, lockText: '역을 먼저 지어 주세요', lockShort: '짓기 필요',
+        done: cost === null, doneText: '최대 레벨'
+      });
+    });
+  }
+  // 큰 버튼: 역 짓기 → (지은 뒤) 아직 살 수 있는 업그레이드 중 가장 싼 것 → 역 완성
+  function getStationMainItem(s) {
+    const St = LL.Station;
+    if (!s.station) {
+      return withStatus(s, {
+        id: 'stOpen', icon: 'station', name: '센트럴 역 짓기', cost: St.openCost(s),
+        effect: '새 구역! ' + St.CFG.TRAIN_EVERY + '주마다 러시아워 수익 ×' + St.CFG.RUSH_MULT,
+        locked: !St.unlocked(s), lockText: '병원 ' + St.CFG.UNLOCK_WARDS + '병동 필요',
+        lockHint: '병원을 ' + St.CFG.UNLOCK_WARDS + '병동까지 키우면 지을 수 있어요', done: false
+      });
+    }
+    const open = getStationUpgrades(s).filter(function (it) { return !it.done; });
+    if (open.length) return open.reduce(function (a, b) { return b.cost < a.cost ? b : a; });
+    return withStatus(s, { id: 'stDone', icon: 'station', name: '역 완성', cost: 0, effect: '모든 업그레이드를 마쳤어요', done: true, doneText: '완성' });
+  }
+
+  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페 + 아파트 + 역)
   function getUpgrades(s) {
-    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s), getAptUpgrades(s));
+    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s), getAptUpgrades(s), getStationUpgrades(s));
   }
 
   // 지금 살 수 있는 업그레이드 수 (업그레이드 버튼 배지용)
@@ -675,11 +716,11 @@ window.LL = window.LL || {};
 
   // ---------- 구역별 버튼판 · 업그레이드 창 ----------
   //   아래 버튼판과 업그레이드 창은 "지금 보고 있는 구역" 것만 보여 줌
-  //   구역: office(오피스) · cafe(카페) · hospital(병원) · apt(아파트). 마을·동물원에서는 오피스 기준
-  const SHOP_ZONES = ['office', 'cafe', 'hospital', 'apt'];
+  //   구역: office(오피스) · cafe(카페) · hospital(병원) · apt(아파트) · station(역). 마을·동물원에서는 오피스 기준
+  const SHOP_ZONES = ['office', 'cafe', 'hospital', 'apt', 'station'];
   function shopZone(zone) { return SHOP_ZONES.indexOf(zone) >= 0 ? zone : 'office'; }
   // 업그레이드 카드가 어느 구역 것인지
-  function itemZone(it) { return it.group === 'hospital' || it.group === 'cafe' || it.group === 'apt' ? it.group : 'office'; }
+  function itemZone(it) { return SHOP_ZONES.indexOf(it.group) > 0 ? it.group : 'office'; }
   function getZoneUpgrades(s, zone) {
     const z = shopZone(zone);
     return getUpgrades(s).filter(function (it) { return itemZone(it) === z; });
@@ -689,6 +730,7 @@ window.LL = window.LL || {};
     if (zone === 'hospital') return !!s.hospital;
     if (zone === 'cafe') return !!(LL.Cafe && LL.Cafe.unlocked(s));
     if (zone === 'apt') return !!(LL.Apartment && LL.Apartment.unlocked(s));
+    if (zone === 'station') return !!(LL.Station && LL.Station.unlocked(s));
     return zone === 'office';
   }
 
@@ -697,6 +739,7 @@ window.LL = window.LL || {};
     const z = shopZone(zone);
     if (z === 'hospital') return getHospitalMainItem(s);
     if (z === 'apt') return getAptMainItem(s);
+    if (z === 'station') return getStationMainItem(s);
     if (z === 'cafe') {
       const list = getCafeUpgrades(s);
       if (!list.length) return withStatus(s, { id: 'cafeOpen', icon: 'cafe', name: '카페거리 개업', cost: 0, effect: '소기업부터 열 수 있어요', locked: true, lockText: '소기업 필요', done: false });
@@ -813,6 +856,20 @@ window.LL = window.LL || {};
       s.hospital[id] += 1;
       return ok(it.title + ' Lv.' + s.hospital[id] + '! ' + it.next);
     }
+    // 센트럴 역: 짓기 · 업그레이드 3개
+    if (LL.Station && LL.Station.BUY_IDS[id]) {
+      const St = LL.Station;
+      const it = id === 'stOpen' ? getStationMainItem(s) : getStationUpgrades(s).find(function (x) { return x.id === id; });
+      if (!it || it.id !== id) return fail('지금은 살 수 없어요');
+      if (it.done) return fail(it.title + '은(는) 이미 최대 레벨입니다');
+      if (it.locked) return fail(it.lockText);
+      if (s.money < it.cost) return lack(it.cost);
+      s.money -= it.cost;
+      const what = St.BUY_IDS[id];
+      if (what === 'open') { s.station = St.newStation(); return ok('센트럴 역을 지었어요! 🚆 곧 첫 기차가 들어와요'); }
+      s.station[what] += 1;
+      return ok(it.title + ' Lv.' + s.station[what] + '! ' + St.upgradeText(what, s.station[what]));
+    }
     // 아파트: 짓기 · 입주자 모집 · 층 올리기 (큰 버튼과 같은 계산) · 리모델링 · 관리사무소
     if (LL.Apartment && LL.Apartment.BUY_IDS[id]) {
       const A = LL.Apartment;
@@ -890,6 +947,8 @@ window.LL = window.LL || {};
       ['의사 / 간호사', s.hospital.doctors + '명 / ' + s.hospital.nurses + '명']
     ] : []).concat(s.apt && LL.Apartment ? [
       ['아파트 월세 (4주마다)', '+' + LL.Apartment.rent(s) + ' · ' + s.apt.units + '세대']
+    ] : []).concat(s.station && LL.Station ? [
+      ['역 러시아워', '×' + LL.Station.CFG.RUSH_MULT + ' · ' + LL.Station.rushWeeks(s) + '주 / ' + LL.Station.trainEvery(s) + '주마다 (켜 둔 동안 평균 +' + Math.round(LL.Station.avgBoost(s) * 100) + '%)']
     ] : []);
   }
 
@@ -933,6 +992,7 @@ window.LL = window.LL || {};
     zoneHasAffordable: zoneHasAffordable,
     zoneOpen: zoneOpen,
     getAptMainItem: getAptMainItem,
+    getStationMainItem: getStationMainItem,
     getBreakdown: getBreakdown,
     wardDoctor: wardDoctor,
     wardNurses: wardNurses,

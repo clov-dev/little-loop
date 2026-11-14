@@ -64,6 +64,7 @@ window.LL = window.LL || {};
       hospital: s.hospital,
       cafe: s.cafe,
       apt: s.apt,
+      station: s.station,
       gems: s.gems,
       pets: s.pets,
       pet: s.pet,
@@ -212,6 +213,14 @@ window.LL = window.LL || {};
       const floors = cl(ar.floors, 1, A.MAX_FLOORS);
       s.apt = { floors: floors, units: cl(ar.units, 0, floors * A.UNITS_PER_FLOOR), remodel: cl(ar.remodel, 0, A.MAX_LEVEL), manage: cl(ar.manage, 0, A.MAX_LEVEL) };
     } else s.apt = null;
+    // 센트럴 역: 업그레이드 0~5, 다음 기차까지 1~40주, 남은 러시아워 0~20주 (없으면 아직 안 지은 것)
+    const sr = raw.station;
+    if (sr && typeof sr === 'object' && LL.Station) {
+      const SC = LL.Station.CFG;
+      const cl2 = function (v, lo, hi, d) { return Math.max(lo, Math.min(hi, Math.floor(num(v, d)))); };
+      s.station = { lines: cl2(sr.lines, 0, SC.MAX_LEVEL, 0), platform: cl2(sr.platform, 0, SC.MAX_LEVEL, 0), tour: cl2(sr.tour, 0, SC.MAX_LEVEL, 0),
+        nextTrainIn: cl2(sr.nextTrainIn, 1, 40, 3), rushLeft: cl2(sr.rushLeft, 0, 20, 0) };
+    } else s.station = null;
     // 보석·펫. 💎이 없던 예전 저장은 이미 깬 업적만큼 💎을 한 번에 줌
     if (raw.gems === undefined && LL.Company) {
       s.gems = Object.keys(s.achievements).reduce(function (sum, id) { return sum + LL.Company.achievementGems(id); }, 0);
