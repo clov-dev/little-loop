@@ -43,7 +43,7 @@ window.LL = window.LL || {};
     },
     {
       target: '#btn-company', next: true,
-      text: '평판이 쌓이면 회사 등급이 올라요 → 수익 ↑, 새 층 열림! 평판은 프로젝트로 모아요.',
+      text: '평판이 쌓이면 회사 등급이 올라요. 등급이 오르면 수익이 늘고 새 층이 열려요.',
       done: function (s, ev) { return ev.ms > 12000; }
     },
     {
@@ -53,12 +53,12 @@ window.LL = window.LL || {};
     },
     {
       target: '#officeCanvas', below: false, next: true,
-      text: '머리 위 노란 점 = 직원 레벨! 오래 일할수록 수익이 늘어요. (게임을 켜 둔 동안만 자라요)',
+      text: '머리 위 노란 점은 직원 레벨이에요. 게임을 켜 둔 동안 오르고, 오를수록 수익이 늘어요.',
       done: function (s, ev) { return ev.ms > 12000; }
     },
     {
       target: '#menuBtn', below: true, next: true,
-      text: '안내 끝! 다시 보고 싶으면 오른쪽 위 메뉴 → 튜토리얼. 새 소식도 메뉴에 있어요.',
+      text: '안내 끝! 다시 보려면 오른쪽 위 메뉴에서 튜토리얼을 눌러요.',
       done: function (s, ev) { return ev.ms > 10000; }
     }
   ];
@@ -71,26 +71,26 @@ window.LL = window.LL || {};
   const TIPS = [
     {
       id: 'event', target: '#eventBtn', below: true,
-      text: '이벤트 카드가 왔어요! 눌러서 둘 중 하나를 골라요. (안 고르면 사라져요)',
+      text: '이벤트 카드 도착! 눌러서 하나를 골라요.',
       when: function (s) { return !!s.event; },
       done: function (s) { return !s.event; }
     },
     // 새 구역: 열 수 있게 됐는데 아직 안 지었으면 한 번 알려 줌 (오랜만에 돌아온 사람 포함)
     {
       id: 'newCafe', target: '#zoneTabs', below: true,
-      text: '☕ 새 구역 카페거리를 열 수 있어요! 위 탭의 [카페](노란 N)를 눌러 개업해요.',
+      text: '☕ 카페거리를 열 수 있어요! 구역 탭에서 노란 N이 붙은 카페를 눌러요.',
       when: function (s) { return LL.Cafe.unlocked(s) && !s.cafe; },
       done: function (s) { return !!s.cafe; }
     },
     {
       id: 'newApt', target: '#zoneTabs', below: true,
-      text: '🏠 새 구역 아파트를 지을 수 있어요! 세대를 채우면 4주마다 월세가 들어와요.',
+      text: '🏠 아파트를 지을 수 있어요! 세대를 채우면 4주마다 월세가 들어와요.',
       when: function (s) { return LL.Apartment.unlocked(s) && !s.apt; },
       done: function (s) { return !!s.apt; }
     },
     {
       id: 'newStation', target: '#zoneTabs', below: true,
-      text: '🚆 새 구역 센트럴 역을 지을 수 있어요! 기차가 오면 잠깐 수익이 2배예요.',
+      text: '🚆 센트럴 역을 지을 수 있어요! 기차가 오면 잠깐 수익이 2배예요.',
       when: function (s) { return LL.Station.unlocked(s) && !s.station; },
       done: function (s) { return !!s.station; }
     },
@@ -106,22 +106,22 @@ window.LL = window.LL || {};
     },
     {
       id: 'zoo', target: '#btn-zoo',
-      text: '대기업 달성! 동물원이 열렸어요. 업적으로 모은 💎로 펫을 뽑아요. (첫 뽑기 무료)',
+      text: '동물원이 열렸어요! 💎로 펫을 뽑아요. 첫 뽑기는 무료예요.',
       when: function (s) { return LL.Zoo.unlocked(s); }
     },
     {
       id: 'hospital', target: '#zoneTabs',
-      text: '병원 개업! 위 탭으로 오피스와 병원을 오가요. 병동마다 의사 1명 + 간호사 5명.',
+      text: '병원 개업! 구역 탭으로 오피스와 병원을 오가요. 병동마다 의사 1명과 간호사 5명이 일해요.',
       when: function (s) { return !!s.hospital; }
     },
     {
-      id: 'town', target: '#mapBtn', below: true,
-      text: '🗺 마을 지도! 회사가 커지면 병원·동물원이 생겨요. 건물을 누르면 들어가요.',
+      id: 'town', target: '#mapBtn', alt: '#zoneTabs [data-zone="town"]', below: true,
+      text: '🗺 마을 지도가 열렸어요! 건물을 누르면 그 구역으로 들어가요.',
       when: function (s) { return s.floors >= 2; }
     },
     {
       id: 'emergency', target: '#emergBtn', below: true,
-      text: '응급 환자! 눌러서 치료하면 신뢰도를 얻어요. 3명까지 기다려 주니 천천히 와도 돼요. 신뢰도가 쌓이면 병원 등급 ↑ → 새 병동',
+      text: '응급 환자가 왔어요! 치료하면 신뢰도가 오르고, 신뢰도가 쌓이면 새 병동이 열려요. 3명까지 기다려 줘요.',
       when: function (s) { return !!(s.hospital && s.hospital.queue && s.hospital.queue.length); },
       done: function (s) { return !(s.hospital && s.hospital.queue && s.hospital.queue.length); }
     },
@@ -132,7 +132,7 @@ window.LL = window.LL || {};
     },
     {
       id: 'auto', target: '#btn-projects',
-      text: '중소기업 달성! 프로젝트 창에서 "자동 수락"을 켤 수 있어요. 두 번째 칸은 직접 골라요.',
+      text: '이제 프로젝트 창에서 "자동 수락"을 켤 수 있어요. 두 번째 칸은 직접 골라요.',
       when: function (s) { return LL.Company.autoUnlocked(s) && !s.projects.auto; },
       done: function (s) { return s.projects.auto; }
     },
@@ -237,7 +237,9 @@ window.LL = window.LL || {};
     // 지금 보여 줄 것: 다시 보기 단계 / 안내 단계 / 도움말
     const def = (replay || step < DONE) ? STEPS[step] : curTip;
     const show = visible && !!def;
-    const target = show ? document.querySelector(def.target) : null;
+    let target = show ? document.querySelector(def.target) : null;
+    // 가리킬 곳이 숨겨져 있으면 대신 가리킬 곳(alt)을 씀 (예: 마을 버튼이 없으면 구역 탭의 마을)
+    if (show && def.alt && !(target && target.offsetParent !== null)) target = document.querySelector(def.alt);
     const targetVisible = !!target && target.offsetParent !== null;
     els.box.hidden = !(show && targetVisible);
     // 가리키는 요소 테두리 깜빡임
@@ -267,12 +269,18 @@ window.LL = window.LL || {};
     // 사무실 그림처럼 큰 요소는 아래쪽 안에 말풍선을 띄움
     const big = target.id === 'officeCanvas';
     let top;
-    if (big) top = rc.top - app.top + rc.height * 0.45;
+    if (isTip) {
+      // 한 번만 뜨는 도움말: 그림 맨 아래 가운데 (아래 버튼과 이름표를 가리지 않게). 가리키는 곳은 노란 점선으로만 표시
+      const area = document.getElementById('officeArea').getBoundingClientRect();
+      left = (app.width - boxW) / 2;
+      top = area.bottom - app.top - boxH - 6;
+    } else if (big) top = rc.top - app.top + rc.height * 0.45;
     else top = def.below ? rc.bottom - app.top + 4 : rc.top - app.top - boxH - 4;
     els.box.style.left = left + 'px';
     els.box.style.top = top + 'px';
-    els.box.classList.toggle('below', !!def.below || big);
-    els.arrow.style.visibility = big ? 'hidden' : '';
+    els.box.classList.toggle('below', !isTip && (!!def.below || big));
+    els.box.classList.toggle('tip', isTip);
+    els.arrow.style.visibility = big || isTip ? 'hidden' : '';
     // 화살표가 요소 가운데를 가리키도록
     els.arrow.style.left = (rc.left - app.left + rc.width / 2 - left) + 'px';
   }

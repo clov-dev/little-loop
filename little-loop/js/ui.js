@@ -20,6 +20,31 @@ window.LL = window.LL || {};
     if (compactNumbers && n >= 10000) return shortNum(n, 10000) + '만';
     return n.toLocaleString('ko-KR');
   };
+  // 위쪽 돈 알약 전용: 1억 이상은 설정과 상관없이 "10.05억" (자릿수가 늘어 옆 알약에 닿지 않게)
+  function hudMoney(n) {
+    n = Math.floor(n);
+    if (n < 100000000) return fmt(n);
+    const v = n / 100000000;
+    return (v >= 1000 ? Math.floor(v).toLocaleString('ko-KR') : (Math.floor(v * 100) / 100).toFixed(2)) + '억';
+  }
+  // 효과 글("돈 -300 · 컨디션 +10")에 색 입히기: 얻는 것은 초록, 잃는 것은 빨강
+  function effectHtml(text) {
+    return String(text).split(' · ').map(function (part) {
+      const cls = /-\d/.test(part) ? 'minus' : (/\+/.test(part) ? 'plus' : '');
+      return cls ? '<span class="' + cls + '">' + escapeHtml(part) + '</span>' : escapeHtml(part);
+    }).join(' · ');
+  }
+  // 다 키운 구역의 큰 버튼이 데려다줄 곳: 아직 할 일이 남은 다른 구역 (없으면 null)
+  const GO_TEXT = { office: '오피스로', cafe: '카페로', hospital: '병원으로', apt: '아파트로', station: '역으로' };
+  function nextBusyZone(state, from) {
+    const E = LL.Economy;
+    const cur = E.shopZone(from);
+    return E.SHOP_ZONES.find(function (z) {
+      if (z === cur || !E.zoneOpen(state, z)) return false;
+      const main = E.getZoneMainItem(state, z);
+      return (main && !main.done) || E.countZoneAffordable(state, z) > 0;
+    }) || null;
+  }
   function setCompactNumbers(on) {
     compactNumbers = !!on;
     shopKey = ''; // 버튼 글자를 다시 그리게 함
@@ -136,7 +161,11 @@ window.LL = window.LL || {};
       const btn = $('btn-' + id);
       buildShopButton(btn, id);
       // 큰 버튼은 "고용"과 "확장"을 오가므로 지금 표시된 항목 id로 구매
-      btn.addEventListener('click', function () { handlers.buy(btn._itemId || id); });
+      btn.addEventListener('click', function () {
+        // 다 키운 구역에서는 큰 버튼이 "다음 구역으로 가기"가 됨
+        if (btn._goZone && handlers.changeZone) { handlers.changeZone(btn._goZone); return; }
+        handlers.buy(btn._itemId || id);
+      });
       els['btn_' + id] = btn;
     });
 
@@ -210,14 +239,20 @@ window.LL = window.LL || {};
   }
 
   // ---------- 상단 HUD ----------
+  let staffIconKey = 'staff';
   function updateHud(state, info) {
-    els.money.textContent = fmt(state.money);
+    els.money.textContent = hudMoney(state.money);
     const h = state.hospital;
     const staffText = info.zone === 'hospital' && h
       ? '의료진 ' + (h.doctors + h.nurses) + ' / ' + h.wards * 6
       : info.zone === 'apt' && state.apt ? '세대 ' + state.apt.units + ' / ' + LL.Apartment.maxUnits(state)
+      : info.zone === 'cafe' && state.cafe ? '메뉴 Lv.' + LL.Cafe.totalLevel(state)
+      : info.zone === 'station' && state.station ? '역 Lv.' + (state.station.lines + state.station.platform + state.station.tour)
       : '직원 ' + state.employees + ' / ' + LL.Economy.getMaxEmployees(state);
     if (els.staff.textContent !== staffText) els.staff.textContent = staffText;
+    // 알약 아이콘도 구역에 맞게 (카페·아파트·역은 그 구역 아이콘, 나머지는 사람)
+    const staffIcon = (info.zone === 'cafe' && state.cafe) ? 'cafe' : (info.zone === 'apt' && state.apt) ? 'apt' : (info.zone === 'station' && state.station) ? 'station' : 'staff';
+    if (staffIconKey !== staffIcon) { LL.Office.drawIcon($('iconStaff'), staffIcon); staffIconKey = staffIcon; }
     const gp = $('gemPill');
     const showGem = state.gems > 0 || LL.Zoo.unlocked(state);
     if (gp.hidden === showGem) gp.hidden = !showGem;
@@ -228,7 +263,7 @@ window.LL = window.LL || {};
     //   남은 시간은 아래 막대로 보이니 러시아워 동안만 글을 바꿈. 막대는 주황 줄무늬로
     const rush = info.running && LL.Station.rushActive(state);
     els.timer.textContent = rush ? '🚆 러시아워 ×' + LL.Station.CFG.RUSH_MULT
-      : (info.running ? '다음 수익 ' + info.remaining.toFixed(1) + '초' : '대기 중');
+      : (info.running ? '' : '대기 중'); // 남은 시간은 아래 막대가 보여 주니 글은 뺌
     els.timer.classList.toggle('rush', rush);
     els.progress.classList.toggle('rush', rush);
     els.progress.style.width = (Math.max(0, Math.min(1, info.progress)) * 100).toFixed(1) + '%';
@@ -240,12 +275,14 @@ window.LL = window.LL || {};
     // 보고 있는 구역의 [큰 버튼, 추천] (마을·동물원에서는 오피스)
     const items = E.getShopItems(state, tileZone);
     // 추천할 것이 없으면 "모두 완료" 카드
-    if (!items[1]) items[1] = { id: 'none', icon: 'upgrade', name: '추천 없음', cost: 0, effect: '모두 업그레이드했어요', done: true, status: 'done', doneText: '완료' };
+    if (!items[1]) items[1] = { id: 'none', icon: 'upgrade', name: '추천 없음', cost: 0, effect: '다 샀어요', done: true, status: 'done', doneText: '완료' };
+    // 큰 버튼이 "완성"이면 할 일이 남은 다른 구역으로 가는 버튼으로 씀
+    const goZone = items[0].status === 'done' ? nextBusyZone(state, tileZone) : null;
     // 업그레이드 배지: 마을·동물원에서는 모든 구역 합계, 그 밖에는 보고 있는 구역만
     const affordable = E.SHOP_ZONES.indexOf(tileZone) >= 0 ? E.countZoneAffordable(state, tileZone)
       : E.SHOP_ZONES.reduce(function (n, z) { return n + (E.zoneOpen(state, z) ? E.countZoneAffordable(state, z) : 0); }, 0);
     const perSec = E.getExpectedPerSecond(state);
-    const key = running + '|' + tileZone + '|' + affordable + '|' + state.reputation + '|' + Math.round(perSec * 10) + '|' + items.map(function (it) {
+    const key = running + '|' + tileZone + '|' + goZone + '|' + affordable + '|' + state.reputation + '|' + Math.round(perSec * 10) + '|' + items.map(function (it) {
       return [it.id, it.status, it.cost, it.name, it.need, it.effect].join(':');
     }).join('|');
     if (key === shopKey) return;
@@ -268,7 +305,12 @@ window.LL = window.LL || {};
       btn._name.textContent = it.name;
       // 더 살 수 없는 항목(최대 인원, 최대 레벨)은 비용 대신 "-"
       btn._cost.textContent = it.done && !it.cost ? '-' : fmt(it.cost);
-      btn._effect.textContent = it.effect;
+      const go = idx === 0 ? goZone : null;
+      btn._goZone = go;
+      btn._effect.textContent = go ? GO_TEXT[go] + ' 가기 ▸' : it.effect;
+      // 더 살 것이 없으면 비용 줄(동전 · -)은 숨김
+      btn.classList.toggle('no-cost', !!it.done && !it.cost);
+      btn.classList.toggle('go', !!go);
       let statusText;
       // 살 수 있을 때는 버튼 색으로 충분하니 글을 비움
       if (it.status === 'done') statusText = it.doneText + ' ✓';
@@ -278,7 +320,7 @@ window.LL = window.LL || {};
       btn._status.textContent = statusText;
       btn._status.className = 'btn-status ' + it.status;
       // 돈이 부족하거나 이미 구매했으면 누를 수 없음
-      btn.disabled = !running || it.status !== 'ok';
+      btn.disabled = !running || (it.status !== 'ok' && !go);
       btn.classList.toggle('is-done', it.status === 'done');
       btn.setAttribute('aria-label', it.name + ', 비용 ' + it.cost + ', ' + it.effect + ', ' + statusText);
     });
@@ -416,6 +458,7 @@ window.LL = window.LL || {};
     goalKey = key;
     els.goal.textContent = text;
     els.goal.classList.toggle('ready', ready && running);
+    els.goal.parentNode.classList.toggle('ready', ready && running);
   }
   // 초 → "40초", "3분", "1시간 5분"
   function shortTime(sec) {
@@ -438,6 +481,9 @@ window.LL = window.LL || {};
     const zooOpen = LL.Zoo.unlocked(state);
     const count = (zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station') ? 1 : (hosp ? (state.hospital ? state.hospital.wards : 1) : state.floors);
     $('mapLabel').textContent = zone === 'town' ? '나가기' : '마을';
+    // 구역 탭이 보이면 탭에 마을이 있으니 오른쪽 위 마을 버튼은 숨김 (같은 기능이 두 군데 있지 않게)
+    const tabsOn = !!state.hospital || zooOpen || LL.Cafe.unlocked(state);
+    if ($('mapBtn').hidden !== tabsOn) $('mapBtn').hidden = tabsOn;
     const cafeOn = LL.Cafe.unlocked(state);
     const aptOn = LL.Apartment.unlocked(state);
     const stOn = LL.Station.unlocked(state);
@@ -491,9 +537,8 @@ window.LL = window.LL || {};
   // ---------- 시작 화면 ----------
   function showStart(hasSave, storageOk) {
     els.startBtn.textContent = hasSave ? '화면을 눌러 이어하기' : '화면을 눌러 시작';
-    els.startNote.textContent = storageOk
-      ? '자동 저장돼요'
-      : '저장이 막혀 있어 새로고침하면 진행이 사라져요';
+    // 저장이 될 때는 따로 알리지 않고, 막혀 있을 때만 경고
+    els.startNote.textContent = storageOk ? '' : '저장이 막혀 있어 새로고침하면 진행이 사라져요';
     $('titleVer').textContent = LL.GAME_VERSION || '';
     els.startOverlay.classList.add('show');
   }
@@ -523,7 +568,8 @@ window.LL = window.LL || {};
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'menu-btn ' + (b.cls || '');
-        btn.textContent = b.label;
+        if (b.sub) btn.innerHTML = '<b>' + escapeHtml(b.label) + '</b><small>' + b.sub + '</small>';
+        else btn.textContent = b.label;
         if (b.disabled) btn.disabled = true;
         btn.addEventListener('click', function () {
           if (LL.Sound) LL.Sound.play('click');
@@ -762,14 +808,17 @@ window.LL = window.LL || {};
     // 자동 수락 (중소기업부터): 한 번에 하나씩 알아서 맡아요
     if (Co.autoUnlocked(state)) {
       html += '<div class="auto-row"><span>자동 수락 <small>' +
-        (pj.auto && pj.autoRest ? '쉬는 중 (컨디션 ' + Co.CFG.AUTO_RESUME + '%까지)' : '하나씩 알아서') + '</small></span>' +
+        (pj.auto && pj.autoRest ? '쉬는 중 (컨디션 ' + Co.CFG.AUTO_RESUME + '%까지)' : '의뢰를 하나씩 받아요') + '</small></span>' +
         '<button type="button" class="toggle' + (pj.auto ? ' on' : '') + '" id="autoToggle" aria-pressed="' + pj.auto + '">' +
         (pj.auto ? '켜짐' : '꺼짐') + '</button></div>';
     } else {
       html += '<div class="auto-row locked"><span>🔒 자동 수락 <small>중소기업부터</small></span></div>';
     }
 
-    html += '<p class="sheet-hint">끝내면 돈 + <b>평판</b> → 평판이 쌓이면 회사 등급 ↑ (수익 ↑ · 새 층)</p>';
+    // 최고 등급이면 평판 안내는 필요 없으니 숨김
+    if (LL.Economy.getRankIndex(state) < LL.Economy.CONFIG.RANKS.length - 1) {
+      html += '<p class="sheet-hint">끝내면 돈과 <b>평판</b>을 받아요. 평판이 쌓이면 회사 등급이 올라요.</p>';
+    }
 
     // 진행 중: 이름 · 막대 하나 · 남은 날짜
     pj.active.forEach(function (p) {
@@ -796,8 +845,11 @@ window.LL = window.LL || {};
       const btn = '<button type="button" class="proj-btn" data-accept="' + o.id + '"' + (full ? ' disabled' : '') + '>수락</button>';
       html += '<div class="proj-card">' +
         '<div class="proj-top"><div class="proj-title">' + kindChip(o) + escapeHtml(o.title) + '</div>' + btn + '</div>' +
-        '<div class="proj-meta">보상 <b>' + fmt(Co.rewardFor(state, o)) + '</b> · 평판 <b>+' + Co.repFor(state, o) + '</b> · ' +
-          o.weeks + '주 (기한 ' + o.deadline + '주)</div>' +
+        '<div class="proj-stats">' +
+          '<div><span>보상</span><b class="g">' + fmt(Co.rewardFor(state, o)) + '</b></div>' +
+          '<div><span>평판</span><b class="g">+' + Co.repFor(state, o) + '</b></div>' +
+          '<div><span>기간 · 기한</span><b>' + o.weeks + '주 · ' + o.deadline + '주</b></div>' +
+        '</div>' +
         '</div>';
     });
     if (!pj.active.length && !pj.offers.length) html += '<p class="sheet-note">새 의뢰까지 ' + pj.nextOfferIn + '주</p>';
@@ -904,7 +956,7 @@ window.LL = window.LL || {};
     // 직원 레벨: 레벨별 인원
     const byLv = [0, 0, 0, 0, 0];
     for (let i = 0; i < state.employees; i++) byLv[E.staffLevel(state.staffXp[i] || 0) - 1] += 1;
-    html += '<div class="sheet-section">직원 레벨 <small>수익 +' + E.staffLevelBonus(state) + ' · 켜 둔 동안만 성장</small></div><div class="lv-row">';
+    html += '<div class="sheet-section">직원 레벨 <small>수익 +' + E.staffLevelBonus(state) + ' · 게임을 켜 둔 동안만 올라요</small></div><div class="lv-row">';
     for (let lv = 5; lv >= 1; lv--) {
       html += '<div class="lv-chip' + (byLv[lv - 1] ? '' : ' empty') + '"><span>Lv.' + lv + '</span><b>' + byLv[lv - 1] + '</b></div>';
     }
@@ -1022,7 +1074,7 @@ window.LL = window.LL || {};
     html += '<div class="zoo-pulls">';
     if (!state.zooFreeUsed) html += '<button type="button" class="proj-btn zoo-free" data-pull="free">무료 뽑기!</button>';
     html += '<button type="button" class="proj-btn" data-pull="gem"' + (state.gems >= Z.CFG.GEM_COST ? '' : ' disabled') + '>💎 ' + Z.CFG.GEM_COST + ' 뽑기</button>' +
-      '<button type="button" class="proj-btn" data-pull="money"' + (state.money >= mc ? '' : ' disabled') + '>' + fmt(mc) + ' 뽑기</button></div>';
+      '<button type="button" class="proj-btn" data-pull="money"' + (state.money >= mc ? '' : ' disabled') + '><canvas width="16" height="16" data-icon="coin"></canvas>' + fmt(mc) + ' 뽑기</button></div>';
     html += '<p class="sheet-hint">S 3% · A 12% · B 35% · C 50%<br>같은 펫이 나오면 강화 +1 · 낮은 등급일수록 크게 세져요</p>';
     html += '<div class="pet-list">';
     Z.PETS.forEach(function (p) {
@@ -1138,8 +1190,8 @@ window.LL = window.LL || {};
         (waiting >= Hs.CFG.QUEUE_MAX ? '<br>줄이 꽉 차서 새 환자가 오지 않아요' : '') +
         (ok ? '' : '<br><span class="need-red">' + Hs.needText(state, c) + '</span>') + '</p>',
       buttons: [
-        { label: '치료하기 · 신뢰도 +' + lv.trust + ' · 돈 +' + fmt(Hs.moneyFor(state, c)), cls: 'primary event-choice', disabled: !ok, onClick: onTreat },
-        { label: '다른 병원으로 보내기 · 신뢰도 +' + Hs.CFG.TRANSFER_TRUST + ' · 돈 +' + fmt(Hs.transferMoney(state)), cls: 'event-choice', onClick: onTransfer },
+        { label: '치료하기', sub: effectHtml('신뢰도 +' + lv.trust + ' · 돈 +' + fmt(Hs.moneyFor(state, c))), cls: 'primary event-choice', disabled: !ok, onClick: onTreat },
+        { label: '다른 병원으로 보내기', sub: effectHtml('신뢰도 +' + Hs.CFG.TRANSFER_TRUST + ' · 돈 +' + fmt(Hs.transferMoney(state))), cls: 'event-choice', onClick: onTransfer },
         { label: '나중에', cls: 'event-later' }
       ]
     });
@@ -1177,13 +1229,14 @@ window.LL = window.LL || {};
     const btns = ev.choices.map(function (c, i) {
       const cost = Co.choiceCost(state, c);
       return {
-        label: c.label + '  ·  ' + Co.choiceText(state, c, fmt),
+        label: c.label,
+        sub: effectHtml(Co.choiceText(state, c, fmt)),
         cls: i === 0 ? 'primary event-choice' : 'event-choice',
         disabled: cost > state.money,
         onClick: function () { onChoose(i); }
       };
     });
-    btns.push({ label: '나중에 (' + state.event.left + '주 뒤 사라져요)', cls: 'event-later' });
+    btns.push({ label: '나중에 정하기 · ' + state.event.left + '주 남음', cls: 'event-later' });
     showModal({
       title: '✉ ' + ev.title,
       html: '<p class="event-text">' + ev.text + '</p>',

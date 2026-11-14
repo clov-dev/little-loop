@@ -489,7 +489,7 @@ window.LL = window.LL || {};
       now: Hs.teamText(lv),
       next: cost === null ? null : Hs.teamText(lv + 1),
       effect: cost === null ? Hs.teamText(lv) + ' · 신뢰도·돈 70%' : Hs.teamText(lv + 1) + ' · 신뢰도·돈 70%',
-      done: cost === null, doneText: '최대 레벨'
+      done: cost === null, doneText: '최대'
     });
   }
   function getHospitalBasicUpgrades(s) {
@@ -508,7 +508,7 @@ window.LL = window.LL || {};
         now: lv > 0 ? d[3] + d[4] * lv : '효과 없음',
         next: cost === null ? null : d[3] + d[4] * (lv + 1),
         effect: cost === null ? d[3] + d[4] * lv : '수익 +' + previewGain(s, d[0]),
-        done: cost === null, doneText: '최대 레벨'
+        done: cost === null, doneText: '최대'
       });
     });
   }
@@ -525,7 +525,7 @@ window.LL = window.LL || {};
       now: lv > 0 ? '책상당 +' + CONFIG.DESK_UPGRADE_BONUS * lv : '효과 없음',
       next: cost === null ? null : '책상당 +' + CONFIG.DESK_UPGRADE_BONUS * (lv + 1),
       effect: cost === null ? '책상당 +' + CONFIG.DESK_UPGRADE_BONUS * lv : '수익 +' + previewGain(s, 'desk'),
-      done: cost === null, doneText: '최대 레벨'
+      done: cost === null, doneText: '최대'
     });
   }
 
@@ -546,7 +546,7 @@ window.LL = window.LL || {};
       effect: cost === null ? describe(f.type, f.values[lv]) : nextText + (gain > 0 ? ' (+' + gain + ')' : ''),
       locked: s.floors < f.floor,
       lockText: f.floor + '층을 열면 살 수 있어요',
-      done: cost === null, doneText: '최대 레벨'
+      done: cost === null, doneText: '최대'
     });
   }
 
@@ -581,7 +581,7 @@ window.LL = window.LL || {};
         locked: !s.cafe || needHospital,
         lockText: !s.cafe ? '카페를 먼저 열어 주세요' : '병원을 열면 살 수 있어요',
         lockShort: !s.cafe ? '개업 필요' : '병원 필요',
-        done: cost === null, doneText: '최대 레벨'
+        done: cost === null, doneText: '최대'
       }));
     });
     return list;
@@ -638,7 +638,7 @@ window.LL = window.LL || {};
         next: cost === null ? null : A.upgradeText(d[0], lv + 1),
         effect: cost === null ? A.upgradeText(d[0], lv) : A.upgradeText(d[0], lv + 1),
         locked: !s.apt, lockText: '아파트를 먼저 지어 주세요', lockShort: '짓기 필요',
-        done: cost === null, doneText: '최대 레벨'
+        done: cost === null, doneText: '최대'
       });
     });
   }
@@ -660,7 +660,7 @@ window.LL = window.LL || {};
         next: cost === null ? null : St.upgradeText(u.key, lv + 1),
         effect: St.upgradeText(u.key, cost === null ? lv : lv + 1),
         locked: !s.station, lockText: '역을 먼저 지어 주세요', lockShort: '짓기 필요',
-        done: cost === null, doneText: '최대 레벨'
+        done: cost === null, doneText: '최대'
       });
     });
   }
@@ -822,7 +822,7 @@ window.LL = window.LL || {};
     if (id === 'hire') {
       const cost = getHireCost(s);
       if (cost === null) {
-        return fail(s.floors < CONFIG.MAX_FLOORS ? '자리가 없습니다. 사무실을 확장하세요' : '모든 층이 가득 찼습니다');
+        return fail(s.floors < CONFIG.MAX_FLOORS ? '자리가 없어요. 사무실을 확장해 보세요' : '모든 층이 가득 찼어요');
       }
       if (s.money < cost) return lack(cost);
       const gain = previewGain(s, 'hire');
@@ -832,18 +832,18 @@ window.LL = window.LL || {};
       s.staffRoles.push(['dev', 'design', 'sales'][s.staffRoles.length % 3]);
       s.staffXp.push(0);       // 새 직원은 Lv.1부터
       s.stats.hired += 1;
-      return ok(s.employees + '번째 직원을 고용했습니다! 수익 +' + gain);
+      return ok(s.employees + '번째 직원을 고용했어요! 수익 +' + gain);
     }
     if (id === 'expand') {
       const cost = getExpandCost(s);
-      if (cost === null) return fail('더 확장할 층이 없습니다');
+      if (cost === null) return fail('더 확장할 층이 없어요');
       if (s.employees < getMaxEmployees(s)) return fail('지금 층의 자리를 먼저 채워 주세요');
       const needRank = CONFIG.FLOOR_RANKS[s.floors + 1] || 0;
       if (getRankIndex(s) < needRank) return fail(CONFIG.RANKS[needRank].name + ' 등급이 되어야 열 수 있어요. 프로젝트로 평판을 쌓으세요');
       if (s.money < cost) return lack(cost);
       s.money -= cost;
       s.floors += 1;
-      return ok(s.floors + '층을 열었습니다! 책상 ' + CONFIG.DESKS_PER_FLOOR + '자리와 새 시설 2개');
+      return ok(s.floors + '층을 열었어요! 책상 ' + CONFIG.DESKS_PER_FLOOR + '자리와 새 시설 2개');
     }
     // 병원: 큰 버튼과 같은 계산을 써서 순서·조건이 어긋나지 않게
     if (id === 'hospOpen' || id === 'nurse' || id === 'doctor' || id === 'ward') {
@@ -855,10 +855,10 @@ window.LL = window.LL || {};
       s.money -= it.cost;
       if (id === 'hospOpen') {
         s.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, team: 0, trust: 0, queue: [], nextEmergIn: 3, treated: 0 };
-        return ok('병원을 열었습니다! 첫 의사가 출근했어요');
+        return ok('병원을 열었어요! 첫 의사가 출근했어요');
       }
       s.hospital[HOSPITAL_KEYS[id]] += 1;
-      if (id === 'ward') return ok(s.hospital.wards + '병동을 열었습니다! 의사를 뽑아 보세요');
+      if (id === 'ward') return ok(s.hospital.wards + '병동을 열었어요! 의사를 뽑아 보세요');
       if (id === 'doctor') return ok(s.hospital.doctors + '번째 의사가 왔어요! 수익 +' + gain);
       return ok(s.hospital.nurses + '번째 간호사가 왔어요! 수익 +' + gain);
     }
@@ -945,7 +945,7 @@ window.LL = window.LL || {};
       s.money -= cost;
       s.facilities[id] = level(s, id) + 1;
       const lv = s.facilities[id];
-      return ok((lv === 1 ? f.name + '을(를) 열었습니다! ' : f.name + ' Lv.' + lv + '! ') + describe(f.type, f.values[lv]));
+      return ok((lv === 1 ? f.name + ' 문을 열었어요! ' : f.name + ' Lv.' + lv + '! ') + describe(f.type, f.values[lv]));
     }
     return fail('알 수 없는 항목입니다');
   }

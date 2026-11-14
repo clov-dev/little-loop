@@ -100,7 +100,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .pill-staff { flex: 1; }
 .pill .icon { width: 7cqw; height: 7cqw; flex: none; }
 .pill-text { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
-.pill .label { font-size: 2.3cqw; font-weight: 700; color: var(--wood-dark); }
+.pill .label { font-size: 2.5cqw; font-weight: 700; color: var(--wood-dark); }
 .pill .value { font-size: 4.8cqw; font-weight: 800; white-space: nowrap; }
 .pill-money.bump { animation: bump 0.35s steps(3); }
 @keyframes bump {
@@ -359,9 +359,9 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .shop-row.four .shop-btn.small { padding: 1cqw 0.6cqw 1.8cqw; }
 .shop-row.four .btn-name { font-size: 2.8cqw; }
 .shop-row.four .btn-cost { font-size: 2.6cqw; }
-.shop-row.four .btn-effect { font-size: 2.3cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.shop-row.four .btn-status { font-size: 2.2cqw; padding: 0.2cqw 0.9cqw; }
-.shop-row.four .tile-sub { font-size: 2.3cqw; }
+.shop-row.four .btn-effect { font-size: 2.5cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.shop-row.four .btn-status { font-size: 2.4cqw; padding: 0.2cqw 0.9cqw; }
+.shop-row.four .tile-sub { font-size: 2.5cqw; }
 .shop-row.four .btn-body { max-width: 100%; align-items: center; }
 .btn-status.locked { background: var(--ol); color: var(--yellow); }
 
@@ -376,7 +376,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
   gap: 0.3cqw;
   padding: 0.8cqw 1.6cqw 1cqw;
   font: inherit;
-  font-size: 2.4cqw;
+  font-size: 2.55cqw;
   font-weight: 800;
   line-height: 1.25;
   color: var(--cream);
@@ -397,7 +397,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
   left: -1cqw;
   top: -2.2cqw;
   padding: 0.2cqw 1.4cqw;
-  font-size: 2.3cqw;
+  font-size: 2.5cqw;
   font-weight: 900;
   color: var(--ol);
   background: var(--yellow);
@@ -515,7 +515,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
   touch-action: manipulation;
   line-height: 1.3;
 }
-.up-buy small { display: block; font-size: 2.3cqw; font-weight: 800; }
+.up-buy small { display: block; font-size: 2.5cqw; font-weight: 800; }
 .up-buy:disabled { cursor: not-allowed; background: var(--disabled); box-shadow: inset 0 -0.8cqw 0 #c2b496; }
 .up-buy.need small { color: var(--red); }
 .up-buy:active:not(:disabled) { transform: translateY(0.4cqw); }
@@ -869,20 +869,20 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .help-row span.solo { font-size: 2.9cqw; color: var(--ol); }
 .proj-meta b.minus { color: var(--red); }
 /* 업그레이드 카드의 "컨디션 회복" 표시 */
-.up-tag { display: inline-block; margin-left: 0.8cqw; padding: 0 1cqw; border-radius: 1cqw; background: #f6d6d0; color: #9a3b2a; font-size: 2.3cqw; font-weight: 900; white-space: nowrap; }
+.up-tag { display: inline-block; margin-left: 0.8cqw; padding: 0 1cqw; border-radius: 1cqw; background: #f6d6d0; color: #9a3b2a; font-size: 2.5cqw; font-weight: 900; white-space: nowrap; }
 
 /* 회사 → 기록: 업적 목록 */
 .ach-list { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4cqw; }
 .ach { background: #efe4cc; border: 0.5cqw solid #b9a37c; border-radius: 1.6cqw; padding: 1.4cqw 1.8cqw; color: #8a7a5c; }
 .ach b { display: block; font-size: 2.8cqw; font-weight: 900; }
-.ach span { display: block; font-size: 2.4cqw; font-weight: 700; }
+.ach span { display: block; font-size: 2.55cqw; font-weight: 700; }
 .ach.ok { background: #fff4cf; border-color: var(--ol); color: var(--ol); }
 .ach.ok b { color: #9a6a10; }
 /* 회사 → 직원 레벨 */
 .sheet-section small { font-size: 2.6cqw; color: var(--green); margin-left: 1cqw; }
 .lv-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.2cqw; }
 .lv-chip { background: #fffaf0; border: 0.5cqw solid var(--ol); border-radius: 1.6cqw; padding: 1cqw 0; text-align: center; }
-.lv-chip span { display: block; font-size: 2.4cqw; font-weight: 800; color: var(--wood-dark); }
+.lv-chip span { display: block; font-size: 2.55cqw; font-weight: 800; color: var(--wood-dark); }
 .lv-chip b { font-size: 3.4cqw; }
 .lv-chip.empty { opacity: 0.45; }
 
@@ -895,11 +895,11 @@ details.more .stat-list { margin-top: 1.4cqw; }
   background: var(--yellow); color: var(--ol); text-decoration: none; font-weight: 900; font-size: 2.8cqw;
 }
 /* 프로젝트: 단기·보통·장기 표시와 자동 수락 줄 */
-.kind-chip { display: inline-block; margin-right: 1cqw; padding: 0 1.2cqw; border: 0.4cqw solid var(--ol); border-radius: 1cqw; font-size: 2.4cqw; font-weight: 900; vertical-align: 0.2cqw; }
+.kind-chip { display: inline-block; margin-right: 1cqw; padding: 0 1.2cqw; border: 0.4cqw solid var(--ol); border-radius: 1cqw; font-size: 2.55cqw; font-weight: 900; vertical-align: 0.2cqw; }
 .kind-chip.k-short { background: #d8ecc8; }
 .kind-chip.k-normal { background: #f3e2b0; }
 .kind-chip.k-long { background: #e9c8e8; }
-.auto-mark { font-size: 2.3cqw; color: var(--wood-dark); font-weight: 800; }
+.auto-mark { font-size: 2.5cqw; color: var(--wood-dark); font-weight: 800; }
 .auto-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2cqw; padding: 1.4cqw 2.2cqw; background: #fffaf0; border: 0.5cqw solid var(--ol); border-radius: 1.6cqw; font-size: 3.1cqw; font-weight: 900; }
 .auto-row small { margin-left: 1cqw; font-size: 2.5cqw; color: var(--wood-dark); font-weight: 700; }
 .auto-row.locked { opacity: 0.7; }
@@ -975,11 +975,11 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .pet-card canvas { width: 10cqw; height: 10cqw; image-rendering: pixelated; }
 .pet-q { width: 10cqw; height: 10cqw; display: flex; align-items: center; justify-content: center; font-size: 6cqw; font-weight: 900; color: var(--wood-dark); }
 .pet-card b { font-size: 2.9cqw; font-weight: 900; }
-.pet-card b small { font-size: 2.3cqw; color: var(--wood-dark); }
-.pet-card span { font-size: 2.3cqw; font-weight: 700; color: var(--wood-dark); }
-.pet-card em { font-style: normal; font-size: 2.3cqw; font-weight: 900; color: var(--green); }
-.pet-grade { position: absolute; left: 0.8cqw; top: 0.8cqw; padding: 0 1cqw; border-radius: 1cqw; color: #fff; font-size: 2.3cqw; font-weight: 900; border: 0.4cqw solid var(--ol); }
-.pet-equip { padding: 0.4cqw 1.6cqw; font: inherit; font-size: 2.4cqw; font-weight: 900; color: var(--ol); background: var(--yellow); border: 0.5cqw solid var(--ol); border-radius: 1.2cqw; cursor: pointer; touch-action: manipulation; }
+.pet-card b small { font-size: 2.5cqw; color: var(--wood-dark); }
+.pet-card span { font-size: 2.5cqw; font-weight: 700; color: var(--wood-dark); }
+.pet-card em { font-style: normal; font-size: 2.5cqw; font-weight: 900; color: var(--green); }
+.pet-grade { position: absolute; left: 0.8cqw; top: 0.8cqw; padding: 0 1cqw; border-radius: 1cqw; color: #fff; font-size: 2.5cqw; font-weight: 900; border: 0.4cqw solid var(--ol); }
+.pet-equip { padding: 0.4cqw 1.6cqw; font: inherit; font-size: 2.55cqw; font-weight: 900; color: var(--ol); background: var(--yellow); border: 0.5cqw solid var(--ol); border-radius: 1.2cqw; cursor: pointer; touch-action: manipulation; }
 .pet-result { width: 26cqw; height: 26cqw; margin: 0 auto; display: flex; align-items: center; justify-content: center; background: #fffaf0; border: 1cqw solid; border-radius: 3cqw; }
 .pet-result canvas { width: 20cqw; height: 20cqw; image-rendering: pixelated; }
 /* 도감 세트 */
@@ -988,7 +988,7 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .set-row.done { background: #fff3c4; box-shadow: 0 0 0 0.6cqw var(--yellow); }
 .set-info { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .set-info b { font-size: 2.9cqw; font-weight: 900; }
-.set-info span { font-size: 2.3cqw; font-weight: 700; color: var(--wood-dark); }
+.set-info span { font-size: 2.5cqw; font-weight: 700; color: var(--wood-dark); }
 .set-pets { display: flex; gap: 0.6cqw; }
 .set-pets canvas, .set-pets i { width: 6.4cqw; height: 6.4cqw; image-rendering: pixelated; }
 .set-pets i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 3.4cqw; font-weight: 900; color: var(--wood-dark); background: #efe3c8; border-radius: 1cqw; }
@@ -1030,7 +1030,7 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .hpill.income-panel { display: block; width: 40cqw; padding: 0.8cqw 2cqw 1.2cqw; border-radius: 2.2cqw; box-shadow: 0 0.6cqw 0 rgba(0, 0, 0, 0.25); }
 .hpill.income-panel .income-top { font-size: 2.6cqw; margin-bottom: 0.6cqw; color: var(--cream); }
 .hpill.income-panel .income-top b { color: #b7e08a; font-size: 3.2cqw; }
-.hpill.income-panel #timerValue { color: #d8c6a4; font-size: 2.3cqw; }
+.hpill.income-panel #timerValue { color: #d8c6a4; font-size: 2.5cqw; }
 /* 역 러시아워 중: 오른쪽 글자는 노랗게, 수익 막대는 주황 줄무늬로 */
 .hpill.income-panel #timerValue.rush { color: var(--yellow); font-weight: 900; }
 .progress-fill.rush { background: repeating-linear-gradient(90deg, #f08a4b 0 2.4cqw, #f6b27a 2.4cqw 3.2cqw); }
@@ -1097,7 +1097,7 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .tile-grid .shop-btn.small { padding: 1cqw 0.4cqw 1.6cqw; gap: 0.2cqw; }
 .tile-grid .btn-icon canvas { width: 6.4cqw; height: 6.4cqw; }
 .tile-grid .btn-name { font-size: 2.7cqw; }
-.tile-grid .btn-status { font-size: 2.1cqw; padding: 0.1cqw 0.9cqw; }
+.tile-grid .btn-status { font-size: 2.3cqw; padding: 0.1cqw 0.9cqw; }
 .tile-grid .btn-status:empty { display: none; }
 /* 큰 고용 버튼: 세로로 크게 */
 .shop-btn.hire {
@@ -1109,7 +1109,7 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .shop-btn.hire .btn-name { font-size: 4cqw; flex-basis: auto; }
 .shop-btn.hire .btn-cost { font-size: 3.2cqw; }
 .shop-btn.hire .btn-effect { font-size: 2.6cqw; }
-.shop-btn.hire .btn-status { font-size: 2.2cqw; }
+.shop-btn.hire .btn-status { font-size: 2.4cqw; }
 /* 추천 버튼 */
 .shop-btn.rec {
   display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.3cqw;
@@ -1119,8 +1119,8 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .shop-btn.rec .btn-body { align-items: center; max-width: 100%; }
 .shop-btn.rec .btn-name { font-size: 2.6cqw; white-space: normal; line-height: 1.2; }
 .shop-btn.rec .btn-cost { font-size: 2.6cqw; justify-content: center; }
-.shop-btn.rec .btn-effect { font-size: 2.2cqw; white-space: normal; line-height: 1.2; }
-.shop-btn.rec .btn-status { font-size: 2.1cqw; padding: 0.1cqw 0.8cqw; }
+.shop-btn.rec .btn-effect { font-size: 2.4cqw; white-space: normal; line-height: 1.2; }
+.shop-btn.rec .btn-status { font-size: 2.3cqw; padding: 0.1cqw 0.8cqw; }
 .toast { top: 50cqw; }
 .need-red { color: var(--red); font-weight: 900; }
 .office { background: var(--wood-dark); }
@@ -1157,7 +1157,7 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .setting-list.compact { width: 60cqw; box-sizing: border-box; }
 .setting-act { width: 100%; }
 .setting-note { margin-top: 1cqw; font-size: 2.7cqw; color: var(--wood-dark); font-weight: 700; text-align: center; line-height: 1.7; }
-.setting-row small { display: block; font-size: 2.3cqw; color: var(--wood-dark); font-weight: 700; }
+.setting-row small { display: block; font-size: 2.5cqw; color: var(--wood-dark); font-weight: 700; }
 .setting-list.compact { gap: 1.3cqw; }
 .setting-list.compact .setting-row { padding-top: 1.2cqw; padding-bottom: 1.2cqw; }
 
@@ -1192,6 +1192,63 @@ details.more .stat-list { margin-top: 1.4cqw; }
 }
 .title-ver {
   position: absolute; right: 3cqw; bottom: 2.4%;
-  font-size: 2.4cqw; font-weight: 800; color: #f6ead0; opacity: 0.8; pointer-events: none;
+  font-size: 2.55cqw; font-weight: 800; color: #f6ead0; opacity: 0.8; pointer-events: none;
 }
 .setting-act.danger { color: #8f2f20; }
+
+/* =========================================================
+   v35 디자인 다듬기
+   - 가장 작은 글씨는 한 단계 키움 (위의 2.3~2.55cqw)
+   ========================================================= */
+/* 구역 탭이 보이면 오른쪽 위 마을 버튼은 숨김 */
+.map-btn[hidden] { display: none; }
+
+/* 목표 띠: 평소엔 차분한 크림색, 지금 살 수 있을 때만 노랑 + 빨간 느낌표 */
+.goal-bar .goal { color: var(--ol); background: var(--cream); box-shadow: inset 0 -0.6cqw 0 var(--cream-shade); }
+.goal-bar .goal.ready { color: var(--ol); background: var(--yellow); box-shadow: inset 0 -0.6cqw 0 var(--yellow-dark); }
+.goal-flag { color: var(--ol); background: var(--cream); }
+.goal-flag::before { content: "▸"; font-size: 3.2cqw; }
+.goal-bar.ready .goal-flag { color: #fff; background: #e8705f; }
+.goal-bar.ready .goal-flag::before { content: "!"; font-size: 3.6cqw; }
+
+/* 다 키운 구역의 큰 버튼: 비용 줄을 숨기고, 갈 곳이 있으면 누를 수 있는 버튼으로 */
+.shop-btn.no-cost .btn-cost { display: none; }
+.shop-btn.hire.go { background: var(--cream); box-shadow: inset 0 -1.4cqw 0 var(--cream-shade), 0 1cqw 0 var(--ol); }
+.shop-btn.hire.go:active { box-shadow: inset 0 -1.4cqw 0 var(--cream-shade), 0 0.2cqw 0 var(--ol); }
+.shop-btn.hire.go .btn-effect { margin-top: 0.6cqw; padding: 0.6cqw 2cqw 0.8cqw; font-size: 3cqw; color: var(--ol); background: var(--yellow); border: 0.5cqw solid var(--ol); border-radius: 99cqw; }
+.shop-btn.hire.go .btn-status { display: none; }
+
+/* 창 높이를 맞춰서 닫기(✕)가 늘 같은 자리에 오게 */
+.sheet { min-height: 58cqh; }
+
+/* 알림: 위쪽 알약 바로 아래, 줄을 고르게 나눔 */
+.toast { top: 38cqw; width: max-content; max-width: 86cqw; line-height: 1.45; text-wrap: balance; }
+
+/* 구역 탭 아이콘을 조금 크게 (칸 여백을 줄여 전체 폭은 그대로) */
+.nav-strip .zone-tabs button { padding: 0.6cqw 1.1cqw; }
+.zone-tabs button canvas { width: 5.2cqw; height: 5.2cqw; }
+
+/* 프로젝트 의뢰: 보상 · 평판 · 기간을 세 칸으로 */
+.proj-top { align-items: center; }
+.proj-stats { display: grid; grid-template-columns: 1.25fr 0.75fr 1.3fr; gap: 1.2cqw; }
+.proj-stats div { padding: 0.7cqw 1cqw 0.9cqw; background: #f6ecd6; border-radius: 1.4cqw; text-align: center; }
+.proj-stats span { display: block; font-size: 2.5cqw; color: var(--wood-dark); }
+.proj-stats b { font-size: 3cqw; white-space: nowrap; }
+.proj-stats b.g { color: var(--green); }
+
+/* 이벤트·응급 선택 버튼: 제목 한 줄 + 효과 한 줄 (얻는 것 초록, 잃는 것 빨강) */
+.menu-btn.event-choice { padding-left: 2cqw; padding-right: 2cqw; }
+.menu-btn.event-choice b { display: block; font-size: 3.4cqw; }
+.menu-btn.event-choice small { display: block; margin-top: 0.4cqw; font-size: 2.7cqw; line-height: 1.5; color: var(--wood-dark); }
+.menu-btn.event-choice small .plus { color: #2f6a22; }
+.menu-btn.event-choice small .minus { color: #a23a26; }
+
+/* 동물원 돈 뽑기 버튼의 동전 */
+.zoo-pulls .proj-btn canvas { display: inline-block; width: 3.6cqw; height: 3.6cqw; margin-right: 1cqw; vertical-align: -0.6cqw; }
+
+/* 한 번만 뜨는 도움말: 그림 맨 아래 가운데 */
+.tutor.tip { width: 84cqw; }
+
+/* 시작 화면: 버튼을 잔디 쪽으로 내려 도로 위 그림이 보이게. 저장 경고는 버튼 위 */
+.tap-start { bottom: 2.6%; }
+.title-note { bottom: 12.5%; }

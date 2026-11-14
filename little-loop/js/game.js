@@ -194,9 +194,9 @@ window.LL = window.LL || {};
     if (TabLock.otherTabActive()) {
       UI.showModal({
         title: '다른 탭에서 플레이 중',
-        html: '<p>이 게임이 다른 탭에서 이미 열려 있습니다.<br>' +
+        html: '<p>이 게임이 다른 탭에서 이미 열려 있어요.<br>' +
           '두 탭에서 동시에 진행하면 저장이 꼬일 수 있어요.</p>' +
-          '<p class="muted">여기서 플레이하면 다른 탭은 자동으로 멈추고, 그 탭의 진행을 이어받습니다.</p>',
+          '<p class="muted">여기서 플레이하면 다른 탭은 멈추고, 그 진행을 이어받아요.</p>',
         buttons: [
           { label: '이 탭에서 플레이', cls: 'primary', onClick: takeOverFromOtherTab },
           { label: '취소' }
@@ -225,7 +225,7 @@ window.LL = window.LL || {};
     lockLost = true;
     UI.showModal({
       title: '다른 탭에서 열렸어요',
-      html: '<p>이 게임을 다른 탭에서 열어서 이 탭은 멈췄습니다.<br>진행 상황은 저장되어 있어요.</p>',
+      html: '<p>다른 탭에서 열어서 이 탭은 멈췄어요.<br>진행은 저장되어 있어요.</p>',
       buttons: [{ label: '이 탭에서 다시 플레이', cls: 'primary', onClick: function () { location.reload(); } }]
     });
   }
@@ -276,7 +276,7 @@ window.LL = window.LL || {};
       UI.bumpMoney();
       Sound.play('reward');
       Office.celebrate('offline', state);
-      UI.toast('오프라인 보상 ' + UI.fmt(amount) + '을 받았습니다', 'ok');
+      UI.toast('오프라인 보상 ' + UI.fmt(amount) + ' 받았어요', 'ok');
     }, E.getOfflineRate(state));
   }
 
@@ -755,7 +755,7 @@ window.LL = window.LL || {};
       Save.backup(state); // 이전 진행을 백업 키에 보관
       resetToNewGame();
       if (!running) startGame();
-      UI.toast('새 게임을 시작했습니다', 'ok');
+      UI.toast('새 게임을 시작했어요', 'ok');
     });
   }
 
@@ -818,14 +818,14 @@ window.LL = window.LL || {};
     blockSave = true;
     if (!Save.shiftLastSaved(-60 * 60 * 1000)) {
       blockSave = false;
-      UI.toast('저장소를 사용할 수 없어 테스트할 수 없습니다', 'error');
+      UI.toast('저장소를 쓸 수 없어 테스트할 수 없어요', 'error');
       return;
     }
     location.reload();
   }
 
   function devResetSave() {
-    UI.confirmBox('저장 데이터 초기화', '저장된 데이터를 모두 지우고 새로고침합니다.<br>되돌릴 수 없습니다.', '초기화', function () {
+    UI.confirmBox('저장 데이터 초기화', '저장된 데이터를 모두 지우고 새로고침해요.<br>되돌릴 수 없어요.', '초기화', function () {
       blockSave = true;
       Save.clear();
       location.reload();

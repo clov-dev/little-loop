@@ -171,7 +171,7 @@ window.LL = window.LL || {};
     }
     const offer = s.projects.offers.splice(idx, 1)[0];
     start(s, offer, false);
-    return { ok: true, message: '"' + offer.title + '" 프로젝트를 시작했습니다' };
+    return { ok: true, message: '"' + offer.title + '" 프로젝트를 시작했어요' };
   }
   // 의뢰를 진행 중으로 옮김: 보상·평판·일의 양을 지금 기준으로 고정
   function start(s, offer, auto) {
@@ -243,7 +243,7 @@ window.LL = window.LL || {};
     const idx = s.projects.active.findIndex(function (p) { return p.id === id; });
     if (idx < 0) return { ok: false, message: '이미 끝난 프로젝트입니다' };
     const p = s.projects.active.splice(idx, 1)[0];
-    return { ok: true, message: '"' + p.title + '" 프로젝트를 포기했습니다' };
+    return { ok: true, message: '"' + p.title + '" 프로젝트를 포기했어요' };
   }
 
   // 예상 남은 날 수 (지금 인원·컨디션 기준)
@@ -370,7 +370,7 @@ window.LL = window.LL || {};
     { id: 'overtime', title: '야근 자청', text: '직원들이 프로젝트를 빨리 끝내자며 야근을 하겠대요.', needProject: true,
       choices: [{ label: '허락하기', proj: 0.2, cond: -15 }, { label: '칼퇴시키기', cond: 10 }] },
     { id: 'dinner', title: '회식 제안', text: '팀장이 다 같이 회식을 하자고 하네요.',
-      choices: [{ label: '회식 가자!', money: -4, cond: 25 }, { label: '다음에', cond: 0 }] },
+      choices: [{ label: '회식 가자!', money: -4, cond: 25 }, { label: '이번엔 넘어가기', cond: 0 }] },
     { id: 'rush', title: '급한 의뢰', text: '단골 고객이 급한 일을 맡기고 싶대요. 보상은 두둑해요.',
       choices: [{ label: '받기', offer: true }, { label: '정중히 거절', rep: 1 }] },
     { id: 'investor', title: '투자 제안', text: '투자자가 돈을 넣겠대요. 대신 실적 압박이 있어요.',
@@ -378,7 +378,7 @@ window.LL = window.LL || {};
     { id: 'seminar', title: '업계 세미나', text: '업계 세미나에서 발표를 부탁받았어요.',
       choices: [{ label: '발표하기', rep: 5, cond: -10 }, { label: '쉬기', cond: 10 }] },
     { id: 'training', title: '사내 교육', text: '외부 강사를 불러 교육을 할 수 있어요.',
-      choices: [{ label: '교육하기', money: -4, xp: 4 }, { label: '나중에', cond: 0 }] },
+      choices: [{ label: '교육하기', money: -4, xp: 4 }, { label: '이번엔 넘어가기', cond: 0 }] },
     { id: 'complaint', title: '고객 불만', text: '진행 중인 프로젝트의 고객이 불만을 말해요.', needProject: true,
       choices: [{ label: '다시 만들기', proj: -0.1, rep: 3 }, { label: '할인해 주기', cut: 0.2 }] },
     { id: 'raffle', title: '경품 응모', text: '거래처 행사에서 경품 응모권을 받았어요.',
@@ -393,7 +393,7 @@ window.LL = window.LL || {};
     { id: 'newlywed', title: '신혼부부 입주', text: '신혼부부가 이사 와서 떡을 돌렸어요.', needApt: true,
       choices: [{ label: '다 같이 축하하기', cond: 15 }, { label: '관리비 깎아 주기', money: -1, rent: 2 }] },
     { id: 'festival', title: '단지 축제', text: '입주민들이 단지 축제를 열자고 해요.', needApt: true,
-      choices: [{ label: '축제 열기', money: -3, rent: 3, cond: 10 }, { label: '다음에', cond: 0 }] }
+      choices: [{ label: '축제 열기', money: -3, rent: 3, cond: 10 }, { label: '이번엔 넘어가기', cond: 0 }] }
   ];
   function findEvent(id) { return EVENTS.find(function (e) { return e.id === id; }) || null; }
 

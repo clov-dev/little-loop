@@ -18,7 +18,7 @@ window.LL = window.LL || {};
     volume: 0.6,           // 볼륨 0 ~ 1
     incomeSound: true,     // 수익 소리 (주기마다 동전 소리 + 대박 소리)
     alertOnly: false,      // 이벤트 소리만 듣기 (켜면 이벤트·응급 환자 소리만 남음)
-    compactNumbers: false, // 큰 숫자를 "1.2만"처럼 줄여 쓰기
+    compactNumbers: true,  // 큰 숫자를 "1.2만"처럼 줄여 쓰기
     settlementPopup: true, // 결산을 팝업으로 보여 주기 (끄면 알림만)
     newsSeen: 0            // 마지막으로 본 새 소식 번호
   };
