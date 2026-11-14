@@ -408,6 +408,8 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 .shop-btn.tile { justify-content: center; }
 .tile-sub { font-size: 2.6cqw; font-weight: 800; color: var(--wood-dark); white-space: nowrap; }
 .btn-status.badge { background: var(--yellow); color: var(--ol); }
+/* 살 수 있는 업그레이드가 있을 때 업그레이드 타일 오른쪽 위 빨간 점 */
+.shop-btn.tile.has-dot::after { content: ""; position: absolute; top: -1.2cqw; right: -1.2cqw; width: 3cqw; height: 3cqw; border-radius: 50%; background: var(--red); border: 0.6cqw solid var(--ol); }
 
 /* ---------- 아래에서 올라오는 창 (업그레이드·회사 현황) ---------- */
 .overlay.sheet-overlay { align-items: flex-end; }

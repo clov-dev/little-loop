@@ -249,6 +249,8 @@ window.LL = window.LL || {};
     // 업그레이드 타일: 지금 살 수 있는 개수
     els.upgradeBadge.textContent = affordable > 0 ? affordable + '개' : '';
     els.upgradeBadge.className = 'btn-status badge';
+    // 이 구역에 살 수 있는 업그레이드가 있으면 업그레이드 버튼에도 빨간 점 (구역 탭 빨간 점을 보고 들어왔을 때 어디를 누를지 보이게)
+    $('btn-upgrades').classList.toggle('has-dot', affordable > 0);
 
     // [0] 큰 노란 버튼(고용 또는 확장), [1] 추천 업그레이드
     items.forEach(function (it, idx) {
