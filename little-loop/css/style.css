@@ -950,6 +950,9 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .zone-tabs button.active { background: var(--yellow); color: var(--ol); }
 
 .zone-tabs button[hidden] { display: none; }
+/* 다른 구역에 살 것이 있으면 탭 오른쪽 위 빨간 점 */
+.zone-tabs button { position: relative; }
+.zone-tabs button.has-dot::after { content: ""; position: absolute; top: -0.4cqw; right: -0.2cqw; width: 2cqw; height: 2cqw; border-radius: 50%; background: var(--red, #c0573e); border: 0.4cqw solid var(--ol); }
 /* 동물원 창 */
 .zoo-head { display: flex; align-items: center; gap: 1.6cqw; margin-bottom: 1.6cqw; }
 .zoo-head canvas { width: 7cqw; height: 7cqw; image-rendering: pixelated; }

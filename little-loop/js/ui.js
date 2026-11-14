@@ -204,12 +204,15 @@ window.LL = window.LL || {};
   // ---------- 하단 버튼 (상태가 바뀔 때만 다시 그림) ----------
   function updateShop(state, running) {
     const E = LL.Economy;
-    const items = E.getShopItems(state);
+    // 보고 있는 구역의 [큰 버튼, 추천] (마을·동물원에서는 오피스)
+    const items = E.getShopItems(state, tileZone);
     // 추천할 것이 없으면 "모두 완료" 카드
     if (!items[1]) items[1] = { id: 'none', icon: 'upgrade', name: '추천 없음', cost: 0, effect: '모두 업그레이드했어요', done: true, status: 'done', doneText: '완료' };
-    const affordable = E.countAffordable(state);
+    // 업그레이드 배지: 마을·동물원에서는 모든 구역 합계, 그 밖에는 보고 있는 구역만
+    const affordable = E.SHOP_ZONES.indexOf(tileZone) >= 0 ? E.countZoneAffordable(state, tileZone)
+      : E.SHOP_ZONES.reduce(function (n, z) { return n + (E.zoneOpen(state, z) ? E.countZoneAffordable(state, z) : 0); }, 0);
     const perSec = E.getExpectedPerSecond(state);
-    const key = running + '|' + affordable + '|' + state.reputation + '|' + Math.round(perSec * 10) + '|' + items.map(function (it) {
+    const key = running + '|' + tileZone + '|' + affordable + '|' + state.reputation + '|' + Math.round(perSec * 10) + '|' + items.map(function (it) {
       return [it.id, it.status, it.cost, it.name, it.need, it.effect].join(':');
     }).join('|');
     if (key === shopKey) return;
@@ -373,7 +376,10 @@ window.LL = window.LL || {};
     const count = (zone === 'zoo' || zone === 'town' || zone === 'cafe') ? 1 : (hosp ? (state.hospital ? state.hospital.wards : 1) : state.floors);
     $('mapLabel').textContent = zone === 'town' ? '나가기' : '마을';
     const cafeOn = LL.Cafe.unlocked(state);
-    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen + '|' + cafeOn;
+    // 다른 구역에 살 수 있는 것이 있으면 그 구역 탭에 빨간 점
+    const E = LL.Economy;
+    const dots = E.SHOP_ZONES.filter(function (z) { return z !== zone && E.zoneHasAffordable(state, z); });
+    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen + '|' + cafeOn + '|' + dots.join(',');
     if (key === floorKey) return;
     floorKey = key;
     $('floorNav').hidden = count < 2;
@@ -388,6 +394,7 @@ window.LL = window.LL || {};
       const z = b.getAttribute('data-zone');
       b.hidden = (z === 'hospital' && !state.hospital) || (z === 'zoo' && !zooOpen) || (z === 'cafe' && !cafeOn);
       b.classList.toggle('active', z === zone);
+      b.classList.toggle('has-dot', dots.indexOf(z) >= 0);
     });
   }
 
@@ -480,6 +487,21 @@ window.LL = window.LL || {};
   function hideModal() { els.modalOverlay.classList.remove('show'); }
   function isModalOpen() { return els.modalOverlay.classList.contains('show'); }
 
+  // 마을·동물원에서 업그레이드를 누르면: 구역 고르기 ("카페 · 1개 살 수 있어요")
+  function showZonePicker(state, onPick) {
+    const E = LL.Economy;
+    const buttons = E.SHOP_ZONES.filter(function (z) { return E.zoneOpen(state, z); }).map(function (z) {
+      const n = E.countZoneAffordable(state, z) + (E.getZoneMainItem(state, z).status === 'ok' ? 1 : 0);
+      return {
+        label: ZONE_NAMES[z] + (n > 0 ? ' · ' + n + '개 살 수 있어요' : ''),
+        cls: n > 0 ? 'primary' : '',
+        onClick: function () { onPick(z); }
+      };
+    });
+    buttons.push({ label: '닫기' });
+    showModal({ title: '어느 구역을 볼까요?', buttons: buttons });
+  }
+
   // 확인창 (브라우저 confirm 대신 게임 안 팝업 사용)
   function confirmBox(title, message, yesLabel, onYes) {
     showModal({
@@ -515,20 +537,24 @@ window.LL = window.LL || {};
   }
 
   // ---------- 아래에서 올라오는 창: 업그레이드 / 회사 현황 ----------
-  const sheet = { kind: null, tab: 'common' };
-  const FLOOR_TABS = ['common', '1', '2', '3', '4', '5', 'hospital', 'cafe'];
-  // 지금 보여 줄 탭 (병원·카페는 열 수 있을 때만)
-  function visibleTab(state, t) { return t === 'hospital' ? !!state.hospital : (t === 'cafe' ? LL.Cafe.unlocked(state) : true); }
+  //   업그레이드 창은 구역마다 따로: 오피스 = 공통·1F~5F 탭, 병원·카페 = 탭 없이 카드만
+  const sheet = { kind: null, tab: 'common', zone: 'office' };
+  const OFFICE_TABS = ['common', '1', '2', '3', '4', '5'];
+  const ZONE_NAMES = { office: '오피스', hospital: '병원', cafe: '카페' };
 
+  // openSheet('upgrades', state, zone): zone을 안 주면 지금 보고 있는 구역
   function openSheet(kind, state, tab) {
     sheet.kind = kind;
     if (kind === 'company') sheet.tab = tab || 'company';
-    // 업그레이드 창은 "살 수 있는 것이 있는 첫 탭"을 먼저 보여 줌
-    if (kind === 'upgrades' && tab) sheet.tab = tab;
-    else if (kind === 'upgrades') {
-      const items = LL.Economy.getUpgrades(state);
-      const firstOk = FLOOR_TABS.find(function (t) { return tabItems(items, t).some(function (it) { return it.status === 'ok'; }); });
-      sheet.tab = firstOk || sheet.tab || 'common';
+    if (kind === 'upgrades') {
+      sheet.zone = LL.Economy.shopZone(tab || tileZone);
+      if (sheet.zone !== 'office') sheet.tab = sheet.zone;
+      else {
+        // 오피스는 "살 수 있는 것이 있는 첫 탭"을 먼저 보여 줌
+        const items = LL.Economy.getZoneUpgrades(state, 'office');
+        const firstOk = OFFICE_TABS.find(function (t) { return tabItems(items, t).some(function (it) { return it.status === 'ok'; }); });
+        sheet.tab = firstOk || (OFFICE_TABS.indexOf(sheet.tab) >= 0 ? sheet.tab : 'common');
+      }
     }
     sheetKey = '';
     els.sheetOverlay.classList.add('show');
@@ -555,26 +581,26 @@ window.LL = window.LL || {};
 
   function renderUpgrades(state) {
     const E = LL.Economy;
-    const items = E.getUpgrades(state);
-    const key = 'up|' + sheet.tab + '|' + state.floors + '|' + items.map(function (it) {
+    const items = E.getZoneUpgrades(state, sheet.zone);
+    const key = 'up|' + sheet.zone + '|' + sheet.tab + '|' + state.floors + '|' + items.map(function (it) {
       // it.need(부족한 돈)도 넣어야 돈이 들어올 때마다 "○○ 부족"이 바로 바뀜
       return [it.id, it.status, it.level, it.cost, it.effect, it.need].join(':');
     }).join('|');
     if (key === sheetKey) return;
     sheetKey = key;
-    els.sheetTitle.textContent = '업그레이드';
+    els.sheetTitle.textContent = '업그레이드 · ' + ZONE_NAMES[sheet.zone];
 
-    // 탭: 공통 / 1F ~ 5F (빨간 점 = 살 수 있는 것이 있음)
-    els.sheetTabs.innerHTML = FLOOR_TABS.filter(function (t) { return visibleTab(state, t); }).map(function (t) {
-      const locked = /^\d$/.test(t) && Number(t) > state.floors;
+    // 오피스만 탭: 공통 / 1F ~ 5F (빨간 점 = 살 수 있는 것이 있음). 병원·카페는 탭 없이 카드만
+    els.sheetTabs.innerHTML = sheet.zone !== 'office' ? '' : OFFICE_TABS.map(function (t) {
+      const locked = t !== 'common' && Number(t) > state.floors;
       const hasOk = tabItems(items, t).some(function (it) { return it.status === 'ok'; });
-      const label = t === 'common' ? '공통' : t === 'cafe' ? '카페' : (t === 'hospital' ? '병원' : (locked ? '🔒' : '') + t + 'F');
+      const label = t === 'common' ? '공통' : (locked ? '🔒' : '') + t + 'F';
       return '<button type="button" role="tab" class="sheet-tab' + (sheet.tab === t ? ' active' : '') +
         (locked ? ' locked' : '') + '" data-tab="' + t + '" aria-selected="' + (sheet.tab === t) + '">' +
         label + (hasOk ? '<span class="dot"></span>' : '') + '</button>';
     }).join('');
 
-    const list = tabItems(items, sheet.tab);
+    const list = sheet.zone === 'office' ? tabItems(items, sheet.tab) : items;
     let html = '';
     list.forEach(function (it) {
       // 처음 살 때는 얻는 효과만, 그다음부터는 "지금 → 다음"
@@ -1251,6 +1277,7 @@ window.LL = window.LL || {};
     isStartShown: isStartShown,
     titleCanvas: function () { return els.titleCanvas; },
     showModal: showModal,
+    showZonePicker: showZonePicker,
     hideModal: hideModal,
     isModalOpen: isModalOpen,
     confirmBox: confirmBox,

@@ -609,10 +609,75 @@ window.LL = window.LL || {};
     return { item: best.item, need: need, seconds: perSec > 0 ? Math.ceil(need / perSec) : 0 };
   }
 
-  // 하단 버튼: [큰 버튼(고용/확장), 추천 업그레이드]
-  function getShopItems(s) {
-    const goal = getNextGoal(s, { excludeMain: true });
-    return [getMainItem(s), goal ? goal.item : null];
+  // ---------- 구역별 버튼판 · 업그레이드 창 ----------
+  //   아래 버튼판과 업그레이드 창은 "지금 보고 있는 구역" 것만 보여 줌
+  //   구역: office(오피스) · hospital(병원) · cafe(카페). 마을·동물원에서는 오피스 기준
+  const SHOP_ZONES = ['office', 'cafe', 'hospital'];
+  function shopZone(zone) { return SHOP_ZONES.indexOf(zone) >= 0 ? zone : 'office'; }
+  // 업그레이드 카드가 어느 구역 것인지
+  function itemZone(it) { return it.group === 'hospital' ? 'hospital' : (it.group === 'cafe' ? 'cafe' : 'office'); }
+  function getZoneUpgrades(s, zone) {
+    const z = shopZone(zone);
+    return getUpgrades(s).filter(function (it) { return itemZone(it) === z; });
+  }
+  // 그 구역이 열려 있는지 (탭·빨간 점용)
+  function zoneOpen(s, zone) {
+    if (zone === 'hospital') return !!s.hospital;
+    if (zone === 'cafe') return !!(LL.Cafe && LL.Cafe.unlocked(s));
+    return zone === 'office';
+  }
+
+  // 큰 노란 버튼: 그 구역의 다음 구매
+  function getZoneMainItem(s, zone) {
+    const z = shopZone(zone);
+    if (z === 'hospital') return getHospitalMainItem(s);
+    if (z === 'cafe') {
+      const list = getCafeUpgrades(s);
+      if (!list.length) return withStatus(s, { id: 'cafeOpen', icon: 'cafe', name: '카페거리 개업', cost: 0, effect: '소기업부터 열 수 있어요', locked: true, lockText: '소기업 필요', done: false });
+      if (!s.cafe) return list[0]; // 개업 카드
+      // 아직 살 수 있는 메뉴 중 가장 싼 것
+      const open = list.filter(function (it) { return !it.done && !it.locked; });
+      if (open.length) return open.reduce(function (a, b) { return b.cost < a.cost ? b : a; });
+      const lockedOne = list.find(function (it) { return !it.done; });
+      if (lockedOne) return lockedOne; // 병원이 필요한 브런치만 남음
+      return withStatus(s, { id: 'cafeDone', icon: 'cafe', name: '카페 메뉴 완성', cost: 0, effect: '메뉴를 모두 최대로 키웠어요', done: true, doneText: '완성' });
+    }
+    // 오피스: 고용 → 확장 → (다 차면) 병원 개업. 병원을 연 뒤에는 오피스 완성
+    const main = getMainItem(s);
+    if (main.id === 'hire' || main.id === 'expand' || main.id === 'hospOpen') return main;
+    return withStatus(s, { id: 'officeDone', icon: 'expand', name: '오피스 완성', cost: 0, effect: '병원에서 계속 키워요', done: true, doneText: '완성' });
+  }
+
+  // 추천: 그 구역 업그레이드 중 "비용 ÷ 늘어나는 초당 수익"이 가장 작은 것.
+  //   수익이 바로 늘지 않는 것만 남으면(카페 디저트 등) 가장 싼 것
+  function getZoneRec(s, zone, mainId) {
+    const list = getZoneUpgrades(s, zone).filter(function (it) {
+      return it.id !== mainId && (it.status === 'ok' || it.status === 'need');
+    });
+    let best = null, cheapest = null;
+    list.forEach(function (it) {
+      if (!cheapest || it.cost < cheapest.cost) cheapest = it;
+      const gain = valueGain(s, it.id);
+      if (gain <= 0) return;
+      const score = it.cost / gain;
+      if (!best || score < best.score) best = { item: it, score: score };
+    });
+    return best ? best.item : cheapest;
+  }
+
+  // 하단 버튼: [큰 버튼(그 구역의 다음 구매), 추천 업그레이드]
+  function getShopItems(s, zone) {
+    const main = getZoneMainItem(s, zone);
+    return [main, getZoneRec(s, zone, main.id)];
+  }
+  // 그 구역에서 지금 살 수 있는 업그레이드 수 (업그레이드 버튼 배지)
+  function countZoneAffordable(s, zone) {
+    return getZoneUpgrades(s, zone).filter(function (it) { return it.status === 'ok'; }).length;
+  }
+  // 그 구역에 지금 살 수 있는 것이 있는지 (구역 탭 빨간 점)
+  function zoneHasAffordable(s, zone) {
+    if (!zoneOpen(s, zone)) return false;
+    return countZoneAffordable(s, zone) > 0 || getZoneMainItem(s, zone).status === 'ok';
   }
 
   // ---------- 구매 ----------
@@ -774,6 +839,13 @@ window.LL = window.LL || {};
     countAffordable: countAffordable,
     getNextGoal: getNextGoal,
     getShopItems: getShopItems,
+    SHOP_ZONES: SHOP_ZONES,
+    shopZone: shopZone,
+    getZoneUpgrades: getZoneUpgrades,
+    getZoneMainItem: getZoneMainItem,
+    countZoneAffordable: countZoneAffordable,
+    zoneHasAffordable: zoneHasAffordable,
+    zoneOpen: zoneOpen,
     getBreakdown: getBreakdown,
     wardDoctor: wardDoctor,
     wardNurses: wardNurses,

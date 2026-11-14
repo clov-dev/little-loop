@@ -75,6 +75,13 @@ window.LL = window.LL || {};
       openSheet: function (kind) {
         Sound.play('click');
         if (kind === 'company') UI.openSheet('company', state, zone === 'hospital' && state.hospital ? 'hospital' : 'company');
+        // 마을·동물원에서 업그레이드: 어느 구역 것을 볼지 고르고, 그 구역으로 이동
+        else if (kind === 'upgrades' && E.SHOP_ZONES.indexOf(zone) < 0) {
+          UI.showZonePicker(state, function (z) {
+            if (z !== 'cafe' || state.cafe) { zone = z; Office.clearParticles(); }
+            UI.openSheet('upgrades', state, z);
+          });
+        }
         else UI.openSheet(kind, state);
       },
       acceptProject: acceptProject,
@@ -558,7 +565,7 @@ window.LL = window.LL || {};
   // 비활성 버튼을 눌렀을 때: 돈 부족이면 얼마가 모자란지 알려 줌
   function denied(id) {
     if (!running) return;
-    const item = E.getShopItems(state).find(function (it) { return it && it.id === id; });
+    const item = E.getShopItems(state, zone).find(function (it) { return it && it.id === id; });
     if (item && item.status === 'locked') {
       UI.toast(item.lockText + ' · ' + (item.lockHint || '프로젝트를 끝내 평판을 쌓으세요'), 'error');
       Sound.play('error');
