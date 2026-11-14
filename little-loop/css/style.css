@@ -1052,6 +1052,8 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .zone-tabs button span { display: none; white-space: nowrap; }
 .zone-tabs button.active span { display: inline; }
 .nav-strip .zone-tabs button[hidden] { display: none; }
+/* 새 구역(열 수 있는데 아직 안 지음): 왼쪽 위 노란 N */
+.zone-tabs button.is-new::before { content: "N"; position: absolute; top: -1cqw; left: -0.6cqw; min-width: 2.6cqw; height: 2.6cqw; line-height: 2.6cqw; padding: 0 0.4cqw; border-radius: 1.4cqw; background: var(--yellow); color: var(--ol); border: 0.4cqw solid var(--ol); font-size: 1.9cqw; font-weight: 900; text-align: center; }
 
 /* 다음 목표 띠 */
 .goal-bar {
@@ -1139,7 +1141,10 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .pet-star { color: #e8705f; font-weight: 900; }
 
 /* 설정 창 탭과 버튼 */
-.settings-tabs { margin: 0 0 1cqw; }
+/* 탭 줄과 내용 폭을 고정해서 오디오·게임·저장 탭이 늘 같은 자리·같은 크기로 보이게 */
+.settings-tabs { margin: 0 0 1cqw; display: grid; grid-template-columns: repeat(3, 1fr); width: 60cqw; padding: 1.4cqw 0 2cqw; box-sizing: border-box; }
+.settings-tabs .sheet-tab { width: 100%; padding-left: 0; padding-right: 0; }
+.setting-list.compact { width: 60cqw; box-sizing: border-box; }
 .setting-act { width: 100%; }
 .setting-note { margin-top: 1cqw; font-size: 2.7cqw; color: var(--wood-dark); font-weight: 700; text-align: center; line-height: 1.7; }
 .setting-row small { display: block; font-size: 2.3cqw; color: var(--wood-dark); font-weight: 700; }

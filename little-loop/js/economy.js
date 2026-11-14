@@ -757,6 +757,30 @@ window.LL = window.LL || {};
     return withStatus(s, { id: 'officeDone', icon: 'expand', name: '오피스 완성', cost: 0, effect: '병원에서 계속 키워요', done: true, doneText: '완성' });
   }
 
+  // ---------- 새 구역 알림 (오랜만에 돌아온 사람도 놓치지 않게) ----------
+  //   열 수 있는데 아직 안 지은 구역: 카페(개업) · 아파트(짓기) · 역(짓기)
+  //   병원은 오피스 큰 버튼이 이미 "병원 개업"으로 알려 줌
+  const NEW_ZONE_NAMES = { cafe: '카페거리', apt: '아파트', station: '센트럴 역' };
+  function newZones(s) {
+    return ['cafe', 'apt', 'station'].filter(function (z) {
+      return zoneOpen(s, z) && !(z === 'cafe' ? s.cafe : (z === 'apt' ? s.apt : s.station));
+    });
+  }
+  // 목표 띠에 보여 줄 "새 구역 짓기" (가장 싼 것). 없으면 null
+  function getNewZoneGoal(s) {
+    let best = null;
+    newZones(s).forEach(function (z) {
+      const it = getZoneMainItem(s, z);
+      if (!it || it.locked || it.done) return;
+      if (!best || it.cost < best.item.cost) best = { zone: z, name: NEW_ZONE_NAMES[z], item: it };
+    });
+    if (!best) return null;
+    best.need = Math.max(0, best.item.cost - Math.floor(s.money));
+    const perSec = getExpectedPerSecond(s);
+    best.seconds = perSec > 0 ? Math.ceil(best.need / perSec) : 0;
+    return best;
+  }
+
   // 추천: 그 구역 업그레이드 중 "비용 ÷ 늘어나는 초당 수익"이 가장 작은 것.
   //   수익이 바로 늘지 않는 것만 남으면(카페 디저트 등) 가장 싼 것
   function getZoneRec(s, zone, mainId) {
@@ -990,6 +1014,9 @@ window.LL = window.LL || {};
     getZoneMainItem: getZoneMainItem,
     countZoneAffordable: countZoneAffordable,
     zoneHasAffordable: zoneHasAffordable,
+    newZones: newZones,
+    getNewZoneGoal: getNewZoneGoal,
+    NEW_ZONE_NAMES: NEW_ZONE_NAMES,
     zoneOpen: zoneOpen,
     getAptMainItem: getAptMainItem,
     getStationMainItem: getStationMainItem,

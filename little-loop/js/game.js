@@ -657,14 +657,6 @@ window.LL = window.LL || {};
         saveNow();
         UI.showSaveCode(Save.exportCode(state));
       },
-      // 파일로 내보내기: 저장 코드를 .txt 파일로 내려받음
-      onFile: function () {
-        saveNow();
-        const d = new Date();
-        const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-        const ok = UI.downloadText('little-loop-save-' + day + '.txt', Save.exportCode(state));
-        UI.toast(ok ? '저장 파일을 내려받았어요' : '이 화면에서는 파일을 받을 수 없어요. 저장 코드 복사를 써 주세요', ok ? 'ok' : 'error');
-      },
       onImport: function () {
         UI.showImport(importSave);
       },

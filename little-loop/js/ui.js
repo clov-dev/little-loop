@@ -376,7 +376,12 @@ window.LL = window.LL || {};
     const g = E.getNextGoal(state);
     const main = E.getMainItem(state);
     let text, ready = false;
-    if (main.status === 'locked') {
+    // 열 수 있는 새 구역이 있으면 그걸 먼저 (오랜만에 돌아온 사람도 놓치지 않게)
+    const nz = E.getNewZoneGoal(state);
+    if (nz) {
+      if (nz.need <= 0) { text = '새 구역 ' + nz.name + ' · 지금 열 수 있어요! 위 탭 [' + (nz.zone === 'station' ? '역' : nz.name.replace('거리', '')) + ']'; ready = true; }
+      else text = '새 구역: ' + nz.name + ' · 약 ' + shortTime(nz.seconds);
+    } else if (main.status === 'locked') {
       // 확장·병원 개업에 회사 등급이 필요할 때: 평판 목표를 보여 줌
       const needRank = main.needRank;
       if (main.id === 'ward') {
@@ -431,7 +436,9 @@ window.LL = window.LL || {};
     // 다른 구역에 살 수 있는 것이 있으면 그 구역 탭에 빨간 점
     const E = LL.Economy;
     const dots = E.SHOP_ZONES.filter(function (z) { return z !== zone && E.zoneHasAffordable(state, z); });
-    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen + '|' + cafeOn + '|' + aptOn + '|' + stOn + '|' + dots.join(',');
+    // 열 수 있는데 아직 안 지은 구역: 노란 N 표시 (돈이 모자라도)
+    const fresh = E.newZones(state);
+    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen + '|' + cafeOn + '|' + aptOn + '|' + stOn + '|' + dots.join(',') + '|' + fresh.join(',');
     if (key === floorKey) return;
     floorKey = key;
     $('floorNav').hidden = count < 2;
@@ -447,6 +454,7 @@ window.LL = window.LL || {};
       b.hidden = (z === 'hospital' && !state.hospital) || (z === 'zoo' && !zooOpen) || (z === 'cafe' && !cafeOn) || (z === 'apt' && !aptOn) || (z === 'station' && !stOn);
       b.classList.toggle('active', z === zone);
       b.classList.toggle('has-dot', dots.indexOf(z) >= 0);
+      b.classList.toggle('is-new', fresh.indexOf(z) >= 0);
     });
   }
 
@@ -1178,7 +1186,7 @@ window.LL = window.LL || {};
   // ---------- 설정창 ----------
   // settings: 현재 설정, onChange(새 설정): 바뀔 때마다 호출
   // ---------- 설정 창: 오디오 · 게임 · 저장 탭 ----------
-  //   h: { onChange(새 설정), onNewGame, onSaveNow, onExport, onFile, onImport, info() }
+  //   h: { onChange(새 설정), onNewGame, onSaveNow, onExport, onImport, info() }
   let settingsTab = 'audio';
   function showSettings(settings, h, tab) {
     if (tab) settingsTab = tab;
@@ -1205,7 +1213,6 @@ window.LL = window.LL || {};
       html += '<div class="setting-row"><span>마지막 저장</span><b id="lastSavedText">' + agoText(info.lastSaved) + '</b></div>' +
         '<button type="button" class="menu-btn setting-act" data-act="saveNow">지금 저장</button>' +
         '<button type="button" class="menu-btn setting-act" data-act="export">저장 코드 복사</button>' +
-        '<button type="button" class="menu-btn setting-act" data-act="file">저장 코드 파일로 받기</button>' +
         '<button type="button" class="menu-btn setting-act" data-act="import">저장 코드 불러오기</button>' +
         '<p class="setting-note">자동 저장돼요.<br>기기를 옮길 땐 저장 코드를 쓰세요.</p>';
     }
@@ -1227,7 +1234,6 @@ window.LL = window.LL || {};
         if (act === 'newGame') h.onNewGame();
         else if (act === 'saveNow') { h.onSaveNow(); const t = $('lastSavedText'); if (t) t.textContent = agoText(h.info().lastSaved); }
         else if (act === 'export') h.onExport();
-        else if (act === 'file') h.onFile();
         else if (act === 'import') h.onImport();
       });
     });
@@ -1272,20 +1278,6 @@ window.LL = window.LL || {};
     if (sec < 3600) return Math.floor(sec / 60) + '분 전';
     return Math.floor(sec / 3600) + '시간 전';
   }
-  // 글을 .txt 파일로 내려받기. 막힌 환경이면 false
-  function downloadText(name, text) {
-    try {
-      const blob = new Blob([text], { type: 'text/plain' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-      return true;
-    } catch (e) { return false; }
-  }
   function toggleRow(id, label, on) {
     return '<div class="setting-row"><span>' + label + '</span>' +
       '<button type="button" class="toggle' + (on ? ' on' : '') + '" id="' + id + '" aria-pressed="' + on + '">' +
@@ -1296,7 +1288,6 @@ window.LL = window.LL || {};
     fmt: fmt,
     setCompactNumbers: setCompactNumbers,
     showSettings: showSettings,
-    downloadText: downloadText,
     showEvent: showEvent,
     showPetResult: showPetResult,
     showSaveCode: showSaveCode,

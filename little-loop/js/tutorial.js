@@ -75,6 +75,25 @@ window.LL = window.LL || {};
       when: function (s) { return !!s.event; },
       done: function (s) { return !s.event; }
     },
+    // 새 구역: 열 수 있게 됐는데 아직 안 지었으면 한 번 알려 줌 (오랜만에 돌아온 사람 포함)
+    {
+      id: 'newCafe', target: '#zoneTabs', below: true,
+      text: '☕ 새 구역 카페거리를 열 수 있어요! 위 탭의 [카페](노란 N)를 눌러 개업해요.',
+      when: function (s) { return LL.Cafe.unlocked(s) && !s.cafe; },
+      done: function (s) { return !!s.cafe; }
+    },
+    {
+      id: 'newApt', target: '#zoneTabs', below: true,
+      text: '🏠 새 구역 아파트를 지을 수 있어요! 세대를 채우면 4주마다 월세가 들어와요.',
+      when: function (s) { return LL.Apartment.unlocked(s) && !s.apt; },
+      done: function (s) { return !!s.apt; }
+    },
+    {
+      id: 'newStation', target: '#zoneTabs', below: true,
+      text: '🚆 새 구역 센트럴 역을 지을 수 있어요! 기차가 오면 잠깐 수익이 2배예요.',
+      when: function (s) { return LL.Station.unlocked(s) && !s.station; },
+      done: function (s) { return !!s.station; }
+    },
     {
       id: 'rankLock', target: '#btn-projects',
       text: '층을 늘리려면 회사 등급이 필요해요. 프로젝트를 끝내 평판을 모으세요!',
