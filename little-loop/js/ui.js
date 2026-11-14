@@ -222,10 +222,15 @@ window.LL = window.LL || {};
     const showGem = state.gems > 0 || LL.Zoo.unlocked(state);
     if (gp.hidden === showGem) gp.hidden = !showGem;
     $('gemValue').textContent = state.gems;
-    // 역 러시아워 중이면 수익 옆에 🚆×2
-    els.income.textContent = '+' + fmt(info.income) + (LL.Station.rushActive(state) ? ' 🚆×' + LL.Station.CFG.RUSH_MULT : '');
+    els.income.textContent = '+' + fmt(info.income);
     els.cycle.textContent = info.cycle;
-    els.timer.textContent = info.running ? '다음 수익 ' + info.remaining.toFixed(1) + '초' : '대기 중';
+    // 역 러시아워 중이면 오른쪽 "다음 수익 N초" 자리에 "🚆 러시아워 ×2" (수익 옆에 붙이면 글자가 겹침)
+    //   남은 시간은 아래 막대로 보이니 러시아워 동안만 글을 바꿈. 막대는 주황 줄무늬로
+    const rush = info.running && LL.Station.rushActive(state);
+    els.timer.textContent = rush ? '🚆 러시아워 ×' + LL.Station.CFG.RUSH_MULT
+      : (info.running ? '다음 수익 ' + info.remaining.toFixed(1) + '초' : '대기 중');
+    els.timer.classList.toggle('rush', rush);
+    els.progress.classList.toggle('rush', rush);
     els.progress.style.width = (Math.max(0, Math.min(1, info.progress)) * 100).toFixed(1) + '%';
   }
 
@@ -354,7 +359,8 @@ window.LL = window.LL || {};
       const idx = lots.indexOf(lot);
       const t = idx >= 0 ? texts[idx] : null;
       const y = lot.y + lot.h - 3 - scroll;
-      const show = on && !!t && y > 4 && y < LL.Office.H - 2;
+      // 지도를 아래로 밀어서 이름표가 화면 위쪽(돈·수익 알약 자리)에 걸리면 숨김
+      const show = on && !!t && y > 34 && y < LL.Office.H - 2;
       el.hidden = !show;
       if (!show) return;
       el.style.left = ((lot.x + lot.w / 2) / LL.Office.W * 100) + '%';
