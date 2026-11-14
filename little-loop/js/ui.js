@@ -252,7 +252,7 @@ window.LL = window.LL || {};
   function updateRoomLabels(state, floor, zone) {
     const E = LL.Economy;
     updateTownLabels(state, zone);
-    const hideLabels = zone === 'zoo' || zone === 'town';
+    const hideLabels = zone === 'zoo' || zone === 'town' || zone === 'cafe';
     els.roomLabels.forEach(function (el) { if (el.hidden !== hideLabels) el.hidden = hideLabels; });
     if (hideLabels) { labelKey = 'zoo'; return; }
     if (zone === 'hospital') {
@@ -275,6 +275,13 @@ window.LL = window.LL || {};
     });
   }
 
+  // 카페거리 땅 이름표: 잠김 / 개업 전 / 메뉴 레벨 합
+  function cafeText(state) {
+    const Cf = LL.Cafe;
+    if (!Cf.unlocked(state)) return '🔒 카페거리 · ' + LL.Economy.CONFIG.RANKS[Cf.CFG.UNLOCK_RANK].name;
+    if (!state.cafe) return '☕ 카페거리 개업 · ' + fmt(Cf.openCost(state));
+    return '카페거리 · 메뉴 Lv.' + Cf.totalLevel(state);
+  }
   // 마을 지도 땅 이름표: "오피스 5층" / "🔒 병원 · 대기업" ...
   let townKey = '';
   function updateTownLabels(state, zone) {
@@ -285,7 +292,7 @@ window.LL = window.LL || {};
       ['오피스 ' + state.floors + '층', true],
       [h ? '병원 ' + h.wards + '병동' : '🔒 병원 · 대기업 + ' + fmt(LL.Economy.CONFIG.HOSPITAL.OPEN_COST), !!h],
       [zooOpen ? '동물원 · 펫 ' + Object.keys(state.pets).length + '/12' : '🔒 동물원 · 대기업', zooOpen],
-      ['🚧 준비 중', 'soon']
+      [cafeText(state), state.cafe ? true : (LL.Cafe.unlocked(state) ? 'soon' : false)]
     ];
     const key = on + '|' + JSON.stringify(texts);
     if (key === townKey) return;
@@ -363,22 +370,23 @@ window.LL = window.LL || {};
   function updateFloorNav(state, floor, zone) {
     const hosp = zone === 'hospital';
     const zooOpen = LL.Zoo.unlocked(state);
-    const count = (zone === 'zoo' || zone === 'town') ? 1 : (hosp ? (state.hospital ? state.hospital.wards : 1) : state.floors);
+    const count = (zone === 'zoo' || zone === 'town' || zone === 'cafe') ? 1 : (hosp ? (state.hospital ? state.hospital.wards : 1) : state.floors);
     $('mapLabel').textContent = zone === 'town' ? '나가기' : '마을';
-    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen;
+    const cafeOn = LL.Cafe.unlocked(state);
+    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen + '|' + cafeOn;
     if (key === floorKey) return;
     floorKey = key;
     $('floorNav').hidden = count < 2;
-    const stripEmpty = count < 2 && !state.hospital && !zooOpen;
+    const stripEmpty = count < 2 && !state.hospital && !zooOpen && !cafeOn;
     if ($('navStrip').hidden !== stripEmpty) { $('navStrip').hidden = stripEmpty; fitStage(); }
     $('floorName').textContent = hosp ? (floor + 1) + '병동' : (floor + 1) + 'F';
     $('floorDown').disabled = floor <= 0;
     $('floorUp').disabled = floor >= count - 1;
-    // 구역 탭: 병원이나 동물원이 열렸을 때만. 아직 안 열린 구역 버튼은 숨김
-    $('zoneTabs').hidden = !state.hospital && !zooOpen;
+    // 구역 탭: 병원·동물원·카페 중 하나라도 열렸을 때만. 아직 안 열린 구역 버튼은 숨김
+    $('zoneTabs').hidden = !state.hospital && !zooOpen && !cafeOn;
     $('zoneTabs').querySelectorAll('[data-zone]').forEach(function (b) {
       const z = b.getAttribute('data-zone');
-      b.hidden = (z === 'hospital' && !state.hospital) || (z === 'zoo' && !zooOpen);
+      b.hidden = (z === 'hospital' && !state.hospital) || (z === 'zoo' && !zooOpen) || (z === 'cafe' && !cafeOn);
       b.classList.toggle('active', z === zone);
     });
   }
@@ -508,13 +516,16 @@ window.LL = window.LL || {};
 
   // ---------- 아래에서 올라오는 창: 업그레이드 / 회사 현황 ----------
   const sheet = { kind: null, tab: 'common' };
-  const FLOOR_TABS = ['common', '1', '2', '3', '4', '5', 'hospital'];
+  const FLOOR_TABS = ['common', '1', '2', '3', '4', '5', 'hospital', 'cafe'];
+  // 지금 보여 줄 탭 (병원·카페는 열 수 있을 때만)
+  function visibleTab(state, t) { return t === 'hospital' ? !!state.hospital : (t === 'cafe' ? LL.Cafe.unlocked(state) : true); }
 
   function openSheet(kind, state, tab) {
     sheet.kind = kind;
     if (kind === 'company') sheet.tab = tab || 'company';
     // 업그레이드 창은 "살 수 있는 것이 있는 첫 탭"을 먼저 보여 줌
-    if (kind === 'upgrades') {
+    if (kind === 'upgrades' && tab) sheet.tab = tab;
+    else if (kind === 'upgrades') {
       const items = LL.Economy.getUpgrades(state);
       const firstOk = FLOOR_TABS.find(function (t) { return tabItems(items, t).some(function (it) { return it.status === 'ok'; }); });
       sheet.tab = firstOk || sheet.tab || 'common';
@@ -554,10 +565,10 @@ window.LL = window.LL || {};
     els.sheetTitle.textContent = '업그레이드';
 
     // 탭: 공통 / 1F ~ 5F (빨간 점 = 살 수 있는 것이 있음)
-    els.sheetTabs.innerHTML = FLOOR_TABS.filter(function (t) { return t !== 'hospital' || state.hospital; }).map(function (t) {
-      const locked = t !== 'common' && Number(t) > state.floors;
+    els.sheetTabs.innerHTML = FLOOR_TABS.filter(function (t) { return visibleTab(state, t); }).map(function (t) {
+      const locked = /^\d$/.test(t) && Number(t) > state.floors;
       const hasOk = tabItems(items, t).some(function (it) { return it.status === 'ok'; });
-      const label = t === 'common' ? '공통' : (t === 'hospital' ? '병원' : (locked ? '🔒' : '') + t + 'F');
+      const label = t === 'common' ? '공통' : t === 'cafe' ? '카페' : (t === 'hospital' ? '병원' : (locked ? '🔒' : '') + t + 'F');
       return '<button type="button" role="tab" class="sheet-tab' + (sheet.tab === t ? ' active' : '') +
         (locked ? ' locked' : '') + '" data-tab="' + t + '" aria-selected="' + (sheet.tab === t) + '">' +
         label + (hasOk ? '<span class="dot"></span>' : '') + '</button>';
@@ -571,7 +582,7 @@ window.LL = window.LL || {};
         : (it.level === 0 ? '<b>' + escapeHtml(it.next) + '</b>' : escapeHtml(it.now) + ' → <b>' + escapeHtml(it.next) + '</b>');
       let btnText, sub, disabled = it.status !== 'ok';
       if (it.status === 'done') { btnText = '최대'; sub = ''; }
-      else if (it.status === 'locked') { btnText = '🔒'; sub = sheet.tab + '층 필요'; }
+      else if (it.status === 'locked') { btnText = '🔒'; sub = it.lockShort || sheet.tab + '층 필요'; }
       else { btnText = fmt(it.cost); sub = it.status === 'ok' ? '' : fmt(it.need) + ' 부족'; }
       html +=
         '<div class="up-card' + (it.status === 'locked' ? ' locked' : '') + '">' +
@@ -882,6 +893,7 @@ window.LL = window.LL || {};
     const perks = ['수익 +' + Math.round(rankIndex * E.CONFIG.RANK_INCOME_BONUS * 100) + '%'];
     if (rankIndex === 2) perks.push('프로젝트 2개 동시 진행');
     if (rankIndex === LL.Zoo.CFG.UNLOCK_RANK) perks.push('동물원 개장! (펫 뽑기)');
+    if (rankIndex === LL.Cafe.CFG.UNLOCK_RANK) perks.push('카페거리 개업 가능! (마을 지도)');
     if (rankIndex === E.CONFIG.HOSPITAL.OPEN_RANK) perks.push('병원 개업 가능');
     Object.keys(E.CONFIG.FLOOR_RANKS).forEach(function (f) {
       if (E.CONFIG.FLOOR_RANKS[f] === rankIndex && Number(f) > 1) perks.push(f + '층 확장 가능');
@@ -932,6 +944,23 @@ window.LL = window.LL || {};
         '</div>';
     });
     html += '</div>';
+    // 도감 세트: 같은 효과 3마리를 모으면 (데리고 다니지 않아도) 효과
+    html += '<div class="sheet-section">도감 세트 · 갖고만 있어도 효과</div><div class="set-list">';
+    Z.allSets().forEach(function (set) {
+      const members = Z.setMembers(set);
+      const owned = Z.setOwned(state, set);
+      const done = owned >= members.length;
+      html += '<div class="set-row' + (done ? ' done' : '') + '">' +
+        '<div class="set-info"><b>' + set.name + '</b><span>' + Z.setText(set) + '</span></div>' +
+        (set.id === 'all'
+          ? '<div class="set-count">' + owned + ' / ' + members.length + '</div>'
+          : '<div class="set-pets">' + members.map(function (id) {
+              return state.pets[id] ? '<canvas width="16" height="16" data-icon="pet_' + id + '"></canvas>' : '<i>?</i>';
+            }).join('') + '</div>') +
+        '<em>' + (done ? '완성!' : owned + '/' + members.length) + '</em>' +
+        '</div>';
+    });
+    html += '</div>';
     els.sheetBody.innerHTML = html;
     drawSheetIcons();
   }
@@ -942,7 +971,10 @@ window.LL = window.LL || {};
     showModal({
       title: p.grade + '등급 · ' + p.name + (Z.stars(state.pets[p.id]) ? ' ' + Z.starText(state.pets[p.id]) : ''),
       html: '<div class="pet-result" style="border-color:' + g.color + '"><canvas width="16" height="16" id="petResultIcon"></canvas></div>' +
-        '<p class="settle-line"><b>' + line + '</b><br>' + Z.effectText(p.id, state.pets[p.id]) + '</p>',
+        '<p class="settle-line"><b>' + line + '</b><br>' + Z.effectText(p.id, state.pets[p.id]) + '</p>' +
+        (res.newSets || []).map(function (set) {
+          return '<p class="set-new">🎉 도감 세트 완성! <b>' + set.name + '</b> · ' + Z.setText(set) + '</p>';
+        }).join(''),
       buttons: state.pet === p.id ? [{ label: '확인', cls: 'primary' }]
         : [{ label: '데려가기', cls: 'primary', onClick: onEquip }, { label: '확인' }]
     });
@@ -1013,7 +1045,7 @@ window.LL = window.LL || {};
         (ok ? '' : '<br><span class="need-red">' + Hs.needText(state, c) + '</span>') + '</p>',
       buttons: [
         { label: '치료하기 · 신뢰도 +' + lv.trust + ' · 돈 +' + fmt(Hs.moneyFor(state, c)), cls: 'primary event-choice', disabled: !ok, onClick: onTreat },
-        { label: '다른 병원으로 보내기 · 신뢰도 +' + Hs.CFG.TRANSFER_TRUST, cls: 'event-choice', onClick: onTransfer },
+        { label: '다른 병원으로 보내기 · 신뢰도 +' + Hs.CFG.TRANSFER_TRUST + ' · 돈 +' + fmt(Hs.transferMoney(state)), cls: 'event-choice', onClick: onTransfer },
         { label: '나중에', cls: 'event-later' }
       ]
     });

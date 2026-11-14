@@ -1280,14 +1280,148 @@ window.LL = window.LL || {};
   }
 
   // ==========================================================
-  //  마을 지도: 오피스 · 병원 · 동물원 · 준비 중 땅 4칸과 길
+  //  카페거리: 붉은 벽돌 가게 + 카운터 · 원두 자루 · 디저트 진열장 · 테라스
+  //    원두 로스팅 레벨 = 원두 자루 수, 디저트 레벨 = 케이크 수,
+  //    브런치 레벨 = 테라스 손님 테이블 수 (기본 1개)
+  // ==========================================================
+  const BRICK = '#b5563f', BRICK_DARK = '#93412f';
+  function drawCafeTop(now) {
+    r(0, 0, W, 14, P.sky);
+    r(0, 14, W, 34, BRICK);
+    for (let y = 18, row = 0; y < 48; y += 5, row++) {
+      r(0, y, W, 1, BRICK_DARK);
+      for (let x = (row % 2) * 6; x < W; x += 12) r(x, y - 4, 1, 4, BRICK_DARK);
+    }
+    // 간판: 커피잔
+    box(64, 3, 52, 15, P.cream);
+    r(65, 4, 50, 2, P.paper);
+    box(83, 8, 11, 8, P.paper); r(94, 10, 3, 4, P.ol); r(95, 11, 1, 2, P.paper);
+    r(85, 9, 7, 2, P.woodDark);
+    // 김 (모락모락)
+    const k = Math.floor(now / 400) % 3;
+    r(86 + k % 2, 5 - (k === 2 ? 1 : 0), 1, 2, P.grayDark); r(89 - k % 2, 4, 1, 2, P.grayDark);
+    // 줄무늬 차양
+    r(0, 38, W, 9, P.ol);
+    for (let x = 0; x < W; x += 12) { r(x, 39, 6, 6, P.red); r(x + 6, 39, 6, 6, P.cream); }
+    for (let x = 0; x < W; x += 6) r(x + 1, 45, 4, 2, x % 12 ? P.cream : P.red);
+  }
+  // 테라스 테이블 위치 (3칸 × 2줄)
+  const CAFE_TABLES = [{ x: 32, y: 148 }, { x: 90, y: 148 }, { x: 148, y: 148 }, { x: 32, y: 182 }, { x: 90, y: 182 }, { x: 148, y: 182 }];
+  function renderCafe(state, now, dt) {
+    if (!ctx) return;
+    const Cf = LL.Cafe;
+    drawCafeTop(now);
+    // 바닥: 크림색 체크 타일
+    r(0, 48, W, H - 48, P.tileA);
+    for (let y = 48, row = 0; y < 112; y += 8, row++) for (let x = (row % 2) * 8; x < W; x += 16) r(x, y, 8, 8, '#e6d6b4');
+    // 테라스 (아래쪽): 나무 바닥
+    r(0, 112, W, H - 112, P.floor);
+    for (let y = 116; y < H; y += 7) r(0, y, W, 1, P.floorLine);
+    r(0, 110, W, 3, P.woodDark);
+    // 바리스타 (카운터 뒤)
+    drawPerson(58, 66, STAFF[3 % STAFF.length], [P.tealDark, P.teal]);
+    // 카운터
+    box(6, 62, 96, 20, P.wood);
+    r(7, 63, 94, 3, P.woodHi);
+    r(7, 72, 94, 1, P.woodDark);
+    // 에스프레소 머신 + 김
+    box(12, 48, 20, 15, P.grayDark);
+    r(13, 49, 18, 3, P.gray);
+    r(18, 55, 2, 4, P.ol); r(24, 55, 2, 4, P.ol);
+    box(17, 58, 5, 4, P.paper);
+    const st = Math.floor(now / 300) % 4;
+    ctx.globalAlpha = 0.7;
+    r(19, 44 - st, 2, 3, P.paper); r(22, 42 - (st + 2) % 4, 2, 3, P.paper);
+    ctx.globalAlpha = 1;
+    // 원두 자루 (원두 로스팅 레벨만큼)
+    const roast = Cf.level(state, 'roast');
+    r(108, 80, 66, 2, P.woodDark);
+    for (let k = 0; k < Cf.CFG.MAX_LEVEL; k++) {
+      const x = 109 + k * 13, y = 64;
+      if (k < roast) {
+        box(x, y, 11, 16, '#c9a06a');
+        r(x + 1, y + 1, 9, 3, '#a77f4c');
+        r(x + 4, y + 7, 3, 4, P.woodDark); r(x + 5, y + 8, 1, 2, '#c9a06a');
+      } else {
+        r(x + 2, y + 13, 7, 3, '#d9c7a3'); // 빈 자리
+      }
+    }
+    // 디저트 진열장 (디저트 레벨만큼 케이크)
+    const dessert = Cf.level(state, 'dessert');
+    box(6, 86, 96, 22, P.skyLight);
+    r(7, 87, 94, 2, P.paper);
+    r(7, 100, 94, 1, P.grayDark);
+    r(6, 106, 96, 3, P.woodDark);
+    for (let k = 0; k < dessert; k++) {
+      const x = 12 + k * 18, y = 92;
+      r(x, y + 2, 12, 6, P.ol); r(x + 1, y + 3, 10, 4, P.cream);
+      r(x + 1, y + 3, 10, 2, k % 2 ? '#f0a7b0' : '#8a5a34');
+      r(x + 5, y, 2, 2, P.red);
+    }
+    if (!dessert) { r(40, 95, 28, 1, P.gray); }
+    // 화분 장식
+    smallPlant(112, 106); smallPlant(166, 106);
+    // 테라스: 기본 1테이블 + 브런치 레벨만큼
+    const tables = Math.min(CAFE_TABLES.length, 1 + Cf.level(state, 'brunch'));
+    CAFE_TABLES.forEach(function (t, i) {
+      if (i >= tables) return;
+      // 파라솔
+      r(t.x - 1, t.y - 30, 2, 22, P.grayDark);
+      r(t.x - 13, t.y - 34, 26, 5, P.ol);
+      for (let px = t.x - 12; px < t.x + 12; px += 6) r(px, t.y - 33, 3, 3, i % 2 ? P.yellow : P.red), r(px + 3, t.y - 33, 3, 3, P.cream);
+      // 손님 (살짝 들썩임)
+      const bob = Math.floor(now / 700 + i) % 2;
+      drawPerson(t.x - 12, t.y - 4 - bob, STAFF[(i + 1) % STAFF.length], [P.woodDark, P.wood]);
+      // 테이블과 커피잔
+      box(t.x - 8, t.y - 8, 18, 4, P.woodLight);
+      r(t.x, t.y - 4, 2, 4, P.woodDark);
+      box(t.x + 2, t.y - 12, 5, 4, P.paper);
+    });
+    drawParticles(dt);
+  }
+  // 마을 지도의 카페 (벽돌 가게 + 차양 + 테라스 파라솔)
+  function drawTownCafe(l, state, now) {
+    r(l.x, l.y + l.h - 14, l.w, 14, P.floor);
+    for (let x = l.x; x < l.x + l.w; x += 6) r(x, l.y + l.h - 14, 1, 14, P.floorLine);
+    const bx = l.x + 4, by = l.y + 10, bw = 34, bh = 36;
+    r(bx - 1, by - 1, bw + 2, bh + 1, P.ol);
+    r(bx, by, bw, bh, BRICK);
+    for (let y = by + 4; y < by + bh; y += 5) r(bx, y, bw, 1, BRICK_DARK);
+    // 차양
+    r(bx - 2, by + 12, bw + 4, 6, P.ol);
+    for (let x = bx - 1; x < bx + bw + 1; x += 6) { r(x, by + 13, 3, 4, P.red); r(x + 3, by + 13, 3, 4, P.cream); }
+    // 간판 · 창문 · 문
+    box(bx + 6, by + 2, 22, 8, P.cream); r(bx + 14, by + 4, 5, 4, P.woodDark);
+    box(bx + 3, by + 22, 12, 10, P.yellowLight);
+    r(bx + 22, by + 24, 9, 12, P.ol); r(bx + 23, by + 25, 7, 11, P.woodDark);
+    // 테라스 파라솔과 손님 수 (브런치 레벨)
+    const px = l.x + 50;
+    r(px, l.y + 22, 1, 22, P.grayDark);
+    r(px - 9, l.y + 19, 19, 4, P.ol);
+    for (let x = px - 8; x < px + 9; x += 6) { r(x, l.y + 20, 3, 2, P.yellow); r(x + 3, l.y + 20, 3, 2, P.cream); }
+    box(px - 6, l.y + 40, 13, 3, P.woodLight);
+    // 김 나는 커피
+    const k = Math.floor(now / 400) % 2;
+    box(px + 1, l.y + 36, 4, 4, P.paper);
+    r(px + 2 + k, l.y + 32, 1, 3, P.grayDark);
+  }
+  // 카페 구매 직후 반짝임
+  function celebrateCafe(id) {
+    if (id === 'cafeRoast') sparkleAt(140, 72, 22);
+    else if (id === 'cafeDessert') sparkleAt(54, 96, 22);
+    else if (id === 'cafeBrunch') sparkleAt(90, 150, 26);
+    else sparkleAt(90, 90, 40);
+  }
+
+  // ==========================================================
+  //  마을 지도: 오피스 · 병원 · 동물원 · 카페거리 4칸과 길
   //  건물을 누르면 그 구역으로 들어가요 (누른 위치는 townHit으로 확인)
   // ==========================================================
   const TOWN_LOTS = [
     { id: 'office',   x: 18,  y: 46,  w: 62, h: 62 },
     { id: 'hospital', x: 100, y: 46,  w: 62, h: 62 },
     { id: 'zoo',      x: 18,  y: 128, w: 62, h: 60 },
-    { id: 'soon',     x: 100, y: 128, w: 62, h: 60 }
+    { id: 'cafe',     x: 100, y: 128, w: 62, h: 60 }
   ];
   function townHit(cx, cy) {
     const lot = TOWN_LOTS.find(function (l) { return cx >= l.x && cx < l.x + l.w && cy >= l.y && cy < l.y + l.h; });
@@ -1370,8 +1504,14 @@ window.LL = window.LL || {};
       });
       if (!owned.length) { box(lz.x + 24, lz.y + 24, 14, 12, P.woodLight); r(lz.x + 30, lz.y + 27, 2, 4, P.ol); r(lz.x + 30, lz.y + 32, 2, 1, P.ol); }
     } else drawLocked(lz.x, lz.y, lz.w, lz.h);
-    // 준비 중 땅: 공사장
-    const ls = lots.soon;
+    // 카페거리: 개업하면 벽돌 가게, 열 수 있으면 공사장(곧 개업), 아니면 잠김
+    const ls = lots.cafe;
+    if (state.cafe) {
+      drawTownCafe(ls, state, now);
+      drawParticles(dt);
+      return;
+    }
+    if (!LL.Cafe.unlocked(state)) { drawLocked(ls.x, ls.y, ls.w, ls.h); drawParticles(dt); return; }
     r(ls.x, ls.y, ls.w, ls.h, '#c9a87a');
     for (let k = 0; k < 6; k++) r(ls.x + 6 + k * 9, ls.y + 40, 6, 1, '#a88a60');
     crate(ls.x + 8, ls.y + 34, 14, 11); crate(ls.x + 16, ls.y + 26, 12, 9);
@@ -1397,6 +1537,7 @@ window.LL = window.LL || {};
   const PET_AREAS = {
     office:   [{ x0: 70, x1: 94, y0: 58, y1: 124 }],
     hospital: [{ x0: 70, x1: 94, y0: 58, y1: 124 }],
+    cafe:     [{ x0: 110, x1: 160, y0: 84, y1: 96 }],     // 카페에서는 카운터 옆 빈자리
     town:     [{ x0: 18, x1: 146, y0: 108, y1: 108 }]   // 마을에서는 가로 길을 따라 산책
   };
   const walker = { zone: '', x: 0, y: 0, tx: 0, ty: 0, wait: 0, flip: false };
@@ -1719,6 +1860,25 @@ window.LL = window.LL || {};
     } else if (name === 'lock') {
       r(4, 1, 8, 7, P.ol); r(5, 2, 6, 6, P.grayDark); r(6, 3, 4, 5, P.ol);
       r(2, 7, 12, 9, P.ol); r(3, 8, 10, 7, P.yellow); r(7, 10, 2, 3, P.ol);
+    } else if (name === 'cafe') {
+      // 커피잔과 김
+      r(5, 0, 1, 3, P.grayDark); r(8, 1, 1, 3, P.grayDark);
+      r(2, 5, 10, 9, P.ol); r(3, 6, 8, 7, P.paper); r(3, 6, 8, 2, P.woodDark);
+      r(12, 7, 3, 5, P.ol); r(12, 8, 2, 3, P.paper);
+      r(1, 14, 14, 2, P.ol);
+    } else if (name === 'roast') {
+      // 원두 한 알
+      disc(8, 8, 7, P.ol); disc(8, 8, 6, '#8a5a34'); disc(7, 7, 3, '#a8703f');
+      r(8, 3, 1, 3, P.ol); r(7, 6, 1, 4, P.ol); r(8, 10, 1, 3, P.ol);
+    } else if (name === 'dessert') {
+      // 조각 케이크
+      r(7, 1, 2, 2, P.red);
+      r(2, 4, 12, 11, P.ol); r(3, 5, 10, 3, '#f0a7b0'); r(3, 8, 10, 6, P.cream); r(3, 10, 10, 1, '#f0a7b0');
+    } else if (name === 'brunch') {
+      // 접시 위 달걀 프라이
+      disc(8, 9, 7, P.ol); disc(8, 9, 6, P.paper);
+      disc(7, 8, 4, P.cream); disc(8, 8, 2, P.yellow);
+      r(12, 3, 1, 5, P.grayDark); r(13, 3, 1, 5, P.grayDark);
     } else if (name === 'logo') {
       // 시작 화면 로고: 작은 책상과 직원
       disc(8, 4, 4, P.ol); disc(8, 4, 3, P.skin); r(5, 1, 6, 2, '#3a2a22');
@@ -1735,6 +1895,8 @@ window.LL = window.LL || {};
     render: render,
     renderHospital: renderHospital,
     renderZoo: renderZoo,
+    renderCafe: renderCafe,
+    celebrateCafe: celebrateCafe,
     renderTown: renderTown,
     spawnTownIncome: spawnTownIncome,
     townHit: townHit,

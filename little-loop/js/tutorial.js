@@ -82,7 +82,7 @@ window.LL = window.LL || {};
     },
     {
       id: 'hospOpen', target: '#btn-hire',
-      text: '오피스를 다 채웠어요! 다음 구역은 병원이에요. (대기업 + 200만)',
+      text: '오피스를 다 채웠어요! 다음 구역은 병원이에요. (대기업 + 150만)',
       when: function (s) { return LL.Economy.getMainItem(s).id === 'hospOpen'; }
     },
     {

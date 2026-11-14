@@ -26,6 +26,7 @@ window.LL = window.LL || {};
     AUTO_RESUME: 80,         // 쉬다가 이 %가 되면 다시 맡음
     OUTSOURCE_RATE: 0.25,    // 외주 한 번에 앞당기는 진행률
     OUTSOURCE_MAX: 3,        // 프로젝트 하나에 외주는 3번까지
+    OUTSOURCE_GROWTH: 1.5,   // 외주를 한 번 쓸 때마다 다음 외주 비용 × 1.5
     EVENT_MIN: 16,           // 이벤트 카드는 16~24주(약 2~3분)마다 하나
     EVENT_MAX: 24,
     EVENT_LIFE: 16,          // 고르지 않으면 16주 뒤에 사라짐
@@ -96,11 +97,12 @@ window.LL = window.LL || {};
     return E.facilityLevel(s, 'pantry') * 0.5 + E.facilityLevel(s, 'lounge') * 0.7 + E.facilityLevel(s, 'gym') * 1.0;
   }
   // 프로젝트 중 1주에 떨어지는 컨디션 (시설이 많을수록 덜 떨어짐)
-  function drain(rec) { return Math.max(0, 0.8 - rec * 0.25); }
+  // 카페 디저트가 있으면 소모가 더 줄어듦
+  function drain(rec, s) { return Math.max(0, 0.8 - rec * 0.25) * (s && LL.Cafe ? LL.Cafe.drainFactor(s) : 1); }
   // 1주 동안의 컨디션 변화 (화면 표시용)
   function conditionDelta(s) {
     const rec = recoveryPower(s);
-    return s.projects.active.length > 0 ? -drain(rec) : 3 + rec;
+    return s.projects.active.length > 0 ? -drain(rec, s) : 3 + rec;
   }
 
   // 날짜 표시: "1년차 3월 2주"  (days = 지난 주 수)
@@ -182,7 +184,7 @@ window.LL = window.LL || {};
 
   // 컨디션이 줄어드는 것까지 계산해서 기한 안에 끝낼 수 있는지 미리 확인
   function canFinish(s, o) {
-    const work = workFor(s, o.weeks), d = drain(recoveryPower(s));
+    const work = workFor(s, o.weeks), d = drain(recoveryPower(s), s);
     let c = s.condition, done = 0;
     for (let w = 0; w < o.deadline; w++) {
       done += s.employees * CFG.WORK_PER_EMPLOYEE * (0.4 + 0.6 * c / 100);
@@ -193,10 +195,10 @@ window.LL = window.LL || {};
   }
 
   // ---------- 외주: 남는 돈으로 프로젝트 앞당기기 ----------
-  //   비용 = 한 번의 수익 × 걸리는 주 수 × 0.4 × 2^(쓴 횟수) → 쓸수록 두 배씩 비싸짐
+  //   비용 = 한 번의 수익 × 걸리는 주 수 × 0.4 × 1.5^(쓴 횟수) → 쓸수록 1.5배씩 비싸짐 (1 → 1.5 → 2.25배)
   //   평판은 여전히 프로젝트를 끝내야만 얻음 (돈만으로 등급을 사지 못하게)
   function outsourceCost(s, p) {
-    return round10(E.getIncomePerCycle(s) * (p.weeks || 24) * 0.4 * Math.pow(2, p.outs || 0));
+    return round10(E.getIncomePerCycle(s) * (p.weeks || 24) * 0.4 * Math.pow(CFG.OUTSOURCE_GROWTH, p.outs || 0));
   }
   function canOutsource(s, p) {
     return (p.outs || 0) < CFG.OUTSOURCE_MAX && p.done < p.work && s.money >= outsourceCost(s, p);
@@ -292,7 +294,7 @@ window.LL = window.LL || {};
 
       // 2) 컨디션
       const rec = recoveryPower(s);
-      if (working) s.condition -= drain(rec);
+      if (working) s.condition -= drain(rec, s);
       else s.condition += 3 + rec;
       s.condition = Math.max(0, Math.min(100, s.condition));
 

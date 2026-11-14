@@ -972,6 +972,20 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .pet-equip { padding: 0.4cqw 1.6cqw; font: inherit; font-size: 2.4cqw; font-weight: 900; color: var(--ol); background: var(--yellow); border: 0.5cqw solid var(--ol); border-radius: 1.2cqw; cursor: pointer; touch-action: manipulation; }
 .pet-result { width: 26cqw; height: 26cqw; margin: 0 auto; display: flex; align-items: center; justify-content: center; background: #fffaf0; border: 1cqw solid; border-radius: 3cqw; }
 .pet-result canvas { width: 20cqw; height: 20cqw; image-rendering: pixelated; }
+/* 도감 세트 */
+.set-list { display: flex; flex-direction: column; gap: 1cqw; margin-top: 1cqw; }
+.set-row { display: flex; align-items: center; gap: 1.6cqw; padding: 1.2cqw 1.6cqw; background: #fffaf0; border: 0.5cqw solid var(--ol); border-radius: 1.6cqw; }
+.set-row.done { background: #fff3c4; box-shadow: 0 0 0 0.6cqw var(--yellow); }
+.set-info { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.set-info b { font-size: 2.9cqw; font-weight: 900; }
+.set-info span { font-size: 2.3cqw; font-weight: 700; color: var(--wood-dark); }
+.set-pets { display: flex; gap: 0.6cqw; }
+.set-pets canvas, .set-pets i { width: 6.4cqw; height: 6.4cqw; image-rendering: pixelated; }
+.set-pets i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 3.4cqw; font-weight: 900; color: var(--wood-dark); background: #efe3c8; border-radius: 1cqw; }
+.set-count { font-size: 2.9cqw; font-weight: 900; color: var(--wood-dark); }
+.set-row em { font-style: normal; min-width: 9cqw; text-align: right; font-size: 2.6cqw; font-weight: 900; color: var(--wood-dark); }
+.set-row.done em { color: var(--green); }
+.set-new { margin: 1cqw 0 0; font-size: 2.8cqw; font-weight: 700; text-align: center; }
 
 /* =========================================================
    UI 개편: 그림을 위에 크게, 상태는 그림 위 알약, 아래는 버튼판

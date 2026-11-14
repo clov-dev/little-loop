@@ -21,7 +21,7 @@ window.LL = window.LL || {};
   let lastFrameAt = 0;
   let blockSave = false;   // 초기화·테스트용 새로고침 중에는 저장 금지
   let viewFloor = 0;       // 화면에 보이는 층 (0 = 1층). 저장하지 않음
-  let zone = 'office';     // 보고 있는 구역: 'office' · 'hospital' · 'zoo' · 'town'(마을 지도)
+  let zone = 'office';     // 보고 있는 구역: 'office' · 'hospital' · 'zoo' · 'cafe' · 'town'(마을 지도)
   let zoneBeforeMap = 'office'; // 마을 지도를 닫으면 돌아갈 구역
   let viewWard = 0;        // 병원에서 보고 있는 병동 (0 = 1병동)
   const HOSPITAL_IDS = { hospOpen: 1, nurse: 1, doctor: 1, ward: 1, equip: 1, care: 1, team: 1 };
@@ -52,7 +52,7 @@ window.LL = window.LL || {};
   // 구매 항목별 효과음 (시설은 처음 열 때 'unlock', 레벨업은 'upgrade')
   function buySound(id) {
     if (id === 'hire' || id === 'nurse' || id === 'doctor') return 'hire';
-    if (id === 'expand' || id === 'ward' || id === 'hospOpen') return 'expand';
+    if (id === 'expand' || id === 'ward' || id === 'hospOpen' || id === 'cafeOpen') return 'expand';
     if (E.FACILITIES[id]) return E.facilityLevel(state, id) === 1 ? 'unlock' : 'upgrade';
     return 'upgrade';
   }
@@ -99,12 +99,15 @@ window.LL = window.LL || {};
         if (zone !== 'town' || !running) return;
         const id = Office.townHit(cx, cy);
         if (!id) return;
-        if (id === 'office' || (id === 'hospital' && state.hospital) || (id === 'zoo' && LL.Zoo.unlocked(state))) {
+        if (id === 'office' || (id === 'hospital' && state.hospital) || (id === 'zoo' && LL.Zoo.unlocked(state)) || (id === 'cafe' && state.cafe)) {
           zone = id; Office.clearParticles(); Sound.play('click'); return;
         }
+        // 카페: 열 수 있으면 업그레이드 창의 카페 탭으로 (개업 버튼)
+        if (id === 'cafe' && LL.Cafe.unlocked(state)) { Sound.play('click'); UI.openSheet('upgrades', state, 'cafe'); return; }
         Sound.play('error');
         if (id === 'hospital') UI.toast('오피스를 다 채우고 대기업이 되면 병원을 열 수 있어요', 'error');
         else if (id === 'zoo') UI.toast('대기업이 되면 동물원이 열려요', 'error');
+        else if (id === 'cafe') UI.toast('소기업이 되면 카페거리를 열 수 있어요', 'error');
         else UI.toast('🚧 다음 구역을 준비하고 있어요!', 'error');
       },
       equipPet: function (id) {
@@ -114,7 +117,9 @@ window.LL = window.LL || {};
         if (res.ok) { saveNow(); }
       },
       changeZone: function (z) {
-        if (z === zone || (z === 'hospital' && !state.hospital) || (z === 'zoo' && !LL.Zoo.unlocked(state))) return;
+        if (z === zone || (z === 'hospital' && !state.hospital) || (z === 'zoo' && !LL.Zoo.unlocked(state)) || (z === 'cafe' && !LL.Cafe.unlocked(state))) return;
+        // 카페는 열 수 있지만 아직 개업 전이면 업그레이드 창의 카페 탭을 엶
+        if (z === 'cafe' && !state.cafe) { Sound.play('click'); UI.openSheet('upgrades', state, 'cafe'); return; }
         if (z === 'town') zoneBeforeMap = zone;
         zone = z;
         Office.clearParticles();
@@ -480,9 +485,11 @@ window.LL = window.LL || {};
     const remainingMs = running ? Math.max(0, nextPayAt - now) : ms;
     if (zone === 'hospital' && !state.hospital) zone = 'office'; // 재시작 등으로 병원이 없어졌을 때
     if (zone === 'zoo' && !LL.Zoo.unlocked(state)) zone = 'office';
+    if (zone === 'cafe' && !state.cafe) zone = 'office';
     UI.setTileZone(zone);
     if (zone === 'town') Office.renderTown(state, now, dt);
     else if (zone === 'zoo') Office.renderZoo(state, now, dt);
+    else if (zone === 'cafe') Office.renderCafe(state, now, dt);
     else if (zone === 'hospital') Office.renderHospital(state, now, dt, viewWard);
     else Office.render(state, now, dt, viewFloor);
     Office.drawPet(state, zone, now, dt); // 데리고 다니는 펫이 돌아다님
@@ -531,6 +538,14 @@ window.LL = window.LL || {};
       saveNow();
       return;
     }
+    // 카페 구매: 카페 화면으로 가서 반짝임
+    if (LL.Cafe.BUY_IDS[id]) {
+      zone = 'cafe';
+      Office.clearParticles();
+      Office.celebrateCafe(id);
+      saveNow();
+      return;
+    }
     zone = 'office';
     // 고용·확장 후에는 새 자리가 있는 층을 보여 줌
     if (id === 'hire' || id === 'expand') viewFloor = id === 'expand' ? state.floors - 1 : latestFloor();
@@ -556,7 +571,7 @@ window.LL = window.LL || {};
 
   // ▲▼ 버튼으로 층 이동
   function changeFloor(delta) {
-    if (zone === 'zoo' || zone === 'town') return;
+    if (zone === 'zoo' || zone === 'town' || zone === 'cafe') return;
     if (zone === 'hospital') {
       const nw = Math.max(0, Math.min((state.hospital ? state.hospital.wards : 1) - 1, viewWard + delta));
       if (nw !== viewWard) Sound.play('click');

@@ -53,7 +53,7 @@ window.LL = window.LL || {};
     // ---------- 새 구역: 병원 ----------
     //   병동 하나 = 의사 1명 + 간호사 5명. 최대 5병동
     HOSPITAL: {
-      OPEN_COST: 2000000,      // 개업 비용 (1병동 + 첫 의사 포함). 오피스를 다 채운 뒤 기다리는 시간이 길어 300만 → 200만
+      OPEN_COST: 1500000,      // 개업 비용 (1병동 + 첫 의사 포함). 오피스를 다 채운 뒤 기다리는 시간이 길어 300만 → 200만 → 150만
       OPEN_RANK: 4,            // 개업에 필요한 회사 등급 (4 = 대기업)
       MAX_WARDS: 5,
       NURSES_PER_WARD: 5,
@@ -143,7 +143,8 @@ window.LL = window.LL || {};
       tutorialVersion: 3,    // 안내 내용 판 (새 단계가 생기면 예전 사람에게 그 단계만 보여 줌)
       tips: {},              // 이미 본 한 번짜리 도움말 { id: true }
       hospital: null,        // 병원 (개업 전 null) { wards, doctors, nurses, equip, care }
-      gems: 0,               // 보석 💎 (업적·결산으로 얻고 펫 뽑기에 씀)
+      cafe: null,            // 카페거리 (개업 전 null) { roast, dessert, brunch } 메뉴 레벨
+      gems: 0,              // 보석 💎 (업적·결산으로 얻고 펫 뽑기에 씀)
       pets: {},              // 가진 펫 { id: 레벨 }
       pet: '',               // 데리고 다니는 펫 id
       zooFreeUsed: false,    // 첫 무료 뽑기를 썼는지
@@ -196,7 +197,11 @@ window.LL = window.LL || {};
   }
   function getRank(s) { return CONFIG.RANKS[getRankIndex(s)]; }
 
-  function getCycleSeconds(s) { return effect(s, 'server', CONFIG.CYCLE_SECONDS); }
+  // 수익 주기 = 서버실 값 × 카페 원두 로스팅 (소수 첫째 자리까지)
+  function getCycleSeconds(s) {
+    const base = effect(s, 'server', CONFIG.CYCLE_SECONDS);
+    return LL.Cafe ? Math.round(base * LL.Cafe.cycleFactor(s) * 10) / 10 : base;
+  }
   function getOfflineRate(s) { return Math.min(1, effect(s, 'lounge', CONFIG.OFFLINE_RATE) + petBonus(s, 'offline')); }
   function getHireDiscount(s) { return effect(s, 'training', 0); }
   // 펫 효과 (zoo.js가 나중에 읽히므로 실행할 때 찾아 씀)
@@ -267,6 +272,7 @@ window.LL = window.LL || {};
     const copy = Object.assign({}, s, { facilities: Object.assign({}, s.facilities), staffRoles: s.staffRoles.slice(), staffXp: (s.staffXp || []).slice(),
       hospital: s.hospital ? Object.assign({}, s.hospital) : null });
     const h = copy.hospital;
+    if (LL.Cafe && LL.Cafe.applyBuy(copy, id)) return copy;
     if (id === 'hospOpen') copy.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, team: 0, trust: 0, queue: [] };
     else if (h && HOSPITAL_KEYS[id]) h[HOSPITAL_KEYS[id]] += 1;
     else if (id === 'hire') copy.employees += 1;
@@ -532,9 +538,46 @@ window.LL = window.LL || {};
     });
   }
 
-  // 업그레이드 창의 모든 카드 (책상 + 시설 10개)
+  // 카페 카드: 개업 전에는 "카페거리 개업" + 잠긴 메뉴 3개, 개업 후에는 메뉴 3개
+  function getCafeUpgrades(s) {
+    const Cf = LL.Cafe;
+    if (!Cf || !Cf.unlocked(s)) return [];
+    const list = [];
+    if (!s.cafe) {
+      list.push(withStatus(s, {
+        id: 'cafeOpen', icon: 'cafe', group: 'cafe',
+        title: '카페거리 개업', level: 0, maxLevel: 1,
+        name: '카페거리 개업', cost: Cf.openCost(s),
+        now: '새 구역! 메뉴 3가지를 키울 수 있어요', next: null,
+        effect: '새 구역 · 메뉴 3가지', done: false
+      }));
+    }
+    Cf.MENUS.forEach(function (m) {
+      const lv = Cf.level(s, m.id);
+      const cost = Cf.menuCost(s, m.id);
+      const buyId = 'cafe' + m.id.charAt(0).toUpperCase() + m.id.slice(1);
+      const needHospital = m.id === 'brunch' && !s.hospital;
+      const gain = s.cafe && cost !== null && m.id === 'roast' ? previewGain(s, buyId) : 0;
+      list.push(withStatus(s, {
+        id: buyId, icon: m.icon, group: 'cafe',
+        title: m.name, level: lv, maxLevel: Cf.CFG.MAX_LEVEL,
+        name: m.name + ' Lv.' + (cost === null ? lv : lv + 1),
+        cost: cost || 0,
+        now: Cf.effectText(m.id, lv),
+        next: cost === null ? null : Cf.effectText(m.id, lv + 1),
+        effect: cost === null ? Cf.effectText(m.id, lv) : Cf.effectText(m.id, lv + 1) + (gain > 0 ? ' (+' + gain + ')' : ''),
+        locked: !s.cafe || needHospital,
+        lockText: !s.cafe ? '카페를 먼저 열어 주세요' : '병원을 열면 살 수 있어요',
+        lockShort: !s.cafe ? '개업 필요' : '병원 필요',
+        done: cost === null, doneText: '최대 레벨'
+      }));
+    });
+    return list;
+  }
+
+  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페)
   function getUpgrades(s) {
-    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s));
+    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s));
   }
 
   // 지금 살 수 있는 업그레이드 수 (업그레이드 버튼 배지용)
@@ -638,6 +681,22 @@ window.LL = window.LL || {};
       s.money -= it.cost;
       s.hospital[id] += 1;
       return ok(it.title + ' Lv.' + s.hospital[id] + '! ' + it.next);
+    }
+    // 카페거리: 개업 · 메뉴 3가지
+    if (LL.Cafe && LL.Cafe.BUY_IDS[id]) {
+      const it = getCafeUpgrades(s).find(function (x) { return x.id === id; });
+      if (!it) return fail('소기업이 되면 카페거리를 열 수 있어요');
+      if (it.done) return fail(it.title + '은(는) 이미 최대 레벨입니다');
+      if (it.locked) return fail(it.lockText);
+      if (s.money < it.cost) return lack(it.cost);
+      s.money -= it.cost;
+      if (id === 'cafeOpen') {
+        s.cafe = LL.Cafe.newCafe();
+        return ok('카페거리를 열었어요! ☕ 메뉴를 키워 보세요');
+      }
+      const key = LL.Cafe.BUY_IDS[id];
+      s.cafe[key] += 1;
+      return ok(it.title + ' Lv.' + s.cafe[key] + '! ' + LL.Cafe.effectText(key, s.cafe[key]));
     }
     if (id === 'desk') {
       const cost = getDeskCost(s);

@@ -6,7 +6,7 @@
 > 지금 게임의 최신 내용은 `LITTLE-LOOP-GDD.md` (v2)를 기준으로 봐 주세요.
 >
 > 아래 내용 중 지금 게임과 달라진 점:
-> - 파일 구조: `assets/` 폴더 없이 그림(캔버스)과 소리(Web Audio)를 코드로 만듭니다. `js/`에는 `economy`, `company`, `save`, `sound`, `tablock`, `office`, `ui`, `tutorial`, `game` 9개 파일이 있습니다.
+> - 파일 구조: `assets/` 폴더 없이 그림(캔버스)과 소리(Web Audio)를 코드로 만듭니다. `js/`에는 `economy`, `company`, `zoo`, `cafe`, `hospital`, `save`, `news`, `sound`, `tablock`, `office`, `ui`, `tutorial`, `game` 13개 파일이 있습니다. (2026-11-14 기준)
 > - 책상 업그레이드: 한 번만 사는 것이 아니라 Lv.5까지 오르고, 레벨마다 직원 1명당 +3입니다.
 > - 탕비실·회의실: 비용 200·600, 수익 비율(%) 보너스이며 Lv.3까지 오릅니다.
 > - 하단 버튼: 탕비실·회의실 버튼 대신 "추천 / 업그레이드 / 프로젝트 / 회사" 버튼으로 바뀌었습니다.

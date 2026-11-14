@@ -62,6 +62,7 @@ window.LL = window.LL || {};
       tutorialVersion: s.tutorialVersion,
       tips: s.tips,
       hospital: s.hospital,
+      cafe: s.cafe,
       gems: s.gems,
       pets: s.pets,
       pet: s.pet,
@@ -196,6 +197,12 @@ window.LL = window.LL || {};
       const list = Array.isArray(hr.queue) ? hr.queue : (hr.emerg ? [hr.emerg] : []);
       s.hospital.queue = list.filter(known).slice(0, 3).map(function (e) { return { id: String(e.id) }; });
     } else s.hospital = null;
+    // 카페거리: 메뉴 레벨 0~5 (없으면 아직 안 연 것)
+    const cr = raw.cafe;
+    if (cr && typeof cr === 'object' && LL.Cafe) {
+      s.cafe = LL.Cafe.newCafe();
+      LL.Cafe.MENU_IDS.forEach(function (id) { s.cafe[id] = Math.max(0, Math.min(LL.Cafe.CFG.MAX_LEVEL, Math.floor(num(cr[id], 0)))); });
+    } else s.cafe = null;
     // 보석·펫. 💎이 없던 예전 저장은 이미 깬 업적만큼 💎을 한 번에 줌
     if (raw.gems === undefined && LL.Company) {
       s.gems = Object.keys(s.achievements).reduce(function (sum, id) { return sum + LL.Company.achievementGems(id); }, 0);

@@ -6,6 +6,8 @@
    - 같은 펫이 또 나오면 강화 +1 (최대 +5). 낮은 등급일수록 강화로 많이 세져서
      C등급도 +5까지 키우면 S등급 못지않게 쓸 수 있어요
    - 펫은 한 마리만 데리고 다닐 수 있고, 그 펫의 효과만 적용돼요
+   - 도감 세트: 같은 효과의 펫 3마리를 모두 가지면(데리고 다니지 않아도) 세트 효과,
+     12마리를 다 모으면 십이지 완성 효과가 더해져요
    화면(DOM)은 건드리지 않고 상태만 바꿉니다.
    ========================================================= */
 window.LL = window.LL || {};
@@ -17,8 +19,8 @@ window.LL = window.LL || {};
   const CFG = {
     UNLOCK_RANK: 4,        // 동물원이 열리는 회사 등급 (4 = 대기업)
     GEM_COST: 30,          // 보석 뽑기 1번
-    MONEY_CYCLES: 150,     // 돈 뽑기 = 한 번의 수익 × 150 (약 15~20분 수익)
-    MONEY_MIN: 500000,     // 돈 뽑기 최소 비용
+    MONEY_CYCLES: 120,     // 돈 뽑기 = 한 번의 수익 × 120 (대박 포함 실제로 약 5~6분 수익)
+    MONEY_MIN: 300000,     // 돈 뽑기 최소 비용 (대기업 직후 첫 뽑기 부담 완화)
     MAX_LEVEL: 6,          // 펫 레벨 1~6 = 화면에선 +0 ~ +5 (같은 펫이 나오면 +1)
     // 강화 1번마다 효과가 기본값의 몇 %씩 늘어나는지 (등급이 낮을수록 많이)
     //   +5일 때: S 2.25배 · A 2.75배 · B 3.5배 · C 5배
@@ -74,12 +76,48 @@ window.LL = window.LL || {};
     return EFFECTS[p.effect][p.grade] * (1 + CFG.STAR_STEP[p.grade] * stars(level));
   }
   // 데리고 있는 펫이 주는 효과 (type이 다르면 0)
-  function bonus(s, type) {
+  function equipBonus(s, type) {
     const id = s.pet;
     if (!id || !s.pets || !s.pets[id]) return 0;
     const p = findPet(id);
     return p && p.effect === type ? petValue(id, s.pets[id]) : 0;
   }
+
+  // ---------- 도감 세트 ----------
+  //   효과 종류마다 펫이 3마리씩 있어요 (S·A 1마리 + B 1마리 + C 1마리 정도)
+  //   그 3마리를 모두 가지면 세트 효과. 강화 레벨과 상관없이 갖고만 있으면 돼요
+  const SETS = [
+    { id: 'income',  name: '부자 세트',   effect: 'income',  value: 0.05 },  // 용 · 소 · 쥐
+    { id: 'project', name: '부지런 세트', effect: 'project', value: 0.10 },  // 호랑이 · 말 · 닭
+    { id: 'crit',    name: '행운 세트',   effect: 'crit',    value: 0.03 },  // 원숭이 · 강아지 · 토끼
+    { id: 'offline', name: '꿀잠 세트',   effect: 'offline', value: 0.10 }   // 뱀 · 양 · 돼지
+  ];
+  const FULL_SET = { id: 'all', name: '십이지 완성', effect: 'income', value: 0.10 }; // 12종 모두
+  function setMembers(set) {
+    if (set.id === 'all') return PET_IDS.slice();
+    return PETS.filter(function (p) { return p.effect === set.effect; }).map(function (p) { return p.id; });
+  }
+  function setOwned(s, set) {
+    return setMembers(set).filter(function (id) { return s.pets && s.pets[id]; }).length;
+  }
+  function setDone(s, set) { return setOwned(s, set) >= setMembers(set).length; }
+  function allSets() { return SETS.concat([FULL_SET]); }
+  // 완성한 세트들이 주는 효과 합계
+  function setBonus(s, type) {
+    return allSets().reduce(function (sum, set) {
+      return sum + (set.effect === type && setDone(s, set) ? set.value : 0);
+    }, 0);
+  }
+  // 지금 완성된 세트 id 목록 (뽑기 전후 비교용)
+  function doneSetIds(s) { return allSets().filter(function (set) { return setDone(s, set); }).map(function (set) { return set.id; }); }
+  // "수익 +5%" 같은 세트 효과 설명
+  function setText(set) {
+    const v = Math.round(set.value * 100);
+    return EFFECTS[set.effect].name + ' +' + v + (set.effect === 'offline' || set.effect === 'crit' ? '%p' : '%');
+  }
+
+  // 펫이 주는 효과 전체 = 데리고 다니는 펫 + 도감 세트
+  function bonus(s, type) { return equipBonus(s, type) + setBonus(s, type); }
   // "수익 +18%" 같은 설명
   function effectText(id, level) {
     const p = findPet(id);
@@ -120,6 +158,7 @@ window.LL = window.LL || {};
       if (s.money < cost) return { ok: false, message: '돈이 ' + Math.ceil(cost - s.money) + ' 부족해요' };
       s.money -= cost;
     }
+    const setsBefore = doneSetIds(s);
     const pet = roll();
     const before = s.pets[pet.id] || 0;
     const maxed = before >= CFG.MAX_LEVEL;
@@ -127,7 +166,9 @@ window.LL = window.LL || {};
     else s.gems += 10; // 이미 +5면 💎 10개로 돌려줌
     s.zooPulls = (s.zooPulls || 0) + 1;
     if (!s.pet) s.pet = pet.id; // 처음 뽑은 펫은 바로 데리고 다님
-    return { ok: true, pet: pet, level: s.pets[pet.id], isNew: before === 0, maxed: maxed };
+    // 이번 뽑기로 새로 완성된 도감 세트
+    const newSets = allSets().filter(function (set) { return setsBefore.indexOf(set.id) < 0 && setDone(s, set); });
+    return { ok: true, pet: pet, level: s.pets[pet.id], isNew: before === 0, maxed: maxed, newSets: newSets };
   }
 
   function equip(s, id) {
@@ -138,7 +179,8 @@ window.LL = window.LL || {};
 
   LL.Zoo = {
     CFG: CFG, GRADES: GRADES, GRADE_IDS: GRADE_IDS, EFFECTS: EFFECTS, PETS: PETS, PET_IDS: PET_IDS,
-    findPet: findPet, unlocked: unlocked, petValue: petValue, bonus: bonus, effectText: effectText,
+    findPet: findPet, unlocked: unlocked, petValue: petValue, bonus: bonus, equipBonus: equipBonus, effectText: effectText,
+    SETS: SETS, FULL_SET: FULL_SET, allSets: allSets, setMembers: setMembers, setOwned: setOwned, setDone: setDone, setBonus: setBonus, setText: setText,
     stars: stars, starText: starText,
     moneyCost: moneyCost, pull: pull, equip: equip
   };

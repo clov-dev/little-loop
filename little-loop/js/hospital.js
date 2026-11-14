@@ -22,6 +22,7 @@ window.LL = window.LL || {};
     EMERG_MAX: 10,
     QUEUE_MAX: 3,      // 응급 환자는 최대 3명까지 줄을 섬 (꽉 차면 새 환자가 안 옴)
     TRANSFER_TRUST: 1, // 치료할 수 없을 때 "다른 병원으로 보내기" 신뢰도
+    TRANSFER_MONEY: 1, // 보낼 때 받는 이송 지원금 = 병원 한 번의 수익 × 1 (경증 치료는 × 4)
     OUT_TRUST: 0.01,   // 외래 진료: 간호사 1명이 매주 주는 신뢰도
     OUT_CARE: 0.4,     // 간호 교육 레벨마다 외래 진료 +40%
     OUT_OFFLINE_HOURS: 8, // 꺼 둔 동안의 외래 진료는 최대 8시간까지 (오프라인 보상 비율만큼)
@@ -84,7 +85,7 @@ window.LL = window.LL || {};
   function outpatientPerWeek(s) {
     const h = s.hospital;
     if (!h) return 0;
-    return h.nurses * CFG.OUT_TRUST * (1 + CFG.OUT_CARE * h.care);
+    return h.nurses * CFG.OUT_TRUST * (1 + CFG.OUT_CARE * h.care) * (LL.Cafe ? LL.Cafe.outpatientFactor(s) : 1);
   }
   // 꺼 둔 동안의 외래 진료 신뢰도 (오프라인 보상 비율만큼, 최대 8시간)
   function offlineTrust(s, elapsedMs) {
@@ -159,6 +160,10 @@ window.LL = window.LL || {};
     const rankUp = addTrust(s, lv.trust);
     return { ok: true, message: c.name + ' 치료 완료! 신뢰도 +' + lv.trust, money: money, trust: lv.trust, rankUp: rankUp };
   }
+  // 보낼 때 받는 이송 지원금
+  function transferMoney(s) {
+    return Math.round(E.hospitalIncome(s) * CFG.TRANSFER_MONEY / 10) * 10;
+  }
   // 다른 병원으로 보내기 (치료할 수 없을 때)
   function transfer(s) {
     const h = s.hospital;
@@ -166,7 +171,9 @@ window.LL = window.LL || {};
     if (!c) return { ok: false, message: '기다리는 환자가 없어요' };
     h.queue.shift();
     const rankUp = addTrust(s, CFG.TRANSFER_TRUST);
-    return { ok: true, message: c.name + '를 큰 병원으로 보냈어요. 신뢰도 +' + CFG.TRANSFER_TRUST, rankUp: rankUp };
+    const money = transferMoney(s);
+    LL.Company.earn(s, money);
+    return { ok: true, message: c.name + '를 큰 병원으로 보냈어요. 신뢰도 +' + CFG.TRANSFER_TRUST, money: money, rankUp: rankUp };
   }
 
   // 응급팀 업그레이드 카드 정보
@@ -181,7 +188,7 @@ window.LL = window.LL || {};
   LL.Hospital = {
     CFG: CFG, LEVELS: LEVELS, CASES: CASES, findCase: findCase,
     trust: trust, rankIndex: rankIndex, canTreat: canTreat, needText: needText, moneyFor: moneyFor,
-    tick: tick, treat: treat, transfer: transfer,
+    tick: tick, treat: treat, transfer: transfer, transferMoney: transferMoney,
     queue: queue, firstCase: firstCase, fmtTrust: fmtTrust,
     outpatientPerWeek: outpatientPerWeek, offlineTrust: offlineTrust, addTrust: addTrust,
     TEAM_COSTS: TEAM_COSTS, TEAM_MAX: TEAM_MAX, teamText: teamText, teamCost: teamCost
