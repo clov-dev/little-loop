@@ -1567,9 +1567,356 @@ window.LL = window.LL || {};
   function celebrateStation() { sparkleAt(90, 100, 30); }
 
   // ==========================================================
+  //  펫 꾸미기: 펫 그림 위에 씌우는 작은 소품 (능력치 없음)
+  //    펫마다 머리(h) · 목(n) · 얼굴(f) · 등(b) 기준점이 다름 (그림 왼쪽 위 기준)
+  //    기준점이 없는 펫은 네 발 동물(quad) 기본값
+  // ==========================================================
+  const DECO_ANCHOR_QUAD = { hat: [12, 1], neck: [11, 8], face: [13, 4], back: [6, 5] };
+  const DECO_ANCHORS = {
+    rat:     { hat: [11, 4], neck: [11, 11], face: [13, 7], back: [6, 7] },
+    rabbit:  { hat: [11, 4], neck: [11, 10], face: [12, 6], back: [6, 8] },
+    snake:   { hat: [6, 1],  neck: [6, 6],   face: [7, 2],  back: [8, 6] },
+    sheep:   { hat: [12, 3], neck: [11, 9],  face: [13, 5], back: [6, 4] },
+    monkey:  { hat: [8, 0],  neck: [8, 7],   face: [9, 3],  back: [8, 8] },
+    rooster: { hat: [12, 1], neck: [11, 7],  face: [12, 3], back: [6, 5] }
+  };
+  // 소품 하나 그리기. (ax, ay) = 기준점 (머리는 머리 꼭대기, 목은 목, 얼굴은 눈, 등은 등 위)
+  function drawDecoItem(id, ax, ay) {
+    switch (id) {
+      case 'straw':   // 밀짚모자
+        r(ax - 5, ay - 1, 11, 2, P.ol); r(ax - 4, ay - 1, 9, 1, '#e8c46a');
+        r(ax - 3, ay - 4, 7, 3, P.ol); r(ax - 2, ay - 3, 5, 2, '#e8c46a'); r(ax - 2, ay - 2, 5, 1, P.red);
+        break;
+      case 'beanie':  // 털모자
+        r(ax - 3, ay - 4, 7, 5, P.ol); r(ax - 2, ay - 3, 5, 3, P.blue); r(ax - 2, ay - 1, 5, 1, '#8fb0d6');
+        r(ax - 1, ay - 6, 3, 2, P.ol); r(ax, ay - 6, 1, 1, P.paper);
+        break;
+      case 'party':   // 파티 모자 (고깔)
+        r(ax - 1, ay - 7, 2, 2, P.yellow);
+        r(ax - 1, ay - 5, 3, 2, P.ol); r(ax, ay - 5, 1, 2, '#e0607e');
+        r(ax - 2, ay - 3, 5, 2, P.ol); r(ax - 1, ay - 3, 3, 2, '#e0607e'); r(ax - 1, ay - 2, 3, 1, P.yellowLight);
+        r(ax - 3, ay - 1, 7, 2, P.ol); r(ax - 2, ay - 1, 5, 1, '#e0607e');
+        break;
+      case 'crown':   // 왕관
+        r(ax - 4, ay - 3, 9, 4, P.ol); r(ax - 3, ay - 2, 7, 2, P.yellow);
+        r(ax - 4, ay - 5, 1, 2, P.ol); r(ax, ay - 5, 1, 2, P.ol); r(ax + 4, ay - 5, 1, 2, P.ol);
+        r(ax - 3, ay - 4, 1, 1, P.yellow); r(ax, ay - 4, 1, 1, P.yellow); r(ax + 3, ay - 4, 1, 1, P.yellow);
+        r(ax, ay - 2, 1, 1, P.red);
+        break;
+      case 'ribbon':  // 리본
+        r(ax - 3, ay - 1, 3, 3, P.ol); r(ax + 1, ay - 1, 3, 3, P.ol);
+        r(ax - 2, ay, 1, 1, '#f08aa5'); r(ax + 2, ay, 1, 1, '#f08aa5'); r(ax, ay, 1, 1, '#c0405e');
+        break;
+      case 'scarf':   // 목도리
+        r(ax - 3, ay - 1, 7, 2, P.red); r(ax - 1, ay - 1, 1, 2, P.paper); r(ax + 2, ay - 1, 1, 2, P.paper);
+        r(ax - 3, ay + 1, 2, 3, P.red); r(ax - 3, ay + 2, 2, 1, P.paper);
+        break;
+      case 'bell':    // 방울
+        r(ax - 3, ay - 1, 7, 1, P.red);
+        r(ax - 1, ay, 3, 3, P.ol); r(ax, ay, 1, 2, P.yellow); r(ax, ay + 2, 1, 1, P.yellowDark);
+        break;
+      case 'bowtie':  // 나비넥타이
+        r(ax - 3, ay - 1, 3, 3, P.ol); r(ax + 1, ay - 1, 3, 3, P.ol);
+        r(ax - 2, ay, 1, 1, P.blue); r(ax + 2, ay, 1, 1, P.blue); r(ax, ay, 1, 1, P.ol);
+        break;
+      case 'glasses': // 동그란 안경 (옆에서 본 모습: 알 하나 + 다리)
+        r(ax - 1, ay - 1, 3, 3, P.ol); r(ax, ay, 1, 1, '#cfe6ee'); r(ax - 4, ay, 3, 1, P.ol);
+        break;
+      case 'shades':  // 선글라스
+        r(ax - 1, ay - 1, 3, 2, P.dark); r(ax + 1, ay - 1, 1, 1, '#7a8796'); r(ax - 4, ay - 1, 3, 1, P.dark);
+        break;
+      case 'cape':    // 작은 망토
+        r(ax - 3, ay - 1, 7, 3, P.ol); r(ax - 2, ay, 5, 1, '#9b6bc9');
+        r(ax - 4, ay + 2, 3, 3, P.ol); r(ax - 3, ay + 2, 1, 2, '#9b6bc9');
+        r(ax + 1, ay - 1, 1, 1, P.yellow);
+        break;
+      case 'mask':    // 마스크 (눈 아래 코·입을 덮고, 끈은 귀 쪽으로)
+        r(ax - 1, ay + 1, 4, 3, P.ol); r(ax, ay + 1, 3, 2, P.paper); r(ax + 1, ay + 2, 1, 1, '#cfe6ee');
+        r(ax - 4, ay + 1, 3, 1, P.ol);
+        break;
+    }
+  }
+  function decoAnchor(petId, slot) { return (DECO_ANCHORS[petId] || DECO_ANCHOR_QUAD)[slot]; }
+  // 펫 그림 + 쓰고 있는 꾸미기 (decoId가 없으면 펫만)
+  function drawAnimalWithDeco(petId, decoId, x, y) {
+    drawAnimal(petId, x, y);
+    const d = decoId && LL.Market ? LL.Market.findPetDeco(decoId) : null;
+    if (!d) return;
+    const a = decoAnchor(petId, d.slot);
+    drawDecoItem(decoId, x + a[0], y + a[1]);
+  }
+  // 소품만 아이콘으로 (16칸 가운데)
+  const DECO_ICON_AT = { hat: [8, 11], neck: [8, 7], face: [9, 8], back: [8, 10] };
+  const DECO_ICON_2X = { hat: [4, 7], neck: [4, 3], face: [5, 4], back: [5, 5] }; // 2배로 그릴 때 기준점 (8칸 기준)
+
+  // ==========================================================
+  //  마을 장식 12개: (cx, by) = 아래 가운데. 높이 16칸 안
+  // ==========================================================
+  function drawTownDeco(id, cx, by, now) {
+    switch (id) {
+      case 'bench':
+        r(cx - 7, by - 9, 14, 2, P.ol); r(cx - 6, by - 9, 12, 1, P.woodLight);
+        r(cx - 7, by - 5, 14, 2, P.ol); r(cx - 6, by - 5, 12, 1, P.wood);
+        r(cx - 6, by - 7, 1, 2, P.ol); r(cx + 5, by - 7, 1, 2, P.ol);
+        r(cx - 6, by - 3, 1, 3, P.ol); r(cx + 5, by - 3, 1, 3, P.ol);
+        break;
+      case 'lamp': {
+        const on = Math.floor(now / 900) % 6 !== 0;
+        r(cx - 1, by - 11, 2, 11, '#4a4448'); r(cx - 2, by - 2, 4, 2, '#4a4448');
+        box(cx - 3, by - 15, 6, 4, on ? P.yellowLight : P.cream);
+        break;
+      }
+      case 'flowers': {
+        const cols = [P.red, P.yellow, '#f08aa5', '#9b6bc9', P.paper];
+        box(cx - 7, by - 4, 14, 4, P.woodDark);
+        r(cx - 6, by - 5, 12, 1, P.leaf);
+        for (let k = 0; k < 4; k++) { r(cx - 5 + k * 3, by - 7, 2, 2, cols[k]); r(cx - 5 + k * 3, by - 5, 1, 1, P.leafDark); }
+        break;
+      }
+      case 'bikes':
+        r(cx - 7, by - 2, 14, 1, P.grayDark);
+        for (let b = 0; b < 2; b++) {
+          const x0 = cx - 7 + b * 7, col = b ? P.blue : P.red;
+          r(x0, by - 5, 3, 3, P.ol); r(x0 + 1, by - 4, 1, 1, P.paper);
+          r(x0 + 4, by - 5, 3, 3, P.ol); r(x0 + 5, by - 4, 1, 1, P.paper);
+          r(x0 + 1, by - 7, 5, 1, col); r(x0 + 2, by - 6, 3, 1, col); r(x0 + 4, by - 8, 2, 1, P.ol);
+        }
+        break;
+      case 'busstop':
+        r(cx - 7, by - 14, 14, 2, P.ol); r(cx - 6, by - 14, 12, 1, P.teal);
+        r(cx - 7, by - 12, 1, 12, P.ol); r(cx + 5, by - 12, 1, 12, P.ol);
+        r(cx - 6, by - 12, 6, 7, '#cfe6ee');
+        r(cx - 5, by - 4, 9, 1, P.wood);
+        r(cx + 6, by - 16, 3, 3, P.blue); r(cx + 7, by - 13, 1, 13, P.ol);
+        break;
+      case 'balloon': {
+        const sw = Math.floor(now / 500) % 2;
+        box(cx - 6, by - 5, 12, 4, P.yellow); r(cx - 5, by - 1, 2, 1, P.ol); r(cx + 3, by - 1, 2, 1, P.ol);
+        r(cx - 3, by - 10, 1, 5, P.ol); r(cx, by - 12, 1, 7, P.ol); r(cx + 3, by - 10, 1, 5, P.ol);
+        disc(cx - 3 - sw, by - 12, 2, P.red); disc(cx + sw, by - 14, 2, P.blue); disc(cx + 3 - sw, by - 12, 2, '#8db85a');
+        break;
+      }
+      case 'banner':
+        r(cx - 7, by - 15, 1, 15, P.woodDark); r(cx + 6, by - 15, 1, 15, P.woodDark);
+        box(cx - 6, by - 14, 12, 7, P.paper);
+        r(cx - 4, by - 12, 8, 1, P.red); r(cx - 3, by - 10, 6, 1, P.red);
+        break;
+      case 'cherry':
+        r(cx - 1, by - 6, 2, 6, P.woodDark);
+        disc(cx, by - 10, 5, P.ol); disc(cx, by - 10, 4, '#f4b6c8');
+        disc(cx - 2, by - 11, 2, '#f7d4dd'); disc(cx + 2, by - 9, 2, '#e996b0');
+        r(cx + 4, by - 3 - Math.floor(now / 400) % 3, 1, 1, '#f4b6c8');
+        break;
+      case 'snowman':
+        disc(cx, by - 4, 4, P.ol); disc(cx, by - 4, 3, P.paper);
+        disc(cx, by - 10, 3, P.ol); disc(cx, by - 10, 2, P.paper);
+        r(cx - 1, by - 11, 1, 1, P.ol); r(cx + 1, by - 11, 1, 1, P.ol); r(cx, by - 10, 2, 1, '#e08a2e');
+        r(cx - 3, by - 7, 6, 1, P.red);
+        r(cx - 3, by - 14, 6, 1, P.dark); r(cx - 2, by - 16, 4, 2, P.dark);
+        break;
+      case 'fountain': {
+        const k = Math.floor(now / 250) % 3;
+        box(cx - 7, by - 5, 14, 5, P.gray); r(cx - 6, by - 4, 12, 2, '#6fc3e3');
+        r(cx - 1, by - 10, 2, 6, P.grayDark); r(cx - 3, by - 11, 6, 1, P.grayDark);
+        r(cx - 1, by - 14 + k, 2, 3, '#a8dcef'); r(cx - 4, by - 9 + k, 1, 2, '#a8dcef'); r(cx + 3, by - 9 + (2 - k), 1, 2, '#a8dcef');
+        break;
+      }
+      case 'statue':
+        box(cx - 4, by - 5, 8, 5, P.gray);
+        r(cx - 2, by - 12, 4, 7, '#8a9a7a'); disc(cx, by - 13, 2, '#8a9a7a');
+        r(cx + 2, by - 15, 1, 5, '#8a9a7a'); r(cx - 3, by - 10, 1, 3, '#8a9a7a');
+        break;
+      case 'clock':
+        box(cx - 3, by - 15, 7, 15, P.cream);
+        r(cx - 4, by - 16, 9, 2, BRICK_DARK);
+        disc(cx + 1, by - 10, 2, P.ol); r(cx + 1, by - 11, 1, 1, P.paper);
+        r(cx, by - 4, 2, 4, P.woodDark);
+        break;
+    }
+  }
+  // ==========================================================
+  //  마을 지도 맨 아래 광장 (시장을 지으면 생김): 장식이 놓이는 작은 공원
+  //    왼쪽 = 정류장 모퉁이 · 가운데 = 분수 광장 · 오른쪽 = 축제 모퉁이
+  //    장식마다 자리가 정해져 있고, 없는 자리는 흐린 점선으로 비어 보임 (모을수록 공원이 완성)
+  //    놓은 장식 수만큼 산책하는 사람이 늘고, 12개를 다 놓으면 광장 아치와 꼬마전구가 켜짐
+  //    시장 창 [꾸미기]에서 장식을 눌러 놓기 / 치우기
+  // ==========================================================
+  const PLAZA_TOP = 274, PLAZA_H = 60;
+  const PLAZA_SQ = { x0: 52, x1: 128, y0: PLAZA_TOP + 8, y1: PLAZA_TOP + 56 }; // 가운데 돌 광장
+  const PLAZA_SPOTS = {
+    busstop: { cx: 18, by: PLAZA_TOP + 24 }, lamp: { cx: 40, by: PLAZA_TOP + 22 },
+    bikes: { cx: 21, by: PLAZA_TOP + 52 },   cherry: { cx: 42, by: PLAZA_TOP + 54 },
+    clock: { cx: 66, by: PLAZA_TOP + 26 },   statue: { cx: 114, by: PLAZA_TOP + 26 },
+    fountain: { cx: 90, by: PLAZA_TOP + 42 }, flowers: { cx: 66, by: PLAZA_TOP + 50 },
+    bench: { cx: 114, by: PLAZA_TOP + 50 },
+    banner: { cx: 146, by: PLAZA_TOP + 22 }, balloon: { cx: 168, by: PLAZA_TOP + 24 },
+    snowman: { cx: 152, by: PLAZA_TOP + 52 }
+  };
+  function plazaPlaced(state, id) { return !!(LL.Market && LL.Market.isPlaced(state, id)); }
+  // 산 장식을 바로 보여 주기: 지도를 광장까지 내리고 그 자리를 반짝이게 (game.js가 마을로 옮긴 뒤 부름)
+  function focusTownDeco(state, id) {
+    townScroll = townMaxScroll(state);
+    const p = PLAZA_SPOTS[id];
+    if (!p) return;
+    particles.length = 0;
+    sparkleAt(p.cx, p.by - 8, 22);
+  }
+  function drawPlaza(state, now) {
+    const T = PLAZA_TOP, S = PLAZA_SQ;
+    // 잔디 · 위쪽 보도 · 보도에서 광장으로 들어가는 길
+    r(0, T, W, PLAZA_H, '#9cc46a');
+    for (let y = T + 8; y < T + PLAZA_H; y += 7) for (let x = (y % 14) ? 3 : 8; x < W; x += 11) r(x, y, 1, 2, '#86b157');
+    r(0, T, W, 6, '#d6cdb9'); r(0, T + 6, W, 1, '#c9b894');
+    r(84, T + 6, 12, 2, '#e3d6bc');
+    // 가운데 돌 광장 (네모 + 타일 줄)
+    r(S.x0, S.y0, S.x1 - S.x0, S.y1 - S.y0, '#c9b894');
+    r(S.x0 + 1, S.y0 + 1, S.x1 - S.x0 - 2, S.y1 - S.y0 - 2, '#e3d6bc');
+    for (let y = S.y0 + 5; y < S.y1 - 2; y += 6) for (let x = S.x0 + ((y % 12) ? 3 : 7); x < S.x1 - 4; x += 9) r(x, y, 4, 1, '#d2c3a4');
+    // 분수 자리 둥근 돌
+    disc(90, T + 39, 11, '#d2c3a4');
+    // 양쪽 모퉁이 흙길
+    r(4, T + 30, 44, 3, '#c9a87a'); r(132, T + 30, 44, 3, '#c9a87a');
+    const M = LL.Market;
+    let placed = 0;
+    // 뒤쪽(위)부터 그려야 앞의 장식이 뒤를 가림
+    Object.keys(PLAZA_SPOTS).sort(function (a, b) { return PLAZA_SPOTS[a].by - PLAZA_SPOTS[b].by; }).forEach(function (id) {
+      const p = PLAZA_SPOTS[id];
+      if (plazaPlaced(state, id)) { drawTownDeco(id, p.cx, p.by, now); placed += 1; return; }
+      // 빈 자리: 흐린 점선 네모 (뭐가 들어올지 자리만 보임)
+      ctx.globalAlpha = 0.45;
+      for (let k = 0; k < 12; k += 2) { r(p.cx - 6 + k, p.by - 1, 1, 1, P.ol); r(p.cx - 6 + k, p.by - 8, 1, 1, P.ol); }
+      for (let k = 0; k < 8; k += 2) { r(p.cx - 6, p.by - 8 + k, 1, 1, P.ol); r(p.cx + 5, p.by - 8 + k, 1, 1, P.ol); }
+      ctx.globalAlpha = 1;
+    });
+    // 산책하는 사람: 놓은 장식 6개마다 한 명 (최대 2명). 분수 위·아래 길에서 양쪽 장식 사이만 오감
+    const walkers = Math.min(2, Math.floor(placed / 6));
+    for (let k = 0; k < walkers; k++) {
+      const sp = STAFF[(k * 2 + 1) % STAFF.length];
+      const span = 30, sx = ((now / (90 + k * 25)) + k * 23) % (span * 2);
+      const px = Math.round(74 + (sx < span ? sx : span * 2 - sx)), py = T + [12, 45][k];
+      const step = Math.floor(now / 220 + k) % 2;
+      disc(px + 2, py, 2, P.skin); r(px, py - 2, 4, 1, sp.hair);
+      r(px, py + 2, 5, 5, P.ol); r(px + 1, py + 3, 3, 3, sp.shirt);
+      r(px + 1, py + 7, 1, 2 - step, P.ol); r(px + 3, py + 7, 1, 1 + step, P.ol);
+    }
+    // 12개를 다 놓으면: 광장 입구 아치 + 꼬마전구
+    if (placed >= M.TOWN_DECOS.length) {
+      r(S.x0 + 4, T + 1, 2, 10, P.woodDark); r(S.x1 - 6, T + 1, 2, 10, P.woodDark);
+      box(S.x0 + 14, T - 1, S.x1 - S.x0 - 28, 6, P.yellow);
+      for (let k = 0; k < 5; k++) r(S.x0 + 20 + k * 9, T + 1, 5, 1, P.red);
+      for (let x = S.x0 + 6; x < S.x1 - 6; x += 5) {
+        const on = (Math.floor(now / 350) + x) % 3 !== 0;
+        r(x, T + 8 + Math.round(Math.sin((x - S.x0) / 10) * 1.5), 1, 1, on ? P.yellowLight : P.yellowDark);
+      }
+    }
+  }
+
+  // ==========================================================
+  //  전통시장: 천막 가판대 3곳 (환전 · 펫 잡화점 · 마을 장식점) + 등불 줄 + 장 보는 사람들
+  //    가판대 위에 오늘 진열된 물건이 보이고, 다 팔리면 빈 가판대
+  // ==========================================================
+  const AWNINGS = [[P.red, P.paper], [P.blue, P.paper], [P.leaf, P.paper]];
+  function drawAwning(x, y, w, cols) {
+    r(x - 1, y - 1, w + 2, 9, P.ol);
+    for (let k = 0; k < w; k += 6) r(x + k, y, Math.min(6, w - k), 6, (k / 6) % 2 ? cols[1] : cols[0]);
+    // 물결 끝단
+    for (let k = 0; k < w; k += 6) r(x + k + 1, y + 6, 4, 2, (k / 6) % 2 ? cols[1] : cols[0]);
+  }
+  function drawLantern(x, y, now, k) {
+    const glow = (Math.floor(now / 400) + k) % 4 !== 0;
+    r(x, y, 1, 2, P.ol);
+    r(x - 2, y + 2, 5, 6, P.ol); r(x - 1, y + 3, 3, 4, glow ? '#e8573e' : P.red); r(x, y + 4, 1, 1, P.yellowLight);
+    r(x - 1, y + 8, 3, 1, P.yellowDark);
+  }
+  function renderMarket(state, now, dt) {
+    if (!ctx) return;
+    const M = LL.Market, m = state.market;
+    // 하늘 · 뒤쪽 건물
+    r(0, 0, W, H, P.skyLight);
+    r(0, 0, W, 16, P.sky);
+    const cx0 = (Math.floor(now / 170) % (W + 30)) - 15;
+    r(cx0, 8, 14, 3, P.paper); r(cx0 + 4, 6, 6, 2, P.paper);
+    box(4, 24, 40, 44, '#d8c3a5'); box(48, 32, 34, 36, '#c9b08e'); box(98, 20, 38, 48, '#d8c3a5'); box(140, 30, 38, 38, '#c9b08e');
+    for (let k = 0; k < 4; k++) { r(10 + k * 9, 30, 5, 5, P.skyLight); r(104 + k * 8, 26, 4, 5, P.skyLight); r(146 + k * 8, 36, 4, 4, P.skyLight); }
+    // 바닥 (돌길)
+    r(0, 112, W, H - 112, '#d8c9a8');
+    for (let y = 118; y < H; y += 8) for (let x = (y % 16) ? 0 : 6; x < W; x += 12) r(x, y, 8, 1, '#c4b38f');
+    // 짓기 전: 빈 장터 (등불·가판대 없이 뒤쪽 건물과 돌길만)
+    if (!m) { drawParticles(dt); return; }
+    // 홍보 현수막 (레벨 1부터): 위쪽에 큰 띠
+    if (M.level(state, 'banner') > 0) {
+      box(30, 4, 120, 10, P.paper);
+      r(36, 7, 108, 1, P.red); r(44, 10, 92, 1, P.red);
+      if (M.level(state, 'banner') > 1) { r(30, 14, 1, 6, P.ol); r(149, 14, 1, 6, P.ol); }
+    }
+    // 등불 줄 (가판대 위를 가로지름)
+    for (let x = 0; x < W; x++) r(x, 52 + Math.round(Math.sin(x / 28) * 3), 1, 1, P.ol);
+    for (let k = 0; k < 8; k++) { const lx = 10 + k * 23; drawLantern(lx, 52 + Math.round(Math.sin(lx / 28) * 3), now, k); }
+    // 가판대 3곳
+    const ST = [{ x: 4, icon: 'gem' }, { x: 63, icon: 'pet' }, { x: 122, icon: 'town' }];
+    ST.forEach(function (st, i) {
+      const x = st.x, w = 54;
+      // 상인 (가판대 뒤)
+      const sp = STAFF[(i * 2 + 1) % STAFF.length], bob = Math.floor(now / 800 + i) % 2;
+      disc(x + 27, 84 - bob, 4, P.ol); disc(x + 27, 84 - bob, 3, P.skin); r(x + 24, 80 - bob, 7, 2, sp.hair);
+      r(x + 22, 88 - bob, 10, 8, P.ol); r(x + 23, 89 - bob, 8, 7, sp.shirt);
+      // 기둥 · 천막
+      r(x + 1, 70, 2, 42, P.woodDark); r(x + w - 3, 70, 2, 42, P.woodDark);
+      drawAwning(x, 66, w, AWNINGS[i]);
+      // 진열대
+      box(x, 96, w, 16, P.woodLight); r(x + 1, 97, w - 2, 2, P.woodHi); r(x + 1, 104, w - 2, 1, P.wood);
+    });
+    // 환전: 남은 💎 묶음만큼 보석 상자
+    for (let k = 0; k < m.stock.ex; k++) {
+      const gx = 12 + k * 14;
+      box(gx, 89, 10, 7, P.woodDark);
+      r(gx + 2, 87, 2, 2, '#6fc3e3'); r(gx + 5, 86, 2, 3, '#a8dcef'); r(gx + 7, 88, 1, 1, '#6fc3e3');
+      if ((Math.floor(now / 300) + k) % 5 === 0) r(gx + 5, 84, 1, 1, P.paper);
+    }
+    if (m.stock.ex <= 0) { box(16, 88, 30, 8, P.paper); r(20, 91, 22, 1, P.grayDark); }
+    // 펫 잡화점: 진열된 꾸미기
+    m.stock.pet.forEach(function (id, k) {
+      const d = M.findPetDeco(id), at = DECO_ICON_AT[d.slot];
+      drawDecoItem(id, 63 + 6 + k * 12 + (at[0] - 8), 92 + (at[1] - 11));
+    });
+    // 마을 장식점: 진열된 장식 (3개까지 그림)
+    m.stock.town.slice(0, 3).forEach(function (id, k) { drawTownDeco(id, 122 + [10, 44, 27][k], 96, now); }); // 상인 양옆부터
+    // 장 보는 사람들: 돌길을 오감
+    for (let k = 0; k < 5; k++) {
+      const sp = STAFF[k % STAFF.length];
+      const span = W + 20, sx = ((now / (60 + k * 13)) + k * 41) % span;
+      const px = Math.round(k % 2 ? span - sx - 10 : sx - 10), py = 128 + (k % 3) * 18;
+      const step = Math.floor(now / 200 + k) % 2;
+      disc(px + 3, py, 3, P.ol); disc(px + 3, py, 2, P.skin); r(px + 1, py - 3, 5, 2, sp.hair);
+      r(px, py + 3, 7, 8, P.ol); r(px + 1, py + 4, 5, 6, sp.shirt);
+      r(px + 1, py + 11, 2, 3 - step, P.ol); r(px + 4, py + 11, 2, 2 + step, P.ol);
+      if (k === 1) { r(px + 6, py + 6, 4, 4, P.ol); r(px + 7, py + 7, 2, 2, P.woodLight); } // 장바구니
+    }
+    drawParticles(dt);
+  }
+  function celebrateMarket() { sparkleAt(90, 92, 24); }
+  // 마을 지도의 시장: 천막 두 개 + 등불
+  function drawTownMarket(l, state, now) {
+    r(l.x, l.y, l.w, l.h, '#d8c9a8');
+    for (let y = l.y + 4; y < l.y + l.h; y += 8) for (let x = l.x + ((y % 16) ? 1 : 5); x < l.x + l.w; x += 10) r(x, y, 6, 1, '#c4b38f');
+    for (let x = l.x; x < l.x + l.w; x++) r(x, l.y + 12 + Math.round(Math.sin((x - l.x) / 9) * 2), 1, 1, P.ol);
+    for (let k = 0; k < 4; k++) { const lx = l.x + 6 + k * 13; drawLantern(lx, l.y + 12 + Math.round(Math.sin((lx - l.x) / 9) * 2), now, k); }
+    [[l.x + 3, AWNINGS[0]], [l.x + 27, AWNINGS[1]]].forEach(function (t) {
+      r(t[0] + 1, l.y + 30, 1, 18, P.woodDark); r(t[0] + 20, l.y + 30, 1, 18, P.woodDark);
+      drawAwning(t[0], l.y + 26, 22, t[1]);
+      box(t[0], l.y + 42, 22, 8, P.woodLight);
+    });
+    // 오늘 💎이 남아 있으면 반짝
+    if (state.market.stock.ex > 0 && Math.floor(now / 300) % 3) { r(l.x + 10, l.y + 39, 2, 3, '#6fc3e3'); r(l.x + 13, l.y + 40, 2, 2, '#a8dcef'); }
+    const sp = STAFF[3], bob = Math.floor(now / 600) % 2;
+    disc(l.x + 26, l.y + 52 - bob, 2, P.skin); r(l.x + 24, l.y + 54 - bob, 4, 5, sp.shirt);
+  }
+
+  // ==========================================================
   //  마을 지도: 3칸 폭, 줄이 늘어나면 아래로 자람 (위아래로 밀어서 봄)
   //    1줄: 오피스 · 카페 · 병원 / 2줄: 동물원 · 아파트 · 역
-  //    3줄 (역을 지으면 열림): 준비 중(다음 구역 자리) · 빈 땅 · 빈 땅
+  //    3줄 (역을 지으면 열림): 전통시장 · 준비 중(다음 구역 자리) · 빈 땅
+  //    시장을 지으면 맨 아래에 광장 (마을 장식이 놓임)
   //  건물을 누르면 그 구역으로 들어가요 (누른 위치는 townHit으로 확인)
   //  구역을 더 넣을 때: 여기 한 줄 + 아래 renderTown에 그림 + townRows 조건
   // ==========================================================
@@ -1580,22 +1927,25 @@ window.LL = window.LL || {};
     { id: 'zoo',      row: 2, x: 3,   y: 128, w: 52, h: 60 },
     { id: 'apt',      row: 2, x: 64,  y: 128, w: 52, h: 60 },
     { id: 'station',  row: 2, x: 125, y: 128, w: 52, h: 60 },
-    { id: 'soon',     row: 3, x: 3,   y: 210, w: 52, h: 60 },
+    { id: 'market',   row: 3, x: 3,   y: 210, w: 52, h: 60 },
     { id: 'empty1',   row: 3, x: 64,  y: 210, w: 52, h: 60 },
-    { id: 'empty2',   row: 3, x: 125, y: 210, w: 52, h: 60 }
+    { id: 'empty2',   row: 3, x: 125, y: 210, w: 52, h: 60 },
+    { id: 'plaza',    row: 4, x: 0,   y: 274, w: 180, h: 60 }   // 광장 (시장을 지으면). 누르면 시장 창 [꾸미기]
   ];
   // 보이는 줄 수: 역을 지으면 3줄
   function townRows(state) { return state && state.station ? 3 : 2; }
-  function townLots(state) { const n = townRows(state); return TOWN_LOTS.filter(function (l) { return l.row <= n; }); }
+  function townLots(state) { const n = townRows(state); return TOWN_LOTS.filter(function (l) { return l.id === 'plaza' ? !!(state && state.market) : l.row <= n; }); }
   // 지도 전체 높이와 스크롤 (그림 좌표)
   let townScroll = 0;
-  function townHeight(state) { return townRows(state) >= 3 ? 274 : H; }
+  // 시장을 지으면 맨 아래 광장(PLAZA_H)만큼 더 길어짐
+  function townHeight(state) { return townRows(state) >= 3 ? (state.market ? PLAZA_TOP + PLAZA_H : 274) : H; }
   function townMaxScroll(state) { return Math.max(0, townHeight(state) - H); }
   function scrollTown(state, dy) {
     townScroll = Math.max(0, Math.min(townMaxScroll(state), townScroll + dy));
     return townScroll;
   }
-  function getTownScroll() { return townScroll; }
+  // 그릴 때는 정수 칸으로 (소수 칸만큼 옮기면 캔버스가 픽셀을 뭉개서 끌 때 흐려 보임)
+  function getTownScroll() { return Math.round(townScroll); }
   function townHit(cx, cy, state) {
     const y = cy + townScroll;
     const lot = townLots(state).find(function (l) { return cx >= l.x && cx < l.x + l.w && y >= l.y && y < l.y + l.h; });
@@ -1651,7 +2001,7 @@ window.LL = window.LL || {};
     const TH = townHeight(state);
     r(0, 0, W, H, '#9cc46a');
     ctx.save();
-    ctx.translate(0, -townScroll);
+    ctx.translate(0, -Math.round(townScroll)); // 정수 칸만큼만 (흐려지지 않게)
     // 하늘과 언덕
     r(0, 0, W, 44, P.skyLight);
     r(0, 0, W, 14, P.sky);
@@ -1725,8 +2075,17 @@ window.LL = window.LL || {};
     if (state.station) drawTownStation(lt, state, now);
     else if (LL.Station && LL.Station.unlocked(state)) drawConstruction(lt, now);
     else drawLocked(lt.x, lt.y, lt.w, lt.h);
-    // 3줄: 준비 중(다음 구역 자리) · 빈 땅 2칸
-    if (lots.soon) { drawConstruction(lots.soon, now); drawEmptyLot(lots.empty1); drawEmptyLot(lots.empty2); }
+    // 3줄: 전통시장 · 준비 중(다음 구역 자리) · 빈 땅
+    if (lots.market) {
+      const lm = lots.market;
+      if (state.market) drawTownMarket(lm, state, now);
+      else if (LL.Market.unlocked(state)) drawConstruction(lm, now);
+      else drawLocked(lm.x, lm.y, lm.w, lm.h);
+      drawConstruction(lots.empty1, now);
+      drawEmptyLot(lots.empty2);
+    }
+    // 시장을 지으면 맨 아래 광장 (마을 장식)
+    if (state.market) drawPlaza(state, now);
     drawParticles(dt);
     ctx.restore();
   }
@@ -1780,6 +2139,7 @@ window.LL = window.LL || {};
     cafe:     [{ x0: 110, x1: 160, y0: 84, y1: 96 }],     // 카페에서는 카운터 옆 빈자리
     apt:      [{ x0: 30, x1: 140, y0: 162, y1: 166 }],    // 아파트에서는 앞 보도를 산책
     station:  [{ x0: 20, x1: 150, y0: 168, y1: 174 }],    // 역에서는 아래 승강장
+    market:   [{ x0: 20, x1: 150, y0: 166, y1: 176 }],    // 시장에서는 돌길
     town:     [{ x0: 18, x1: 146, y0: 108, y1: 108 }]   // 마을에서는 가로 길을 따라 산책
   };
   const walker = { zone: '', x: 0, y: 0, tx: 0, ty: 0, wait: 0, flip: false };
@@ -1811,13 +2171,14 @@ window.LL = window.LL || {};
       moving = true;
     }
     const hop = moving ? (Math.floor(now / 160) % 2) : 0;
-    const oy = zone === 'town' ? townScroll : 0; // 마을 지도를 밀어 봤으면 그만큼 위로
+    const oy = zone === 'town' ? Math.round(townScroll) : 0; // 마을 지도를 밀어 봤으면 그만큼 위로
     const x = Math.round(walker.x), y = Math.round(walker.y) - hop - oy;
     // 그림자
     ctx.globalAlpha = 0.25; r(x + 3, Math.round(walker.y) - oy + 13, 11, 2, P.dark); ctx.globalAlpha = 1;
     ctx.save();
-    if (walker.flip) { ctx.translate(x + 16, y); ctx.scale(-1, 1); drawAnimal(state.pet, 0, 0); }
-    else drawAnimal(state.pet, x, y);
+    const deco = LL.Market ? LL.Market.wornBy(state, state.pet) : '';
+    if (walker.flip) { ctx.translate(x + 16, y); ctx.scale(-1, 1); drawAnimalWithDeco(state.pet, deco, 0, 0); }
+    else drawAnimalWithDeco(state.pet, deco, x, y);
     ctx.restore();
   }
 
@@ -2088,7 +2449,21 @@ window.LL = window.LL || {};
       r(6, 0, 4, 3, P.ol); r(7, 1, 2, 1, P.gray);
       r(7, 5, 2, 6, P.red); r(5, 7, 6, 2, P.red);
     } else if (name.indexOf('pet_') === 0) {
-      drawAnimal(name.slice(4), 0, 2);
+      // "pet_용" 또는 꾸미기를 쓴 "pet_용@crown"
+      const parts = name.slice(4).split('@');
+      drawAnimalWithDeco(parts[0], parts[1] || '', 0, 2);
+    } else if (name.indexOf('deco_') === 0) {
+      const d = LL.Market && LL.Market.findPetDeco(name.slice(5));
+      // 소품만 보일 때는 너무 작아서 2배로 그림
+      if (d) { const a2 = DECO_ICON_2X[d.slot]; ctx.save(); ctx.scale(2, 2); drawDecoItem(d.id, a2[0], a2[1]); ctx.restore(); }
+    } else if (name.indexOf('town_') === 0) {
+      drawTownDeco(name.slice(5), 8, 16, 0);
+    } else if (name === 'market') {
+      r(2, 4, 1, 12, P.woodDark); r(13, 4, 1, 12, P.woodDark);
+      r(0, 1, 16, 7, P.ol);
+      for (let k = 0; k < 16; k += 4) r(k + 1, 2, 3, 4, (k / 4) % 2 ? P.paper : P.red);
+      r(1, 6, 14, 1, P.red);
+      box(1, 10, 14, 6, P.woodLight); r(5, 8, 2, 2, '#6fc3e3'); r(9, 8, 2, 2, P.yellow);
     } else if (name === 'zoo') {
       drawAnimal('dog', 0, 2);
     } else if (name === 'town') {
@@ -2152,6 +2527,9 @@ window.LL = window.LL || {};
     renderApt: renderApt,
     renderStation: renderStation,
     celebrateStation: celebrateStation,
+    renderMarket: renderMarket,
+    focusTownDeco: focusTownDeco,
+    celebrateMarket: celebrateMarket,
     townLots: townLots,
     scrollTown: scrollTown,
     getTownScroll: getTownScroll,

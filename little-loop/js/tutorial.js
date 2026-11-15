@@ -95,6 +95,12 @@ window.LL = window.LL || {};
       done: function (s) { return !!s.station; }
     },
     {
+      id: 'newMarket', target: '#zoneTabs', below: true,
+      text: '🏮 전통시장을 지을 수 있어요! 장날마다 💎와 꾸미기를 팔아요.',
+      when: function (s) { return LL.Market.unlocked(s) && !s.market; },
+      done: function (s) { return !!s.market; }
+    },
+    {
       id: 'rankLock', target: '#btn-projects',
       text: '층을 늘리려면 회사 등급이 필요해요. 프로젝트를 끝내 평판을 모으세요!',
       when: function (s) { const m = LL.Economy.getMainItem(s); return m.id === 'expand' && m.status === 'locked'; }

@@ -65,6 +65,11 @@ window.LL = window.LL || {};
       cafe: s.cafe,
       apt: s.apt,
       station: s.station,
+      market: s.market,
+      petDeco: s.petDeco,
+      townDeco: s.townDeco,
+      townDecoOff: s.townDecoOff,
+      startedAt: s.startedAt,
       gems: s.gems,
       pets: s.pets,
       pet: s.pet,
@@ -221,6 +226,39 @@ window.LL = window.LL || {};
       s.station = { lines: cl2(sr.lines, 0, SC.MAX_LEVEL, 0), platform: cl2(sr.platform, 0, SC.MAX_LEVEL, 0), tour: cl2(sr.tour, 0, SC.MAX_LEVEL, 0),
         nextTrainIn: cl2(sr.nextTrainIn, 1, 40, 3), rushLeft: cl2(sr.rushLeft, 0, 20, 0) };
     } else s.station = null;
+    // 전통시장: 업그레이드 0~2, 다음 장날까지 0~60주, 진열은 아는 꾸미기 id만 (없으면 아직 안 지은 것)
+    const mr = raw.market;
+    if (mr && typeof mr === 'object' && LL.Market) {
+      const M = LL.Market, MC = M.CFG;
+      const cl3 = function (v, lo, hi, d) { return Math.max(lo, Math.min(hi, Math.floor(num(v, d)))); };
+      const st0 = mr.stock && typeof mr.stock === 'object' ? mr.stock : {};
+      const ids = function (arr, find) { return Array.isArray(arr) ? arr.filter(function (id) { return typeof id === 'string' && find(id); }).slice(0, 4) : []; };
+      s.market = { stalls: cl3(mr.stalls, 0, MC.MAX_LEVEL, 0), exchange: cl3(mr.exchange, 0, MC.MAX_LEVEL, 0), banner: cl3(mr.banner, 0, MC.MAX_LEVEL, 0),
+        nextDayIn: cl3(mr.nextDayIn, 0, 60, 0), days: cl3(mr.days, 0, 1e9, 0), bought: cl3(mr.bought, 0, 1e9, 0), seenDay: cl3(mr.seenDay, 0, 1e9, 0),
+        stock: { ex: cl3(st0.ex, 0, 3, 0), pet: ids(st0.pet, M.findPetDeco), town: ids(st0.town, M.findTownDeco) } };
+    } else s.market = null;
+    // 펫 꾸미기 · 마을 장식 (아는 id만)
+    s.petDeco = { owned: {}, worn: {} };
+    s.townDeco = {};
+    if (LL.Market) {
+      const pd = raw.petDeco && typeof raw.petDeco === 'object' ? raw.petDeco : {};
+      // 예전 "천사 날개(wings)"는 "마스크(mask)"로 바뀜 (v1.4 안에서 교체)
+      const renamed = function (id) { return id === 'wings' ? 'mask' : id; };
+      if (pd.owned && pd.owned.wings === true) pd.owned.mask = true;
+      if (pd.owned && typeof pd.owned === 'object') LL.Market.PET_DECOS.forEach(function (d) { if (pd.owned[d.id] === true) s.petDeco.owned[d.id] = true; });
+      if (pd.worn && typeof pd.worn === 'object') Object.keys(pd.worn).forEach(function (pid) {
+        const did = renamed(pd.worn[pid]);
+        if (LL.Zoo && LL.Zoo.findPet(pid) && s.petDeco.owned[did]) s.petDeco.worn[pid] = did;
+      });
+      const td = raw.townDeco && typeof raw.townDeco === 'object' ? raw.townDeco : {};
+      LL.Market.TOWN_DECOS.forEach(function (d) { if (td[d.id] === true) s.townDeco[d.id] = true; });
+      // 광장에서 치워 둔 장식 (가진 것만)
+      s.townDecoOff = {};
+      const off = raw.townDecoOff && typeof raw.townDecoOff === 'object' ? raw.townDecoOff : {};
+      LL.Market.TOWN_DECOS.forEach(function (d) { if (off[d.id] === true && s.townDeco[d.id]) s.townDecoOff[d.id] = true; });
+    }
+    // 처음 시작한 시각 (v1.4 전 저장은 0 = 기록 없음)
+    s.startedAt = Math.max(0, num(raw.startedAt, 0));
     // 보석·펫. 💎이 없던 예전 저장은 이미 깬 업적만큼 💎을 한 번에 줌
     if (raw.gems === undefined && LL.Company) {
       s.gems = Object.keys(s.achievements).reduce(function (sum, id) { return sum + LL.Company.achievementGems(id); }, 0);

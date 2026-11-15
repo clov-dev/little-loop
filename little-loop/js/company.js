@@ -520,7 +520,11 @@ window.LL = window.LL || {};
     { id: 'crit',     name: '대박!',         desc: '대박 수익 1번',          check: function (s) { return s.stats.crits >= 1; } },
     { id: 'rich',     name: '백만장자',       desc: '총 100만 벌기',          check: function (s) { return s.stats.earned >= 1000000; } },
     { id: 'events10', name: '결정의 달인',    desc: '이벤트 10번 고르기',      check: function (s) { return (s.stats.events || 0) >= 10; } },
-    { id: 'hospital', name: '개원',          desc: '병원 개업',              check: function (s) { return !!s.hospital; } }
+    { id: 'hospital', name: '개원',          desc: '병원 개업',              check: function (s) { return !!s.hospital; } },
+    // 전통시장 (v1.4)
+    { id: 'market1',  name: '첫 장보기',      desc: '시장 가판대에서 하나 사기', check: function (s) { return !!(s.market && s.market.bought); } },
+    { id: 'petDecoAll', name: '패션 리더',    desc: '펫 꾸미기 12개 모두',    check: function (s) { return !!LL.Market && LL.Market.ownedPetDecos(s).length >= LL.Market.PET_DECOS.length; } },
+    { id: 'townDecoAll', name: '꾸며진 마을', desc: '마을 장식 12개 모두',    check: function (s) { return !!LL.Market && LL.Market.ownedTownDecos(s).length >= LL.Market.TOWN_DECOS.length; } }
   ].concat(ANNIVERSARIES.map(function (y) {
     return { id: 'anniv' + y, name: '창립 ' + y + '주년', desc: '창립 후 ' + y + '년', anniv: y,
       check: function (s) { return foundedYears(s) >= y; } };
@@ -530,7 +534,8 @@ window.LL = window.LL || {};
     hire2: 5, facility: 5, floor2: 5, proj1: 5, crit: 5,
     hire10: 10, desk5: 10, rank2: 10, events10: 10, proj10: 10, veteran: 10,
     hire30: 20, facAll: 20, floor5: 20, rank4: 20, rich: 20, hospital: 20,
-    anniv1: 5, anniv10: 10, anniv25: 20, anniv50: 30, anniv100: 50
+    anniv1: 5, anniv10: 10, anniv25: 20, anniv50: 30, anniv100: 50,
+    market1: 5, petDecoAll: 30, townDecoAll: 30
   };
   function achievementGems(id) { return ACH_GEMS[id] || 5; }
   // 새로 달성한 업적을 찾아 기록하고 💎 지급. 반환: { list: [업적...], gems: 합계 }

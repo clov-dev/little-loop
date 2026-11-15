@@ -995,6 +995,30 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .set-count { font-size: 2.9cqw; font-weight: 900; color: var(--wood-dark); }
 .set-row em { font-style: normal; min-width: 9cqw; text-align: right; font-size: 2.6cqw; font-weight: 900; color: var(--wood-dark); }
 .set-row.done em { color: var(--green); }
+
+/* 전통시장 창: 가판대 줄 · 꾸미기 칸 */
+.mk-row { display: flex; align-items: center; gap: 1.6cqw; padding: 1.2cqw 1.6cqw; margin-bottom: 1cqw; background: #fffaf0; border: 0.5cqw solid var(--ol); border-radius: 1.6cqw; }
+.mk-row > canvas { width: 8cqw; height: 8cqw; image-rendering: pixelated; flex: none; }
+.mk-info { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.mk-info b { font-size: 2.9cqw; font-weight: 900; }
+.mk-info span { font-size: 2.4cqw; font-weight: 700; color: var(--wood-dark); }
+.mk-row .proj-btn { flex: none; min-width: 17cqw; display: flex; align-items: center; justify-content: center; gap: 0.6cqw; }
+.mk-row .proj-btn canvas { width: 3.6cqw; height: 3.6cqw; image-rendering: pixelated; }
+.mk-row em { font-style: normal; min-width: 17cqw; text-align: center; font-size: 2.6cqw; font-weight: 900; color: var(--wood-dark); }
+.mk-pet { display: flex; align-items: center; gap: 1.6cqw; padding: 1cqw 1.6cqw; margin-bottom: 1.2cqw; background: #fff3c4; border: 0.5cqw solid var(--ol); border-radius: 1.6cqw; }
+.mk-pet canvas { width: 10cqw; height: 10cqw; image-rendering: pixelated; }
+.mk-pet b { font-size: 3cqw; font-weight: 900; }
+.mk-pet span { font-size: 2.5cqw; font-weight: 700; color: var(--wood-dark); }
+.deco-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2cqw; margin-bottom: 1.6cqw; }
+.deco-chip { display: flex; flex-direction: column; align-items: center; gap: 0.4cqw; padding: 1.2cqw 0.4cqw; font: inherit; color: inherit; background: #fffaf0; border: 0.5cqw solid var(--ol); border-radius: 1.6cqw; text-align: center; }
+button.deco-chip { cursor: pointer; }
+button.deco-chip:disabled { cursor: default; }
+.deco-chip canvas, .deco-chip i { width: 8cqw; height: 8cqw; image-rendering: pixelated; }
+.deco-chip i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 3.6cqw; font-weight: 900; color: var(--wood-dark); background: #efe3c8; border-radius: 1cqw; }
+.deco-chip span { font-size: 2.3cqw; font-weight: 800; line-height: 1.15; }
+.deco-chip small { font-size: 2cqw; font-weight: 700; color: var(--wood-dark); }
+.deco-chip.unknown { opacity: 0.6; }
+.deco-chip.on { background: #fff3c4; box-shadow: 0 0 0 0.6cqw var(--yellow); }
 .set-new { margin: 1cqw 0 0; font-size: 2.8cqw; font-weight: 700; text-align: center; }
 
 /* =========================================================
@@ -1291,3 +1315,27 @@ details.more .stat-list { margin-top: 1.4cqw; }
 .mini-stat > span, .mini-stat > b, .lv-chip > span, .lv-chip > b,
 .proj-stats span, .proj-stats b,
 .set-row em, .set-count { position: relative; top: 0.075em; }
+
+/* =========================================================
+   구역 탭: 모든 칸을 같은 폭으로 (v1.4)
+   - 아이콘 아래에 짧은 이름을 늘 같이 보여 줌 (보고 있는 구역만 노란 칸)
+   - 보고 있는 구역에 따라 칸이 넓어졌다 좁아졌다 하지 않음
+   - 층 버튼 자리는 층이 없는 구역에서도 비워 둠(.off) → 탭이 옆으로 밀리지 않음
+   - 10칸(시청·타워까지)이 층 버튼과 한 줄에 들어가는 크기
+   ========================================================= */
+.nav-strip .floor-nav.off { visibility: hidden; }
+.nav-strip .zone-tabs { gap: 0.4cqw; padding: 0.5cqw; }
+.nav-strip .zone-tabs button {
+  flex-direction: column; justify-content: center; gap: 0.3cqw;
+  width: 6.4cqw; padding: 0.5cqw 0 0.4cqw;
+}
+.nav-strip .zone-tabs button canvas { width: 4.6cqw; height: 4.6cqw; }
+.nav-strip .zone-tabs button span { display: block; font-size: 1.8cqw; line-height: 1; letter-spacing: -0.05em; }
+.nav-strip .zone-tabs button:not(.active) span { color: #e9dcc0; }
+/* 전통시장 장날 버튼 (어느 구역에서든 위쪽 오른편) */
+.event-btn.market-day { background: #e8573e; color: #fff; box-shadow: inset 0 -0.7cqw 0 #b9402c; }
+/* 개발용 꾸미기 목록 창: 길면 안에서 스크롤 */
+.dev-deco { max-height: 62vh; overflow-y: auto; }
+.dev-deco .deco-grid { grid-template-columns: repeat(4, 1fr); }
+/* 시장 창 [꾸미기]: 광장 보러 가기 버튼 */
+.proj-btn.mk-see { width: 100%; margin: 0 0 1.2cqw; }

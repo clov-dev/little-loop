@@ -147,7 +147,12 @@ window.LL = window.LL || {};
       cafe: null,            // 카페거리 (개업 전 null) { roast, dessert, brunch } 메뉴 레벨
       apt: null,             // 아파트 (짓기 전 null) { floors, units, remodel, manage }
       station: null,         // 센트럴 역 (짓기 전 null) { lines, platform, tour, nextTrainIn, rushLeft }
-      gems: 0,              // 보석 💎 (업적·결산으로 얻고 펫 뽑기에 씀)
+      market: null,          // 전통시장 (짓기 전 null) { stalls, exchange, banner, nextDayIn, days, stock: { ex, pet: [], town: [] } }
+      petDeco: { owned: {}, worn: {} }, // 펫 꾸미기 { owned: { 꾸미기id: true }, worn: { 펫id: 꾸미기id } }
+      townDeco: {},          // 마을 장식 { 장식id: true }
+      townDecoOff: {},       // 광장에서 치워 둔 장식 { 장식id: true }
+      startedAt: Date.now(), // 처음 시작한 시각 (엔딩 기록용. v1.4 전 저장은 0)
+      gems: 0,             // 보석 💎 (업적·결산으로 얻고 펫 뽑기에 씀)
       pets: {},              // 가진 펫 { id: 레벨 }
       pet: '',               // 데리고 다니는 펫 id
       zooFreeUsed: false,    // 첫 무료 뽑기를 썼는지
@@ -281,6 +286,7 @@ window.LL = window.LL || {};
     if (LL.Cafe && LL.Cafe.applyBuy(copy, id)) return copy;
     if (LL.Apartment && LL.Apartment.applyBuy(copy, id)) return copy;
     if (LL.Station && LL.Station.applyBuy(copy, id)) return copy;
+    if (LL.Market && LL.Market.applyBuy(copy, id)) return copy;
     if (id === 'hospOpen') copy.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, team: 0, trust: 0, queue: [] };
     else if (h && HOSPITAL_KEYS[id]) h[HOSPITAL_KEYS[id]] += 1;
     else if (id === 'hire') copy.employees += 1;
@@ -680,9 +686,47 @@ window.LL = window.LL || {};
     return withStatus(s, { id: 'stDone', icon: 'station', name: '역 완성', cost: 0, effect: '모든 업그레이드를 마쳤어요', done: true, doneText: '완성' });
   }
 
-  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페 + 아파트 + 역)
+  // ---------- 전통시장 ----------
+  // 업그레이드 카드 3개: 가판대 확장(진열 수) · 환전소(💎 묶음 수) · 홍보 현수막(장날 간격)
+  //   가판대 물건(💎 묶음·꾸미기)은 업그레이드가 아니라 시장 창에서 삼
+  function getMarketUpgrades(s) {
+    const M = LL.Market;
+    if (!M || !M.unlocked(s)) return [];
+    return M.UPGRADES.map(function (u) {
+      const lv = M.level(s, u.key);
+      const cost = M.upgradeCost(s, u.key);
+      return withStatus(s, {
+        id: u.id, icon: u.icon, group: 'market',
+        title: u.name, level: lv, maxLevel: M.CFG.MAX_LEVEL,
+        name: u.name + ' Lv.' + (cost === null ? lv : lv + 1),
+        cost: cost || 0,
+        now: M.upgradeText(u.key, lv),
+        next: cost === null ? null : M.upgradeText(u.key, lv + 1),
+        effect: M.upgradeText(u.key, cost === null ? lv : lv + 1),
+        locked: !s.market, lockText: '시장을 먼저 지어 주세요', lockShort: '짓기 필요',
+        done: cost === null, doneText: '최대'
+      });
+    });
+  }
+  // 큰 버튼: 시장 짓기 → (지은 뒤) 아직 살 수 있는 업그레이드 중 가장 싼 것 → 시장 완성
+  function getMarketMainItem(s) {
+    const M = LL.Market;
+    if (!s.market) {
+      return withStatus(s, {
+        id: 'mkOpen', icon: 'market', name: '전통시장 짓기', cost: M.openCost(s),
+        effect: '새 구역! 장날마다 💎 · 꾸미기',
+        locked: !M.unlocked(s), lockText: '병원 ' + M.CFG.UNLOCK_WARDS + '병동 필요',
+        lockHint: '병원을 ' + M.CFG.UNLOCK_WARDS + '병동까지 키우면 지을 수 있어요', done: false
+      });
+    }
+    const open = getMarketUpgrades(s).filter(function (it) { return !it.done; });
+    if (open.length) return open.reduce(function (a, b) { return b.cost < a.cost ? b : a; });
+    return withStatus(s, { id: 'mkDone', icon: 'market', name: '시장 완성', cost: 0, effect: '모든 업그레이드를 마쳤어요', done: true, doneText: '완성' });
+  }
+
+  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페 + 아파트 + 역 + 시장)
   function getUpgrades(s) {
-    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s), getAptUpgrades(s), getStationUpgrades(s));
+    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s), getAptUpgrades(s), getStationUpgrades(s), getMarketUpgrades(s));
   }
 
   // 지금 살 수 있는 업그레이드 수 (업그레이드 버튼 배지용)
@@ -716,8 +760,8 @@ window.LL = window.LL || {};
 
   // ---------- 구역별 버튼판 · 업그레이드 창 ----------
   //   아래 버튼판과 업그레이드 창은 "지금 보고 있는 구역" 것만 보여 줌
-  //   구역: office(오피스) · cafe(카페) · hospital(병원) · apt(아파트) · station(역). 마을·동물원에서는 오피스 기준
-  const SHOP_ZONES = ['office', 'cafe', 'hospital', 'apt', 'station'];
+  //   구역: office(오피스) · cafe(카페) · hospital(병원) · apt(아파트) · station(역) · market(시장). 마을·동물원에서는 오피스 기준
+  const SHOP_ZONES = ['office', 'cafe', 'hospital', 'apt', 'station', 'market'];
   function shopZone(zone) { return SHOP_ZONES.indexOf(zone) >= 0 ? zone : 'office'; }
   // 업그레이드 카드가 어느 구역 것인지
   function itemZone(it) { return SHOP_ZONES.indexOf(it.group) > 0 ? it.group : 'office'; }
@@ -731,6 +775,7 @@ window.LL = window.LL || {};
     if (zone === 'cafe') return !!(LL.Cafe && LL.Cafe.unlocked(s));
     if (zone === 'apt') return !!(LL.Apartment && LL.Apartment.unlocked(s));
     if (zone === 'station') return !!(LL.Station && LL.Station.unlocked(s));
+    if (zone === 'market') return !!(LL.Market && LL.Market.unlocked(s));
     return zone === 'office';
   }
 
@@ -740,6 +785,7 @@ window.LL = window.LL || {};
     if (z === 'hospital') return getHospitalMainItem(s);
     if (z === 'apt') return getAptMainItem(s);
     if (z === 'station') return getStationMainItem(s);
+    if (z === 'market') return getMarketMainItem(s);
     if (z === 'cafe') {
       const list = getCafeUpgrades(s);
       if (!list.length) return withStatus(s, { id: 'cafeOpen', icon: 'cafe', name: '카페거리 개업', cost: 0, effect: '소기업부터 열 수 있어요', locked: true, lockText: '소기업 필요', done: false });
@@ -758,12 +804,12 @@ window.LL = window.LL || {};
   }
 
   // ---------- 새 구역 알림 (오랜만에 돌아온 사람도 놓치지 않게) ----------
-  //   열 수 있는데 아직 안 지은 구역: 카페(개업) · 아파트(짓기) · 역(짓기)
+  //   열 수 있는데 아직 안 지은 구역: 카페(개업) · 아파트(짓기) · 역(짓기) · 시장(짓기)
   //   병원은 오피스 큰 버튼이 이미 "병원 개업"으로 알려 줌
-  const NEW_ZONE_NAMES = { cafe: '카페거리', apt: '아파트', station: '센트럴 역' };
+  const NEW_ZONE_NAMES = { cafe: '카페거리', apt: '아파트', station: '센트럴 역', market: '전통시장' };
   function newZones(s) {
-    return ['cafe', 'apt', 'station'].filter(function (z) {
-      return zoneOpen(s, z) && !(z === 'cafe' ? s.cafe : (z === 'apt' ? s.apt : s.station));
+    return ['cafe', 'apt', 'station', 'market'].filter(function (z) {
+      return zoneOpen(s, z) && !s[z];
     });
   }
   // 목표 띠에 보여 줄 "새 구역 짓기" (가장 싼 것). 없으면 null
@@ -810,6 +856,7 @@ window.LL = window.LL || {};
   // 그 구역에 지금 살 수 있는 것이 있는지 (구역 탭 빨간 점)
   function zoneHasAffordable(s, zone) {
     if (!zoneOpen(s, zone)) return false;
+    if (zone === 'market' && LL.Market.hasDeal(s)) return true; // 오늘 💎 묶음을 살 수 있음
     return countZoneAffordable(s, zone) > 0 || getZoneMainItem(s, zone).status === 'ok';
   }
 
@@ -879,6 +926,20 @@ window.LL = window.LL || {};
       s.money -= it.cost;
       s.hospital[id] += 1;
       return ok(it.title + ' Lv.' + s.hospital[id] + '! ' + it.next);
+    }
+    // 전통시장: 짓기 · 업그레이드 3개 (가판대 물건은 LL.Market.buy… 로 따로 삼)
+    if (LL.Market && LL.Market.BUY_IDS[id]) {
+      const M = LL.Market;
+      const it = id === 'mkOpen' ? getMarketMainItem(s) : getMarketUpgrades(s).find(function (x) { return x.id === id; });
+      if (!it || it.id !== id) return fail('지금은 살 수 없어요');
+      if (it.done) return fail(it.title + '은(는) 이미 최대 레벨입니다');
+      if (it.locked) return fail(it.lockText);
+      if (s.money < it.cost) return lack(it.cost);
+      s.money -= it.cost;
+      const what = M.BUY_IDS[id];
+      if (what === 'open') { M.build(s); return ok('전통시장을 지었어요! 🏮 첫 장이 섰어요'); }
+      s.market[what] += 1;
+      return ok(it.title + ' Lv.' + s.market[what] + '! ' + M.upgradeText(what, s.market[what]));
     }
     // 센트럴 역: 짓기 · 업그레이드 3개
     if (LL.Station && LL.Station.BUY_IDS[id]) {
@@ -1020,6 +1081,7 @@ window.LL = window.LL || {};
     zoneOpen: zoneOpen,
     getAptMainItem: getAptMainItem,
     getStationMainItem: getStationMainItem,
+    getMarketMainItem: getMarketMainItem,
     getBreakdown: getBreakdown,
     wardDoctor: wardDoctor,
     wardNurses: wardNurses,
