@@ -144,8 +144,7 @@ window.LL = window.LL || {};
         if (kind !== 'pet') UI.bumpMoney();
         if (kind === 'ex') UI.floatText('💎+' + res.gems, true);
         saveNow();
-        // 마을 장식: 창을 닫고 마을 지도 광장으로 가서 놓인 자리를 바로 보여 줌
-        if (kind === 'town') { showTownDeco(id); return; }
+        // 마을 장식을 사도 창은 그대로 (여러 개를 이어서 살 수 있게). 다 산 뒤 [광장 보러 가기]로 확인
         Office.celebrateMarket();
       },
       // 시장 창 [꾸미기]에서 마을 장식을 누르면 마을 지도에서 보기

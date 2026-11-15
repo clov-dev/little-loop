@@ -1198,6 +1198,8 @@ window.LL = window.LL || {};
       // 마을 장식점
       const townLeft = M.TOWN_DECOS.length - townN;
       html += '<div class="sheet-section">마을 장식점 <small>마을 지도 광장에 놓여요 · ' + townN + '/' + M.TOWN_DECOS.length + '</small></div>';
+      // 산 장식은 창을 닫지 않고 광장에 놓임. 다 산 뒤 한 번에 보러 가기
+      if (townN) html += '<button type="button" class="proj-btn mk-see" data-town-see="">🗺 광장 보러 가기 (' + M.placedTownDecos(state).length + '/' + M.TOWN_DECOS.length + ')</button>';
       if (!m.stock.town.length) html += '<p class="sheet-hint">' + (townLeft ? '오늘 물건은 다 팔렸어요. 다음 장날에 와요' : '마을 장식을 모두 놓았어요! 완판 🎉') + '</p>';
       m.stock.town.forEach(function (id) {
         const d = M.findTownDeco(id), c = M.townDecoCost(state, id);
