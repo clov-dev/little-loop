@@ -275,10 +275,12 @@ window.LL = window.LL || {};
   }
   // s: 생김새 { hair, style, shirt, tie, collar, cap(간호사 모자), coat(의사 가운) }
   function drawPerson(cx, top, s, chair) {
-    // 의자 등받이 (직군 색)
-    r(cx - 7, top - 14, 14, 15, P.ol);
-    r(cx - 6, top - 13, 12, 14, chair[0]);
-    r(cx - 6, top - 13, 12, 2, chair[1]);
+    // 의자 등받이 (직군 색). chair가 없으면 서 있는 사람 (시장 상인)
+    if (chair) {
+      r(cx - 7, top - 14, 14, 15, P.ol);
+      r(cx - 6, top - 13, 12, 14, chair[0]);
+      r(cx - 6, top - 13, 12, 2, chair[1]);
+    }
     // 몸통
     r(cx - 6, top - 7, 12, 8, P.ol);
     r(cx - 5, top - 6, 10, 7, s.shirt);
@@ -1082,6 +1084,88 @@ window.LL = window.LL || {};
   }
 
   // ==========================================================
+  //  바깥 풍경 공용 도우미 (동물원 · 아파트 · 역 · 시장이 같이 씀)
+  //    하늘 띠 · 구름 · 나무 · 덤불 · 먼 도시 · 서 있는 작은 사람 · 작은 글자
+  // ==========================================================
+  const SKY_BANDS = ['#93c4de', P.sky, '#bcdbe7', P.skyLight, '#e3f0f0'];
+  // 하늘: 위는 진하고 지평선 쪽은 옅게 (띠 5개, 경계는 점선으로 섞음). h = 하늘 높이
+  function drawSky(h) {
+    const bh = Math.ceil(h / SKY_BANDS.length);
+    SKY_BANDS.forEach(function (c, k) { r(0, k * bh, W, bh, c); });
+    for (let k = 1; k < SKY_BANDS.length; k++) {
+      for (let x = (k % 2) * 2; x < W; x += 4) r(x, k * bh - 1, 2, 1, SKY_BANDS[k]);
+    }
+  }
+  // 구름 (아래쪽에 옅은 그늘)
+  function drawCloud(x, y, big) {
+    const w = big ? 22 : 14;
+    r(x + 1, y + 3, w - 2, 3, '#d5e6ec');
+    r(x, y + 2, w, 3, P.paper);
+    r(x + 2, y + 1, w - 4, 1, P.paper);
+    r(x + 3, y, big ? 7 : 5, 1, P.paper);
+    if (big) r(x + 11, y - 1, 7, 2, P.paper);
+  }
+  // 천천히 흘러가는 구름의 x (화면 밖에서 들어와 밖으로 나감)
+  function driftX(now, speed, offset) { return ((Math.floor(now / speed) + offset) % (W + 44)) - 24; }
+  // 둥근 나무 (x = 줄기 가운데, base = 땅)
+  function drawTree(x, base, rad, light) {
+    const cy = base - rad - 6;
+    r(x - 2, cy, 4, base - cy, P.ol);
+    r(x - 1, cy, 2, base - cy, P.woodDark);
+    r(x - 1, cy, 1, base - cy, P.wood);
+    disc(x, cy, rad + 1, P.ol);
+    disc(x, cy, rad, P.leafDark);
+    disc(x - 1, cy - 1, rad - 1, light ? P.leafLight : P.leaf);
+    const hi = light ? '#a9cf73' : P.leafLight;
+    r(x - rad + 3, cy - rad + 3, 3, 2, hi); r(x - 2, cy - rad + 2, 3, 1, hi); r(x - rad + 2, cy - 1, 2, 2, hi);
+    r(x + 1, cy + 1, 2, 1, P.leafDark); r(x - 3, cy + 3, 2, 1, P.leafDark); r(x + 2, cy - 3, 1, 1, P.leafDark);
+  }
+  // 덤불 (x = 왼쪽, base = 땅)
+  function drawBush(x, base, w) {
+    r(x + 1, base - 7, w - 2, 7, P.ol); r(x, base - 5, w, 5, P.ol);
+    r(x + 2, base - 6, w - 4, 6, P.leaf); r(x + 1, base - 4, w - 2, 4, P.leaf);
+    r(x + 3, base - 6, 3, 1, P.leafLight); r(x + 2, base - 4, 2, 1, P.leafLight);
+    r(x + 1, base - 1, w - 2, 1, P.leafDark); r(x + w - 4, base - 3, 2, 1, P.leafDark);
+  }
+  // 멀리 보이는 도시 (옅은 색 건물 줄)
+  function drawSkyline(base, seed) {
+    const hs = [14, 24, 10, 19, 28, 12, 21, 16, 26, 11];
+    let x = -3, k = seed;
+    while (x < W) {
+      const w = 11 + (k * 5) % 7, h = hs[k % hs.length];
+      r(x, base - h, w, h, k % 2 ? '#b3cbd9' : '#a5c0d1');
+      if (k % 3 === 0) r(x + 2, base - h - 3, 3, 3, '#a5c0d1');
+      for (let yy = base - h + 3; yy < base - 2; yy += 4) for (let xx = x + 2; xx < x + w - 2; xx += 3) r(xx, yy, 1, 2, '#cfe0e8');
+      x += w; k++;
+    }
+  }
+  // 서 있거나 걷는 작은 사람 (7×16). x = 왼쪽, y = 머리 위
+  //   step: 걷는 발 (0 · 1), dir: 보는 쪽 (1 오른쪽 · -1 왼쪽 · 0 앞)
+  function miniPerson(x, y, sp, step, dir) {
+    ctx.globalAlpha = 0.2; r(x, y + 15, 7, 2, P.dark); ctx.globalAlpha = 1;
+    r(x + 1, y + 12, 2, step ? 3 : 4, P.ol); r(x + 4, y + 12, 2, step ? 4 : 3 + (dir ? 0 : 1), P.ol);
+    r(x, y + 6, 7, 7, P.ol); r(x + 1, y + 7, 5, 5, sp.shirt);
+    if (sp.collar) r(x + 2, y + 7, 3, 1, sp.collar);
+    if (sp.tie && !dir) r(x + 3, y + 7, 1, 3, sp.tie);
+    r(x, y, 7, 7, P.ol); r(x + 1, y + 1, 5, 5, P.skin);
+    r(x + 1, y + 1, 5, 2, sp.hair);
+    if (sp.style === 'long' || sp.style === 'bob') { r(x + 1, y + 3, 1, 3, sp.hair); r(x + 5, y + 3, 1, 3, sp.hair); }
+    if (dir > 0) { r(x + 1, y + 3, 1, 2, sp.hair); r(x + 3, y + 4, 1, 1, P.ol); r(x + 5, y + 4, 1, 1, P.ol); }
+    else if (dir < 0) { r(x + 5, y + 3, 1, 2, sp.hair); r(x + 1, y + 4, 1, 1, P.ol); r(x + 3, y + 4, 1, 1, P.ol); }
+    else { r(x + 2, y + 4, 1, 1, P.ol); r(x + 4, y + 4, 1, 1, P.ol); }
+  }
+  // 작은 글자: '1'인 칸만 찍음 (rows = 문자열 배열)
+  function glyph(rows, x, y, c) {
+    rows.forEach(function (row, j) { for (let i = 0; i < row.length; i++) if (row[i] === '1') r(x + i, y + j, 1, 1, c); });
+  }
+  const GLYPH_Z = ['11111', '00001', '00010', '00100', '01000', '10000', '11111'];
+  const GLYPH_O = ['01110', '10001', '10001', '10001', '10001', '10001', '01110'];
+  const GLYPH_GRADE = {
+    S: ['111', '100', '111', '001', '111'], A: ['010', '101', '111', '101', '101'],
+    B: ['110', '101', '110', '101', '110'], C: ['111', '100', '100', '100', '111']
+  };
+
+  // ==========================================================
   //  동물원 (새 구역): 펫 12종 우리. 가진 펫만 보이고, 데리고 다니는 펫은 노란 테두리
   // ==========================================================
   // 동물 한 마리를 16×14 칸 안에 그림 (x, y = 왼쪽 위)
@@ -1186,29 +1270,60 @@ window.LL = window.LL || {};
     }
   }
 
-  // 동물원 입구 (위쪽 띠)
+  // 동물원 정문 (위쪽 띠): 하늘 · 언덕 · 나무 · 철책 · 매표소 · 돌기둥 정문과 ZOO 간판
   function drawZooTop(now) {
-    r(0, 0, W, 48, P.skyLight);
-    r(0, 0, W, 14, P.sky);
-    // 구름
-    const cx = (Math.floor(now / 120) % (W + 30)) - 15;
-    r(cx, 8, 12, 3, P.paper); r(cx + 3, 6, 6, 2, P.paper);
-    // 나무들
-    [10, 40, 140, 168].forEach(function (x, k) {
-      disc(x, 30, 9, P.leafDark); disc(x, 29, 8, k % 2 ? P.leaf : P.leafLight);
-      r(x - 1, 36, 3, 10, P.woodDark);
-    });
-    // 입구 아치와 간판
-    r(56, 14, 6, 34, P.ol); r(57, 15, 4, 33, P.wood);
-    r(118, 14, 6, 34, P.ol); r(119, 15, 4, 33, P.wood);
-    box(52, 8, 76, 14, P.yellow);
-    r(53, 9, 74, 2, P.yellowLight);
-    // 간판 위 발바닥 무늬
-    [70, 90, 110].forEach(function (px) {
-      disc(px, 16, 3, P.woodDark);
-      r(px - 4, 10, 2, 2, P.woodDark); r(px - 1, 9, 2, 2, P.woodDark); r(px + 2, 10, 2, 2, P.woodDark);
+    drawSky(40);
+    drawCloud(driftX(now, 120, 0), 4, true);
+    drawCloud(driftX(now, 170, 100), 12, false);
+    // 먼 언덕과 잔디
+    disc(26, 54, 24, '#b9dc94'); disc(152, 56, 28, '#b9dc94'); disc(92, 58, 22, '#c5e3a2');
+    r(0, 40, W, 8, '#9cc46a');
+    drawTree(9, 44, 8, false); drawTree(146, 45, 7, false); drawTree(169, 44, 9, true);
+    // 철책 (정문 양옆)
+    [[0, 54], [126, W]].forEach(function (f) {
+      r(f[0], 38, f[1] - f[0], 1, '#4a4448'); r(f[0], 43, f[1] - f[0], 1, '#4a4448');
+      for (let x = f[0] + 1; x < f[1]; x += 4) { r(x, 36, 1, 10, '#4a4448'); r(x, 35, 1, 1, P.grayDark); }
     });
     r(0, 46, W, 2, P.leafDark);
+    // 매표소 (줄무늬 지붕 + 창구)
+    r(23, 27, 22, 20, P.ol); r(24, 28, 20, 18, P.cream); r(24, 40, 20, 6, P.wallDark);
+    r(27, 31, 14, 8, P.ol); r(28, 32, 12, 6, P.skyLight);
+    r(32, 33, 4, 5, P.skin); r(32, 33, 4, 1, STAFF[4].hair); r(31, 37, 6, 1, STAFF[4].shirt);
+    r(26, 39, 16, 2, P.ol); r(27, 39, 14, 1, P.woodLight);
+    r(21, 22, 26, 6, P.ol);
+    for (let k = 0; k < 6; k++) r(22 + k * 4, 23, 4, 4, k % 2 ? P.cream : P.red);
+    ctx.globalAlpha = 0.3; r(22, 23, 24, 1, P.paper); ctx.globalAlpha = 1;
+    // 들어가는 길
+    r(64, 40, 52, 8, '#e6d8b4'); r(64, 40, 52, 1, '#d2c193');
+    r(70, 43, 3, 1, '#d2c193'); r(88, 45, 3, 1, '#d2c193'); r(104, 42, 3, 1, '#d2c193');
+    // 돌기둥 2개
+    [54, 116].forEach(function (px) {
+      r(px, 20, 10, 28, P.ol); r(px + 1, 21, 8, 27, '#d8cdb8');
+      r(px + 1, 21, 1, 27, P.paper); r(px + 7, 21, 2, 27, '#c4b79f');
+      for (let y = 26; y < 47; y += 6) { r(px + 1, y, 8, 1, '#b9ad96'); r(px + (y % 12 ? 3 : 6), y - 5, 1, 5, '#b9ad96'); }
+    });
+    // 기둥 사이 삼각 깃발 줄
+    r(64, 20, 52, 1, P.ol);
+    for (let k = 0; k < 8; k++) {
+      const c = [P.red, P.blue, P.yellow, P.leaf][k % 4], x = 66 + k * 6;
+      r(x, 21, 5, 1, c); r(x + 1, 22, 3, 1, c); r(x + 2, 23, 1, 1, c);
+    }
+    // 간판 꼭대기 깃발 (펄럭임)
+    const wave = Math.floor(now / 300) % 2;
+    [51, 128].forEach(function (fx) { r(fx, -1, 1, 6, P.ol); r(fx + 1, 0, 4 + wave, 3, P.red); r(fx + 1, 1, 2, 1, '#d97a62'); });
+    // 간판: 발바닥 · ZOO · 발바닥
+    r(47, 4, 86, 16, P.ol); r(48, 5, 84, 14, P.yellow);
+    r(48, 5, 84, 2, P.yellowLight); r(48, 17, 84, 2, P.yellowDark);
+    r(50, 8, 1, 1, P.woodDark); r(129, 8, 1, 1, P.woodDark); r(50, 15, 1, 1, P.woodDark); r(129, 15, 1, 1, P.woodDark);
+    [GLYPH_Z, GLYPH_O, GLYPH_O].forEach(function (gl, k) {
+      glyph(gl, 79 + k * 8, 8, P.woodDark); glyph(gl, 80 + k * 8, 8, P.woodDark);
+    });
+    [64, 116].forEach(function (px) {
+      disc(px, 14, 3, P.woodDark);
+      r(px - 4, 9, 2, 2, P.woodDark); r(px - 1, 8, 2, 2, P.woodDark); r(px + 2, 9, 2, 2, P.woodDark);
+    });
+    // 기둥 머리
+    [52, 114].forEach(function (px) { r(px, 19, 14, 3, P.ol); r(px + 1, 20, 12, 1, P.gray); });
   }
 
   // 우리 12칸 (3줄 × 4칸) 위치
@@ -1217,50 +1332,161 @@ window.LL = window.LL || {};
     return { x: 17 + c * 50, y: 52 + row * 35, w: 46, h: 34 };
   }
 
-  // 동물 한 마리를 16×16 작은 캔버스에 한 번만 그려 두고 다시 씀
-  const petSprites = {};
-  function petSprite(id) {
-    if (petSprites[id]) return petSprites[id];
-    const c = document.createElement('canvas');
-    c.width = 16; c.height = 16;
-    const prev = ctx;
-    ctx = c.getContext('2d');
-    drawAnimal(id, 0, 0);
-    ctx = prev;
-    petSprites[id] = c;
-    return c;
+  // 우리 바닥 색 [바탕, 어두운 무늬, 밝은 무늬] 과 동물마다 사는 곳
+  const PEN_FLOORS = {
+    grass: ['#b5d884', '#9cc46a', '#c9e59c'], straw: ['#e9d59c', '#d2b976', '#f4e6b8'],
+    sand: ['#ecdcae', '#d6c08a', '#f6ecc8'], dirt: ['#d9bd8a', '#c2a26c', '#e6cfa2'],
+    stone: ['#cfc9bd', '#b3ab9c', '#e0dbd0'], dim: ['#8fa873', '#7d9562', '#9bb37e']
+  };
+  const PEN_BIOME = {
+    dragon: 'stone', tiger: 'grass', horse: 'straw', monkey: 'grass', snake: 'sand', ox: 'grass',
+    sheep: 'grass', dog: 'grass', rat: 'straw', rabbit: 'grass', rooster: 'dirt', pig: 'grass'
+  };
+  // 우리 안 소품들
+  function hayBale(x, y) {
+    box(x, y, 11, 8, '#e8c46a'); r(x + 1, y + 1, 9, 1, '#f4dc8e');
+    r(x + 3, y + 1, 1, 6, '#c9a24a'); r(x + 7, y + 1, 1, 6, '#c9a24a'); r(x + 1, y + 6, 9, 1, '#c9a24a');
+  }
+  function trough(x, y) {
+    box(x, y, 10, 6, P.wood); r(x + 1, y + 1, 8, 2, '#7fc0dc'); r(x + 2, y + 1, 2, 1, P.paper); r(x + 1, y + 4, 8, 1, P.woodDark);
+  }
+  function rock(x, y, w) {
+    r(x + 1, y, w - 2, 6, P.ol); r(x, y + 2, w, 4, P.ol);
+    r(x + 2, y + 1, w - 4, 4, P.gray); r(x + 1, y + 3, w - 2, 2, P.gray);
+    r(x + 2, y + 1, w - 5, 1, '#d6d0c5'); r(x + 1, y + 4, w - 2, 1, P.grayDark);
+  }
+  // 동물마다 다른 우리 꾸밈 (x, y = 우리 왼쪽 위)
+  function penProps(id, x, y) {
+    switch (id) {
+      case 'dragon':   // 보물 더미 + 바위
+        r(x + 3, y + 21, 12, 6, P.ol); r(x + 4, y + 22, 10, 4, P.yellow);
+        r(x + 5, y + 18, 8, 4, P.ol); r(x + 6, y + 19, 6, 3, P.yellow);
+        r(x + 6, y + 19, 2, 1, P.yellowLight); r(x + 5, y + 22, 3, 1, P.yellowLight); r(x + 10, y + 24, 3, 1, P.yellowDark);
+        r(x + 9, y + 20, 2, 2, '#6fc3e3'); r(x + 12, y + 23, 1, 1, P.red);
+        rock(x + 34, y + 21, 9);
+        break;
+      case 'tiger':    // 대나무 + 바위
+        [4, 8, 12].forEach(function (o, k) {
+          const top = y + 9 + k * 2, len = y + 27 - top;
+          r(x + o, top, 2, len, '#6f9a45'); r(x + o, top, 1, len, P.leafLight);
+          r(x + o, top + 5, 2, 1, P.leafDark); r(x + o, top + 11, 2, 1, P.leafDark);
+          r(x + o + 2, top + 2, 3, 1, P.leaf); r(x + o - 2, top + 7, 2, 1, P.leaf);
+        });
+        rock(x + 35, y + 21, 8);
+        break;
+      case 'horse': case 'ox':   // 건초 + 물통
+        hayBale(x + 3, y + 18); trough(x + 34, y + 21);
+        break;
+      case 'monkey':   // 그루터기 위 바나나 + 덤불
+        r(x + 4, y + 17, 10, 10, P.ol); r(x + 5, y + 18, 8, 8, P.wood);
+        r(x + 5, y + 18, 8, 2, P.woodHi); r(x + 7, y + 18, 4, 1, P.woodLight);
+        r(x + 6, y + 22, 1, 3, P.woodDark); r(x + 10, y + 21, 1, 4, P.woodDark);
+        r(x + 5, y + 14, 8, 3, P.ol); r(x + 6, y + 15, 6, 1, P.yellow); r(x + 6, y + 14, 1, 1, P.yellow); r(x + 11, y + 14, 1, 1, P.yellow);
+        drawBush(x + 34, y + 27, 10);
+        break;
+      case 'snake':    // 바위 + 선인장
+        rock(x + 3, y + 20, 11);
+        r(x + 37, y + 13, 4, 14, P.ol); r(x + 38, y + 14, 2, 12, P.leaf); r(x + 38, y + 14, 1, 12, P.leafLight);
+        r(x + 34, y + 17, 3, 5, P.ol); r(x + 35, y + 18, 1, 3, P.leaf); r(x + 35, y + 20, 3, 1, P.leaf);
+        r(x + 41, y + 15, 3, 5, P.ol); r(x + 42, y + 16, 1, 3, P.leaf); r(x + 40, y + 18, 3, 1, P.leaf);
+        break;
+      case 'sheep':    // 꽃밭 + 덤불
+        [[14, 12], [36, 14], [40, 22], [33, 25], [15, 24]].forEach(function (f, k) {
+          r(x + f[0], y + f[1], 2, 2, k % 2 ? P.paper : '#f08aa5'); r(x + f[0], y + f[1] + 2, 1, 1, P.leafDark);
+        });
+        drawBush(x + 3, y + 27, 10);
+        break;
+      case 'dog':      // 개집 + 뼈다귀
+        r(x + 3, y + 17, 13, 10, P.ol); r(x + 4, y + 18, 11, 8, P.cream);
+        r(x + 7, y + 20, 5, 6, P.ol); r(x + 8, y + 21, 3, 5, P.dark);
+        r(x + 2, y + 15, 15, 3, P.ol); r(x + 3, y + 16, 13, 1, P.red);
+        r(x + 4, y + 12, 11, 4, P.ol); r(x + 5, y + 13, 9, 2, P.red); r(x + 5, y + 13, 9, 1, '#d97a62');
+        r(x + 36, y + 24, 6, 1, P.paper); r(x + 35, y + 23, 2, 3, P.paper); r(x + 41, y + 23, 2, 3, P.paper);
+        break;
+      case 'rat':      // 치즈 + 작은 돌
+        r(x + 4, y + 20, 11, 7, P.ol); r(x + 5, y + 21, 9, 5, P.yellow); r(x + 5, y + 21, 9, 1, P.yellowLight);
+        r(x + 7, y + 23, 2, 1, P.yellowDark); r(x + 11, y + 24, 1, 1, P.yellowDark); r(x + 10, y + 22, 1, 1, P.yellowDark);
+        rock(x + 36, y + 22, 7);
+        break;
+      case 'rabbit':   // 당근 + 굴
+        [5, 10].forEach(function (o) {
+          r(x + o, y + 21, 4, 6, P.ol); r(x + o + 1, y + 22, 2, 4, '#e8873a'); r(x + o + 1, y + 22, 1, 2, '#f4a860');
+          r(x + o, y + 19, 2, 2, P.leaf); r(x + o + 2, y + 18, 2, 3, P.leafLight);
+        });
+        r(x + 33, y + 20, 11, 7, P.ol); r(x + 34, y + 21, 9, 5, '#b98a5a'); r(x + 34, y + 21, 9, 1, '#d0a473');
+        r(x + 36, y + 23, 5, 3, P.dark);
+        break;
+      case 'rooster':  // 둥지와 알 + 모이
+        r(x + 7, y + 18, 5, 5, P.ol); r(x + 8, y + 19, 3, 3, P.paper);
+        r(x + 3, y + 22, 13, 5, P.ol); r(x + 4, y + 22, 11, 4, '#c9a24a');
+        r(x + 5, y + 23, 3, 1, '#e8c46a'); r(x + 10, y + 24, 3, 1, '#e8c46a'); r(x + 7, y + 25, 4, 1, '#a8842f');
+        [[35, 22], [38, 25], [41, 21], [42, 26], [36, 27]].forEach(function (f) { r(x + f[0], y + f[1], 1, 1, P.yellowDark); });
+        break;
+      case 'pig':      // 진흙 웅덩이 + 여물통
+        r(x + 16, y + 22, 18, 1, '#a88560'); r(x + 14, y + 23, 22, 4, '#9a7550');
+        r(x + 18, y + 24, 5, 1, '#b8946c'); r(x + 28, y + 25, 3, 1, '#b8946c');
+        trough(x + 3, y + 21);
+        break;
+    }
+  }
+  // 우리 한 칸: 뒤 나무 울타리 · 바닥 · 앞 난간(강화 수만큼 노란 칸) · 등급 표
+  function drawPen(pr, id, lv, grade, now, i) {
+    const x = pr.x, y = pr.y, w = pr.w, h = pr.h;
+    const fl = PEN_FLOORS[lv ? PEN_BIOME[id] : 'dim'];
+    r(x, y, w, h, P.ol);
+    r(x + 1, y + 1, w - 2, h - 2, fl[0]);
+    for (let k = 0; k < 10; k++) {
+      r(x + 3 + (k * 13 + i * 7) % (w - 8), y + 10 + (k * 7 + i * 3) % 17, 2, 1, fl[1]);
+      if (k % 2) r(x + 3 + (k * 17 + i * 5) % (w - 8), y + 10 + (k * 5 + i * 9) % 17, 1, 1, fl[2]);
+    }
+    // 뒤 울타리 (가로대 뒤로 말뚝)
+    r(x + 1, y + 1, w - 2, 7, fl[1]);
+    r(x + 1, y + 3, w - 2, 2, P.wood); r(x + 1, y + 3, w - 2, 1, P.woodLight);
+    for (let fx = x + 3; fx < x + w - 4; fx += 6) { r(fx, y + 1, 3, 7, P.woodLight); r(fx + 2, y + 1, 1, 7, P.wood); r(fx, y + 1, 3, 1, P.woodHi); }
+    r(x + 1, y + 8, w - 2, 1, fl[1]);
+    if (lv) {
+      penProps(id, x, y);
+      const bob = Math.floor(now / 450 + i) % 2;
+      ctx.globalAlpha = 0.22; r(x + 18, y + 25, 12, 2, P.dark); ctx.globalAlpha = 1;
+      drawAnimal(id, x + 16, y + 11 - bob);
+    } else {
+      // 아직 없는 펫: 물음표 팻말
+      r(x + 22, y + 22, 2, 6, P.ol);
+      box(x + 16, y + 10, 14, 13, P.woodLight); r(x + 17, y + 11, 12, 1, P.woodHi);
+      r(x + 21, y + 13, 4, 1, P.ol); r(x + 24, y + 14, 1, 2, P.ol); r(x + 22, y + 16, 2, 2, P.ol); r(x + 22, y + 19, 2, 1, P.ol);
+    }
+    // 앞 난간 + 강화 표시
+    r(x + 1, y + h - 5, w - 2, 1, P.ol);
+    r(x + 1, y + h - 4, w - 2, 3, P.woodDark); r(x + 1, y + h - 4, w - 2, 1, P.wood);
+    for (let k = 0; k < lv; k++) { r(x + 3 + k * 4, y + h - 4, 3, 3, P.yellow); r(x + 3 + k * 4, y + h - 4, 2, 1, P.yellowLight); }
+    // 등급 표 (오른쪽 위)
+    r(x + w - 11, y + 2, 9, 9, P.ol); r(x + w - 10, y + 3, 7, 7, grade.color);
+    ctx.globalAlpha = 0.3; r(x + w - 10, y + 3, 7, 1, P.paper); ctx.globalAlpha = 1;
+    glyph(GLYPH_GRADE[grade.name] || [], x + w - 8, y + 4, P.paper);
   }
 
   function renderZoo(state, now, dt) {
     if (!ctx) return;
     const Z = LL.Zoo;
     drawZooTop(now);
+    // 잔디
     r(0, 48, W, H - 48, '#9cc46a');
     for (let y = 52; y < H; y += 9) for (let x = (y % 18) ? 3 : 8; x < W; x += 11) r(x, y, 1, 2, '#86b157');
+    // 산책길: 정문에서 이어지는 가로 길 + 양옆 세로 길
+    r(0, 48, W, 3, '#e6d8b4'); r(0, 51, W, 1, '#d2c193');
+    [3, 166].forEach(function (px) {
+      r(px - 1, 51, 13, H - 51, '#d2c193'); r(px, 48, 11, H - 48, '#e6d8b4');
+      for (let y = 56; y < H; y += 8) r(px + 2 + (y * 3) % 6, y, 2, 1, '#d2c193');
+    });
+    // 구경 온 사람 (양옆 길을 오르내림)
+    [[5, 0], [168, 3]].forEach(function (v, k) {
+      const span = 104, t = ((now / (70 + k * 20)) + k * 60) % (span * 2);
+      const vy = 56 + Math.round(t < span ? t : span * 2 - t);
+      miniPerson(v[0], vy, STAFF[v[1]], Math.floor(now / 220 + k) % 2, 0);
+    });
     Z.PETS.forEach(function (p, i) {
       const pr = penRect(i);
-      const lv = state.pets[p.id] || 0;
-      const g = Z.GRADES[p.grade];
-      // 울타리
-      r(pr.x, pr.y, pr.w, pr.h, P.ol);
-      r(pr.x + 1, pr.y + 1, pr.w - 2, pr.h - 2, lv ? '#b9d98a' : '#7d9a5a');
-      for (let fx = pr.x + 2; fx < pr.x + pr.w - 1; fx += 5) r(fx, pr.y + 1, 2, 4, P.woodLight);
-      r(pr.x + 1, pr.y + 3, pr.w - 2, 1, P.woodDark);
-      // 등급 표시 (오른쪽 위 작은 칸)
-      r(pr.x + pr.w - 9, pr.y + 6, 7, 7, P.ol); r(pr.x + pr.w - 8, pr.y + 7, 5, 5, g.color);
-      if (lv) {
-        // 동물 (1.5배 크기로, 살짝 들썩임). 미리 그려 둔 16칸 그림을 번지지 않게 키워서 찍음
-        const bob = Math.floor(now / 450 + i) % 2;
-        ctx.drawImage(petSprite(p.id), pr.x + Math.floor(pr.w / 2) - 12, pr.y + 6 + bob, 24, 24);
-        // 레벨 점
-        for (let k = 0; k < lv; k++) { r(pr.x + 3 + k * 4, pr.y + pr.h - 5, 3, 3, P.ol); r(pr.x + 4 + k * 4, pr.y + pr.h - 4, 1, 1, P.yellow); }
-      } else {
-        // 아직 없는 펫: 물음표 팻말
-        box(pr.x + 20, pr.y + 9, 14, 13, P.woodLight);
-        r(pr.x + 25, pr.y + 11, 4, 1, P.ol); r(pr.x + 28, pr.y + 12, 1, 3, P.ol);
-        r(pr.x + 26, pr.y + 15, 2, 2, P.ol); r(pr.x + 26, pr.y + 19, 2, 1, P.ol);
-        r(pr.x + 26, pr.y + 22, 2, 6, P.woodDark);
-      }
+      drawPen(pr, p.id, state.pets[p.id] || 0, Z.GRADES[p.grade], now, i);
       // 데리고 다니는 펫: 노란 테두리 깜빡임
       if (state.pet === p.id) {
         ctx.globalAlpha = 0.6 + 0.4 * Math.sin(now / 250);
@@ -1419,75 +1645,136 @@ window.LL = window.LL || {};
   // ==========================================================
   const APT_WALLS = ['#cfc3ad', '#e3c9a8', '#e8b99a', '#d9a5a0', '#c9a3b8', '#b7a6cf'];
   const APT_CURTAINS = ['#f0a7b0', '#8db85a', '#6fa39b', '#f2c14e', '#9b6bc9', '#5c84b1'];
+  // 불 켜진 집: 방 불빛 · 입주민 · 커튼
+  function aptHome(wx, wy, idx, now) {
+    r(wx, wy, 20, 14, P.yellowLight); r(wx, wy, 20, 3, '#fff3c4');
+    const sp = STAFF[idx % STAFF.length];
+    const hx = wx + 7 + (Math.floor(now / 900 + idx) % 3 === 0 ? 2 : 0);
+    r(hx - 2, wy + 9, 10, 5, P.ol); r(hx - 1, wy + 10, 8, 4, sp.shirt);
+    if (sp.collar) r(hx + 2, wy + 10, 2, 1, sp.collar);
+    r(hx - 1, wy + 2, 8, 8, P.ol); r(hx, wy + 3, 6, 6, P.skin);
+    r(hx, wy + 3, 6, 2, sp.hair);
+    if (sp.style === 'long' || sp.style === 'bob') { r(hx, wy + 5, 1, 3, sp.hair); r(hx + 5, wy + 5, 1, 3, sp.hair); }
+    r(hx + 1, wy + 6, 1, 1, P.ol); r(hx + 4, wy + 6, 1, 1, P.ol);
+    // 커튼 (주름 그늘)
+    const cc = APT_CURTAINS[idx % APT_CURTAINS.length];
+    r(wx, wy, 5, 14, cc); r(wx + 15, wy, 5, 14, cc);
+    ctx.globalAlpha = 0.2;
+    r(wx + 2, wy, 1, 14, P.dark); r(wx + 4, wy, 1, 14, P.dark); r(wx + 15, wy, 1, 14, P.dark); r(wx + 17, wy, 1, 14, P.dark);
+    ctx.globalAlpha = 1;
+    r(wx, wy, 20, 1, P.woodDark);
+  }
+  // 빈 집: 어두운 유리 · 반사 · "임대" 종이
+  function aptVacant(wx, wy) {
+    r(wx, wy, 20, 14, '#6f7d8c'); r(wx, wy, 20, 1, '#8796a6');
+    for (let k = 0; k < 6; k++) { r(wx + 2 + k, wy + 9 - k, 2, 1, '#8796a6'); r(wx + 12 + k, wy + 11 - k, 1, 1, '#8796a6'); }
+    r(wx + 9, wy, 2, 14, P.paper);
+    box(wx + 5, wy + 3, 10, 8, P.paper); r(wx + 7, wy + 5, 6, 1, P.red); r(wx + 7, wy + 7, 6, 1, P.red);
+  }
+  // 옥상: 물탱크 · 계단실 · 안테나 (리모델링 Lv.4부터 옥상 정원)
+  function aptRoof(bx, top, a, wall, now) {
+    r(bx + 12, top - 7, 2, 5, P.ol); r(bx + 24, top - 7, 2, 5, P.ol);
+    r(bx + 9, top - 18, 20, 12, P.ol); r(bx + 10, top - 17, 18, 10, '#9ab7c6');
+    r(bx + 10, top - 17, 18, 2, '#bcd3de'); r(bx + 10, top - 12, 18, 1, '#7f9dae'); r(bx + 25, top - 15, 3, 8, '#86a5b6');
+    r(bx + 80, top - 15, 22, 13, P.ol); r(bx + 81, top - 14, 20, 12, wall);
+    r(bx + 78, top - 17, 26, 3, P.ol); r(bx + 79, top - 16, 24, 1, P.gray);
+    r(bx + 86, top - 10, 7, 8, P.ol); r(bx + 87, top - 9, 5, 7, P.tealDark); r(bx + 87, top - 9, 5, 1, P.teal);
+    r(bx + 96, top - 11, 4, 4, P.ol); r(bx + 97, top - 10, 2, 2, P.skyLight);
+    r(bx + 108, top - 26, 1, 24, P.ol); r(bx + 105, top - 24, 7, 1, P.ol); r(bx + 106, top - 21, 5, 1, P.ol);
+    if (Math.floor(now / 500) % 2) r(bx + 107, top - 28, 3, 2, P.red);
+    if (a.remodel >= 4) {
+      drawBush(bx + 34, top - 2, 12); drawBush(bx + 48, top - 2, 9); drawBush(bx + 60, top - 2, 13);
+      r(bx + 38, top - 10, 2, 2, '#f08aa5'); r(bx + 51, top - 9, 2, 2, P.yellow); r(bx + 66, top - 10, 2, 2, P.paper);
+    }
+  }
   function renderApt(state, now, dt) {
     if (!ctx) return;
     const A = LL.Apartment, a = state.apt || A.newApt();
-    // 하늘 · 구름 · 바닥
-    r(0, 0, W, H, P.skyLight);
-    r(0, 0, W, 24, P.sky);
-    const cx0 = (Math.floor(now / 150) % (W + 30)) - 15;
-    r(cx0, 12, 14, 3, P.paper); r(cx0 + 4, 10, 6, 2, P.paper);
-    disc(16, 178, 20, '#86b157'); disc(166, 180, 22, '#86b157');
+    // 하늘 · 구름 · 먼 도시 · 나무
+    drawSky(176);
+    drawCloud(driftX(now, 150, 0), 9, true);
+    drawCloud(driftX(now, 210, 120), 24, false);
+    drawSkyline(176, 2);
+    drawTree(14, 176, 13, false); drawTree(168, 176, 11, true);
+    // 보도 · 연석 · 차도
     r(0, 176, W, 16, '#d6cdb9'); r(0, 176, W, 1, P.grayDark);
-    for (let x = 4; x < W; x += 12) r(x, 183, 6, 1, '#bfb49c');
+    for (let x = 4; x < W; x += 12) r(x, 177, 1, 8, '#c4b9a2');
+    r(0, 181, W, 1, '#c4b9a2');
+    r(0, 185, W, 1, '#a59d8d');
+    r(0, 186, W, 6, P.grayDark);
+    for (let x = 2; x < W; x += 14) r(x, 189, 7, 1, P.cream);
     // 아직 안 지었으면 공사장만 (아래 큰 버튼 "아파트 짓기")
-    if (!state.apt) { drawConstruction({ x: 64, y: 116, w: 52, h: 60 }, now); drawParticles(dt); return; }
+    if (!state.apt) { drawConstruction({ x: 64, y: 116, w: 52, h: 60 }, now, true); drawParticles(dt); return; }
     // 건물
     const FH = 26, bx = 32, bw = 116, bottom = 176;
     const top = bottom - a.floors * FH - 8;
     const wall = APT_WALLS[Math.min(APT_WALLS.length - 1, a.remodel)];
+    aptRoof(bx, top, a, wall, now);
     r(bx - 1, top - 1, bw + 2, bottom - top + 1, P.ol);
     r(bx, top, bw, bottom - top, wall);
-    r(bx, top, bw, 6, P.grayDark); r(bx - 3, top - 2, bw + 6, 3, P.ol); // 옥상 난간
+    ctx.globalAlpha = 0.3; r(bx, top, 2, bottom - top, P.paper);                 // 왼쪽 빛
+    ctx.globalAlpha = 0.12; r(bx + bw - 5, top, 5, bottom - top, P.dark);        // 오른쪽 그늘
+    ctx.globalAlpha = 1;
+    // 옥상 난간과 처마 띠
+    r(bx - 3, top - 3, bw + 6, 5, P.ol); r(bx - 2, top - 2, bw + 4, 3, P.gray); r(bx - 2, top - 2, bw + 4, 1, P.cream);
+    r(bx, top + 2, bw, 5, P.grayDark); r(bx, top + 2, bw, 1, '#a59d8d'); r(bx, top + 7, bw, 1, P.ol);
     // 리모델링: 세로 장식 띠
-    if (a.remodel >= 2) { r(bx + 2, top + 6, 3, bottom - top - 6, P.paper); r(bx + bw - 5, top + 6, 3, bottom - top - 6, P.paper); }
+    if (a.remodel >= 2) { r(bx + 2, top + 8, 3, bottom - top - 8, P.paper); r(bx + bw - 5, top + 8, 3, bottom - top - 8, P.paper); }
     for (let f = 0; f < a.floors; f++) {
       const fy = bottom - (f + 1) * FH;
-      r(bx, fy + FH - 1, bw, 1, P.ol);
+      ctx.globalAlpha = 0.18; r(bx, fy + FH - 1, bw, 1, P.dark); ctx.globalAlpha = 1;
       for (let u = 0; u < A.CFG.UNITS_PER_FLOOR; u++) {
         const idx = f * A.CFG.UNITS_PER_FLOOR + u;
         const wx = bx + 8 + u * 27, wy = fy + 4;
-        r(wx - 1, wy - 1, 22, 16, P.ol);
-        if (idx < a.units) {
-          r(wx, wy, 20, 14, P.yellowLight);
-          // 커튼
-          const cc = APT_CURTAINS[idx % APT_CURTAINS.length];
-          r(wx, wy, 4, 14, cc); r(wx + 16, wy, 4, 14, cc);
-          // 입주민 (살짝 움직임)
-          const hx = wx + 8 + (Math.floor(now / 900 + idx) % 3 === 0 ? 2 : 0);
-          disc(hx + 2, wy + 6, 3, P.skin); r(hx - 1, wy + 3, 6, 2, STAFF[idx % STAFF.length].hair);
-          r(hx - 1, wy + 9, 6, 5, STAFF[idx % STAFF.length].shirt);
-        } else {
-          r(wx, wy, 20, 14, '#6f7d8c');
-          r(wx + 1, wy + 1, 18, 2, '#8796a6');
-          // 빈 세대: 임대 종이
-          box(wx + 6, wy + 4, 8, 7, P.paper); r(wx + 8, wy + 6, 4, 1, P.red); r(wx + 8, wy + 8, 4, 1, P.red);
+        const home = idx < a.units;
+        // 흰 창틀
+        r(wx - 2, wy - 2, 24, 18, P.ol);
+        r(wx - 1, wy - 1, 22, 16, P.paper);
+        if (home) aptHome(wx, wy, idx, now); else aptVacant(wx, wy);
+        // 발코니: 흰 손잡이 · 살 · 바닥판
+        r(wx - 3, wy + 12, 26, 1, P.ol);
+        r(wx - 3, wy + 13, 26, 1, P.paper);
+        for (let k = 0; k < 26; k += 3) r(wx - 3 + k, wy + 14, 1, 4, P.gray);
+        r(wx - 3, wy + 18, 26, 2, P.ol); r(wx - 2, wy + 18, 24, 1, P.gray);
+        ctx.globalAlpha = 0.15; r(wx - 3, wy + 20, 26, 1, P.dark); ctx.globalAlpha = 1;
+        // 화분 (리모델링 Lv.3부터 더 많은 집에)
+        if (home && (idx % 3 === 1 || (a.remodel >= 3 && idx % 2 === 0))) {
+          r(wx + 13, wy + 10, 9, 3, P.ol); r(wx + 14, wy + 11, 7, 1, P.wood);
+          r(wx + 14, wy + 8, 2, 2, P.red); r(wx + 17, wy + 7, 2, 2, '#f08aa5'); r(wx + 20, wy + 8, 1, 2, P.yellow);
+          r(wx + 16, wy + 9, 1, 1, P.leaf); r(wx + 19, wy + 9, 1, 1, P.leaf); r(wx + 14, wy + 10, 7, 1, P.leaf);
         }
-        // 발코니 난간
-        r(wx - 2, wy + 15, 24, 2, P.grayDark);
-        for (let k = 0; k < 24; k += 4) r(wx - 2 + k, wy + 17, 1, 3, P.grayDark);
-        if (idx < a.units && idx % 3 === 1) { r(wx + 15, wy + 11, 4, 4, P.leaf); r(wx + 16, wy + 14, 2, 1, P.woodDark); }
       }
     }
-    // 1층 입구
-    r(bx + bw / 2 - 8, bottom - 10, 16, 10, P.ol); r(bx + bw / 2 - 7, bottom - 9, 14, 9, P.skyLight);
-    r(bx + bw / 2, bottom - 9, 1, 9, P.ol);
-    // 다음 층 공사 중이면 비계(철골) 표시
+    // 1층 입구: 차양 + 유리문
+    const ex = bx + bw / 2;
+    r(ex - 9, bottom - 11, 18, 11, P.ol); r(ex - 8, bottom - 10, 16, 10, P.skyLight);
+    r(ex - 1, bottom - 10, 2, 10, P.ol);
+    r(ex - 6, bottom - 8, 1, 5, P.paper); r(ex + 4, bottom - 8, 1, 5, P.paper);
+    r(ex - 3, bottom - 6, 1, 3, P.yellowDark); r(ex + 2, bottom - 6, 1, 3, P.yellowDark);
+    r(ex - 12, bottom - 14, 24, 4, P.ol); r(ex - 11, bottom - 13, 22, 2, P.teal); r(ex - 11, bottom - 13, 22, 1, P.tealLight);
+    r(ex - 11, bottom, 22, 1, P.gray);
+    // 다음 층 공사 중이면 비계(철골)와 안전망
     if (a.floors < A.CFG.MAX_FLOORS && a.units >= A.maxUnits(state)) {
       const sy = top - FH;
-      for (let x = bx; x <= bx + bw; x += 29) r(x, sy, 2, FH, P.yellowDark);
-      r(bx, sy, bw + 2, 2, P.yellowDark); r(bx, sy + FH / 2, bw + 2, 1, P.yellowDark);
+      ctx.globalAlpha = 0.18; r(bx, sy, bw, FH - 3, P.teal); ctx.globalAlpha = 1;
+      for (let x = bx; x <= bx + bw - 2; x += 38) { r(x, sy, 2, FH - 3, P.yellowDark); r(x, sy, 1, FH - 3, P.yellow); }
+      r(bx, sy, bw, 2, P.yellowDark); r(bx, sy, bw, 1, P.yellow);
+      r(bx, sy + 12, bw, 2, P.yellowDark); r(bx, sy + 12, bw, 1, P.yellow);
+      for (let k = 0; k < 10; k++) { r(bx + 2 + k, sy + 2 + k, 1, 1, P.yellowDark); r(bx + bw - 3 - k, sy + 2 + k, 1, 1, P.yellowDark); }
     }
-    // 관리사무소 (왼쪽 아래 경비실). 레벨만큼 깃발 칸
+    // 관리사무소 (왼쪽 아래 경비실). 레벨만큼 깃발
     if (a.manage > 0) {
-      box(4, 154, 24, 22, P.paper);
-      r(4, 152, 24, 4, P.teal);
-      box(8, 160, 10, 8, P.skyLight);
-      for (let k = 0; k < a.manage; k++) r(6 + k * 4, 148, 2, 4, P.red);
+      r(3, 156, 26, 20, P.ol); r(4, 157, 24, 19, P.paper); r(4, 170, 24, 6, P.wallDark);
+      r(7, 160, 12, 9, P.ol); r(8, 161, 10, 7, P.skyLight);
+      r(11, 163, 4, 5, P.skin); r(10, 162, 6, 2, P.blue); r(10, 167, 6, 1, P.blue);
+      r(21, 161, 6, 15, P.ol); r(22, 162, 4, 14, P.tealDark); r(22, 168, 1, 2, P.yellow);
+      r(1, 151, 30, 6, P.ol); r(2, 152, 28, 4, P.teal); r(2, 152, 28, 1, P.tealLight);
+      for (let k = 0; k < a.manage; k++) { r(4 + k * 5, 146, 1, 5, P.ol); r(5 + k * 5, 146, 3, 2, P.red); }
     }
     // 우편함 (오른쪽 아래)
-    box(154, 160, 18, 14, P.blue);
-    for (let k = 0; k < 3; k++) r(156 + k * 5, 163, 3, 1, P.ol);
+    r(156, 170, 2, 6, P.ol); r(168, 170, 2, 6, P.ol);
+    box(153, 158, 20, 13, P.blue); r(154, 159, 18, 1, '#8fb0d6'); r(154, 169, 18, 1, '#46688f');
+    for (let k = 0; k < 3; k++) { r(156 + k * 5, 162, 4, 1, P.ol); r(156 + k * 5, 166, 4, 1, P.ol); r(156 + k * 5, 163, 4, 1, '#8fb0d6'); }
     drawParticles(dt);
   }
   // 아파트 구매·월세 반짝임
@@ -1500,67 +1787,162 @@ window.LL = window.LL || {};
   //  센트럴 역: 역 건물(시계탑) · 승강장 · 선로. 러시아워 동안 기차가 서 있음
   //    노선 레벨 = 행선지 표지판 수, 플랫폼 레벨 = 지붕 길이, 관광 안내소 = 💎 안내소
   // ==========================================================
-  function drawClock(cx, cy, rad, now) {
+  // 시계탑 시계 (바늘이 계속 돎)
+  function drawTowerClock(cx, cy, rad, now) {
     disc(cx, cy, rad + 1, P.ol); disc(cx, cy, rad, P.paper);
-    const a1 = now / 4000, a2 = now / 600;
-    for (let k = 1; k < rad - 1; k++) r(cx + Math.round(Math.sin(a1) * k * 0.6), cy - Math.round(Math.cos(a1) * k * 0.6), 1, 1, P.ol);
-    for (let k = 1; k < rad; k++) r(cx + Math.round(Math.sin(a2) * k), cy - Math.round(Math.cos(a2) * k), 1, 1, P.red);
-  }
-  function drawTrain(x, y, now) {
-    // 기관차 + 객차 2량 (오른쪽을 봄)
-    for (let c = 0; c < 3; c++) {
-      const cx = x + c * 48;
-      box(cx, y, 46, 22, c === 2 ? P.red : P.teal);
-      r(cx + 1, y + 1, 44, 3, c === 2 ? '#d97a62' : P.tealLight);
-      for (let w = 0; w < 4; w++) box(cx + 4 + w * 10, y + 6, 8, 7, P.yellowLight);
-      disc(cx + 10, y + 23, 3, P.ol); disc(cx + 36, y + 23, 3, P.ol);
+    if (rad > 5) {
+      r(cx - 1, cy - rad + 1, 2, 1, P.grayDark); r(cx - 1, cy + rad - 2, 2, 1, P.grayDark);
+      r(cx - rad + 1, cy - 1, 1, 2, P.grayDark); r(cx + rad - 2, cy - 1, 1, 2, P.grayDark);
     }
-    // 기관차 앞 굴뚝 김
+    const a1 = now / 4000, a2 = now / 600;
+    for (let k = 1; k < rad - 1; k++) r(cx - 1 + Math.round(Math.sin(a1) * k * 0.6), cy - 1 - Math.round(Math.cos(a1) * k * 0.6), 1, 1, P.ol);
+    for (let k = 1; k < rad; k++) r(cx - 1 + Math.round(Math.sin(a2) * k), cy - 1 - Math.round(Math.cos(a2) * k), 1, 1, P.red);
+    if (rad > 5) r(cx - 1, cy - 1, 2, 2, P.ol);
+  }
+  // 기차: 객차 2량 + 기관차 (오른쪽을 봄). y = 차체 위
+  function drawTrain(x, y, now) {
+    for (let c = 0; c < 3; c++) {
+      const cx = x + c * 48, loco = c === 2;
+      const body = loco ? P.red : P.teal, hi = loco ? '#d97a62' : P.tealLight, dk = loco ? '#9c4330' : P.tealDark;
+      if (c < 2) r(cx + 46, y + 15, 2, 3, P.ol);                       // 연결기
+      // 차체 · 지붕 · 허리 줄 · 아래 치마
+      r(cx, y + 1, 46, 21, P.ol); r(cx + 1, y + 2, 44, 19, body);
+      r(cx + 1, y + 2, 44, 2, hi); r(cx + 1, y + 15, 44, 2, P.cream); r(cx + 1, y + 18, 44, 3, dk);
+      r(cx + 2, y - 1, 42, 3, P.ol); r(cx + 3, y, 40, 1, P.gray);
+      // 바퀴
+      [9, 17, 29, 37].forEach(function (o) { disc(cx + o, y + 23, 3, P.ol); r(cx + o - 1, y + 22, 2, 2, P.gray); });
+      // 창문 (손님이 보이는 창도 있음)
+      (loco ? [4, 12] : [4, 12, 28, 36]).forEach(function (o, k) {
+        r(cx + o, y + 5, 7, 9, P.ol); r(cx + o + 1, y + 6, 5, 7, P.yellowLight); r(cx + o + 1, y + 6, 5, 1, P.paper);
+        if ((c * 4 + k) % 3 !== 1) { const sp = STAFF[(c * 4 + k) % STAFF.length]; r(cx + o + 2, y + 8, 3, 3, P.skin); r(cx + o + 2, y + 8, 3, 1, sp.hair); r(cx + o + 1, y + 11, 5, 2, sp.shirt); }
+      });
+      // 문
+      r(cx + 20, y + 4, 6, 15, P.ol); r(cx + 21, y + 5, 4, 13, hi); r(cx + 21, y + 6, 4, 5, P.yellowLight); r(cx + 21, y + 15, 4, 2, P.cream);
+      if (loco) {
+        // 엔진 그릴 · 앞 유리 · 전조등 · 배장기 · 굴뚝
+        r(cx + 28, y + 7, 5, 7, dk); r(cx + 28, y + 8, 5, 1, body); r(cx + 28, y + 10, 5, 1, body); r(cx + 28, y + 12, 5, 1, body);
+        r(cx + 35, y + 5, 9, 9, P.ol); r(cx + 36, y + 6, 7, 7, P.skyLight); r(cx + 37, y + 7, 1, 4, P.paper); r(cx + 39, y + 7, 1, 2, P.paper);
+        r(cx + 42, y + 16, 4, 3, P.ol); r(cx + 43, y + 17, 2, 1, Math.floor(now / 400) % 2 ? P.yellowLight : P.yellow);
+        r(cx + 44, y + 20, 4, 4, P.ol); r(cx + 45, y + 21, 2, 2, P.grayDark);
+        r(cx + 29, y - 5, 6, 5, P.ol); r(cx + 30, y - 4, 4, 4, P.grayDark); r(cx + 30, y - 4, 4, 1, P.gray);
+      }
+    }
+    // 굴뚝 김
     const k = Math.floor(now / 250) % 3;
-    ctx.globalAlpha = 0.7;
-    r(x + 130, y - 6 - k, 5, 4, P.paper); r(x + 126, y - 11 - k, 4, 3, P.paper);
+    ctx.globalAlpha = 0.75;
+    r(x + 126, y - 10 - k, 6, 4, P.paper); r(x + 121, y - 16 - k, 5, 4, P.paper); r(x + 117, y - 21 - k, 3, 3, P.paper);
     ctx.globalAlpha = 1;
+  }
+  // 노선마다 다른 색 (행선지 전광판의 점)
+  const LINE_COLORS = [P.red, P.yellow, P.leafLight, '#b98be0', P.tealLight, P.paper];
+  // 아치 창문 (wx = 유리 왼쪽)
+  function archWindow(wx) {
+    disc(wx + 9, 68, 10, P.ol); r(wx - 1, 68, 20, 19, P.ol);
+    disc(wx + 9, 68, 9, '#bcdbe7'); r(wx, 68, 18, 18, '#bcdbe7');
+    r(wx + 3, 63, 1, 6, P.paper); r(wx + 4, 61, 1, 3, P.paper); r(wx + 12, 72, 1, 7, P.paper);
+    r(wx + 8, 59, 2, 27, P.paper); r(wx, 68, 18, 1, P.paper); r(wx, 77, 18, 1, P.paper);
+    r(wx - 2, 86, 22, 2, P.ol); r(wx - 1, 86, 20, 1, P.woodLight);
   }
   function renderStation(state, now, dt) {
     if (!ctx) return;
     const St = LL.Station, st = state.station;
-    // 하늘 · 구름
-    r(0, 0, W, H, P.skyLight);
-    r(0, 0, W, 20, P.sky);
-    const cx0 = (Math.floor(now / 160) % (W + 30)) - 15;
-    r(cx0, 10, 14, 3, P.paper); r(cx0 + 4, 8, 6, 2, P.paper);
-    // 아래 승강장 · 선로 · 위 승강장
-    r(0, 112, W, 18, '#bfb49c'); r(0, 112, W, 2, P.ol); r(0, 127, W, 3, P.yellow);
-    r(0, 130, W, 32, '#8d8579');
-    for (let x = 2; x < W; x += 8) r(x, 136, 4, 22, P.woodDark);
-    r(0, 139, W, 2, P.grayDark); r(0, 152, W, 2, P.grayDark);
-    r(0, 162, W, 30, '#bfb49c'); r(0, 162, W, 3, P.yellow);
-    if (!st) { drawConstruction({ x: 64, y: 52, w: 52, h: 60 }, now); drawParticles(dt); return; }
-    // 역 건물 + 시계탑
-    box(18, 46, 144, 66, P.cream);
-    r(19, 47, 142, 6, BRICK); r(19, 53, 142, 2, BRICK_DARK);
-    box(76, 16, 28, 34, P.cream); r(77, 17, 26, 4, BRICK);
-    r(72, 12, 36, 5, P.ol); r(73, 13, 34, 3, BRICK_DARK);
-    drawClock(90, 34, 9, now);
-    // 아치 창 · 문
-    for (let k = 0; k < 4; k++) { const wx = 26 + k * 34; if (k === 2) continue; box(wx, 64, 18, 22, P.skyLight); r(wx + 1, 64, 16, 3, P.paper); }
-    box(80, 70, 20, 42, P.woodDark); r(89, 72, 2, 40, P.ol);
-    // 행선지 표지판 (노선 레벨 + 1개)
-    for (let k = 0; k <= St.level(state, 'lines'); k++) { box(20 + k * 26, 96, 22, 8, P.blue); r(23 + k * 26, 99, 16, 2, P.paper); }
-    // 승강장 지붕 (플랫폼 레벨만큼 길어짐)
-    const roofW = 60 + St.level(state, 'platform') * 22;
-    r(W - roofW, 112, roofW, 3, P.ol);
-    for (let x = W - roofW + 4; x < W; x += 22) r(x, 115, 2, 12, P.grayDark);
-    // 관광 안내소 (레벨 1부터)
-    if (St.level(state, 'tour') > 0) { box(4, 166, 26, 20, P.paper); r(4, 164, 26, 4, P.yellowDark); r(12, 172, 10, 8, '#6fc3e3'); }
+    // 하늘 · 구름 · 먼 도시 · 나무
+    drawSky(112);
+    drawCloud(driftX(now, 160, 0), 6, true);
+    drawCloud(driftX(now, 230, 120), 22, false);
+    drawSkyline(112, 5);
+    drawTree(7, 112, 9, false); drawTree(173, 112, 9, true);
+    // 위 승강장: 타일 · 노란 점자 블록 · 가장자리
+    r(0, 112, W, 16, '#d3c9b1'); r(0, 112, W, 1, '#b3a98f');
+    for (let x = 6; x < W; x += 12) r(x, 113, 1, 11, '#c2b79d');
+    r(0, 118, W, 1, '#c2b79d');
+    r(0, 124, W, 3, P.yellow); for (let x = 1; x < W; x += 3) r(x, 125, 1, 1, P.yellowDark);
+    r(0, 127, W, 3, '#a59d8d'); r(0, 129, W, 1, '#7d766b');
+    // 선로: 자갈 · 침목 · 레일 2줄
+    r(0, 130, W, 32, '#9a9184');
+    for (let k = 0; k < 70; k++) r((k * 37) % W, 131 + (k * 11) % 30, 1, 1, k % 2 ? '#b3ab9c' : '#7d766b');
+    for (let x = 2; x < W; x += 9) { r(x, 135, 5, 21, P.woodDark); r(x, 135, 1, 21, P.wood); }
+    [138, 151].forEach(function (ry) { r(0, ry, W, 1, '#d6d0c5'); r(0, ry + 1, W, 2, '#6b655c'); });
+    // 아래 승강장
+    r(0, 160, W, 2, '#7d766b');
+    r(0, 162, W, 30, '#d3c9b1'); r(0, 162, W, 1, P.paper);
+    r(0, 164, W, 3, P.yellow); for (let x = 1; x < W; x += 3) r(x, 165, 1, 1, P.yellowDark);
+    for (let x = 6; x < W; x += 12) r(x, 168, 1, 24, '#c2b79d');
+    r(0, 179, W, 1, '#c2b79d');
+    if (!st) { drawConstruction({ x: 64, y: 52, w: 52, h: 60 }, now, true); drawParticles(dt); return; }
+    // 시계탑 (본관 지붕 뒤에서 솟음)
+    r(73, 13, 34, 32, P.ol); r(74, 14, 32, 30, P.cream);
+    for (let y = 16; y < 43; y += 6) { r(74, y, 2, 3, P.wallDark); r(104, y, 2, 3, P.wallDark); }
+    r(70, 9, 40, 5, P.ol); r(71, 10, 38, 3, BRICK_DARK); r(71, 10, 38, 1, BRICK);
+    r(76, 5, 28, 5, P.ol); r(77, 6, 26, 3, BRICK); r(77, 6, 26, 1, '#cf6d55');
+    r(83, 2, 14, 4, P.ol); r(84, 3, 12, 2, BRICK);
+    r(89, -1, 2, 4, P.ol);
+    drawTowerClock(90, 30, 9, now);
+    // 본관 벽 · 돌 받침 · 벽기둥
+    r(17, 53, 146, 59, P.ol); r(18, 54, 144, 58, P.cream);
+    r(18, 54, 144, 3, P.wallDark);
+    r(18, 102, 144, 10, '#cdbf9f'); r(18, 102, 144, 1, '#b3a583'); r(18, 107, 144, 1, '#b9ab8b');
+    for (let x = 24; x < 162; x += 16) { r(x, 103, 1, 4, '#b9ab8b'); r(x + 8, 108, 1, 4, '#b9ab8b'); }
+    [19, 72, 105, 158].forEach(function (px) { r(px, 57, 3, 45, P.paper); r(px + 2, 57, 1, 45, P.wallDark); });
+    // 기와 지붕
+    r(13, 43, 154, 11, P.ol); r(14, 44, 152, 9, BRICK); r(14, 44, 152, 2, '#cf6d55');
+    for (let row = 0; row < 3; row++) for (let x = 14 + (row % 2) * 3; x < 166; x += 6) r(x, 45 + row * 3, 1, 2, BRICK_DARK);
+    r(14, 52, 152, 1, BRICK_DARK);
+    // 아치 창 4개
+    [26, 50, 112, 136].forEach(archWindow);
+    // 아치 문 (부채꼴 채광창 + 두 짝 나무문)
+    disc(90, 80, 13, P.ol); r(77, 80, 26, 32, P.ol);
+    disc(90, 80, 12, P.woodLight); r(78, 80, 24, 32, P.woodLight);
+    disc(90, 80, 10, '#bcdbe7'); r(84, 73, 1, 4, P.paper);
+    r(80, 80, 20, 32, P.woodDark);
+    r(89, 70, 2, 10, P.woodLight); r(80, 79, 20, 2, P.woodLight);
+    [81, 91].forEach(function (lx) {
+      r(lx + 1, 84, 6, 11, P.ol); r(lx + 2, 85, 4, 9, P.skyLight); r(lx + 2, 85, 1, 4, P.paper);
+      r(lx + 1, 98, 6, 10, P.wood); r(lx + 1, 98, 6, 1, P.woodLight);
+    });
+    r(89, 81, 2, 31, P.ol); r(87, 96, 1, 3, P.yellow); r(92, 96, 1, 3, P.yellow);
+    r(74, 110, 32, 2, P.ol); r(75, 110, 30, 1, P.gray);
+    // 역 간판 (기차 그림)
+    box(71, 56, 38, 9, P.blue); r(72, 57, 36, 1, '#8fb0d6');
+    r(75, 59, 8, 3, P.paper); r(82, 60, 2, 2, P.paper); r(76, 62, 2, 1, P.paper); r(80, 62, 2, 1, P.paper);
+    r(87, 59, 18, 1, P.paper); r(87, 61, 12, 1, '#b9cde3');
+    // 행선지 전광판 (노선 레벨 + 1개): 왼쪽 3개 → 오른쪽 3개
+    for (let k = 0; k <= St.level(state, 'lines'); k++) {
+      const sx = [22, 39, 56, 109, 126, 143][k];
+      box(sx, 90, 15, 9, '#33414f');
+      r(sx + 2, 93, 3, 3, LINE_COLORS[k]); r(sx + 7, 93, 6, 1, P.paper); r(sx + 7, 95, 4, 1, '#9fb3c4');
+    }
+    // 승강장 긴 의자
+    r(26, 113, 18, 4, P.ol); r(27, 114, 16, 2, P.wood); r(27, 114, 16, 1, P.woodLight);
+    r(25, 118, 20, 3, P.ol); r(26, 119, 18, 1, P.woodLight);
+    r(27, 121, 2, 3, P.ol); r(41, 121, 2, 3, P.ol);
+    // 승강장 지붕 (플랫폼 레벨만큼 길어짐): 지붕 · 물결 끝단 · 기둥 · 매달린 등
+    const roofW = 60 + St.level(state, 'platform') * 22, x0 = W - roofW;
+    r(x0 - 1, 100, roofW + 1, 6, P.ol); r(x0, 101, roofW, 3, P.teal); r(x0, 101, roofW, 1, P.tealLight);
+    r(x0, 104, roofW, 1, P.tealDark);
+    for (let x = x0; x < W; x += 4) r(x, 105, 2, 1, P.tealDark);
+    for (let x = x0 + 4; x < W - 2; x += 22) {
+      r(x, 106, 2, 18, P.grayDark); r(x, 106, 1, 18, P.gray); r(x - 1, 122, 4, 2, P.grayDark);
+      if (x + 11 < W - 2) { r(x + 11, 106, 1, 3, P.ol); r(x + 10, 109, 3, 2, P.yellowLight); }
+    }
+    // 관광 안내소 (레벨 1부터): 줄무늬 차양 · 창구의 💎 · i 표시
+    if (St.level(state, 'tour') > 0) {
+      r(3, 170, 28, 18, P.ol); r(4, 171, 26, 16, P.paper); r(4, 183, 26, 4, P.wallDark);
+      r(7, 173, 13, 9, P.ol); r(8, 174, 11, 7, '#bcdbe7');
+      r(11, 176, 5, 1, '#a8dcef'); r(10, 177, 7, 1, '#6fc3e3'); r(11, 178, 5, 1, '#6fc3e3'); r(12, 179, 3, 1, '#4fa3c9');
+      box(22, 173, 7, 9, P.blue); r(25, 175, 1, 1, P.paper); r(25, 177, 1, 3, P.paper);
+      r(2, 165, 30, 6, P.ol);
+      for (let k = 0; k < 7; k++) r(3 + k * 4, 166, 4, 4, k % 2 ? P.paper : P.yellow);
+      ctx.globalAlpha = 0.3; r(3, 166, 28, 1, P.paper); ctx.globalAlpha = 1;
+    }
     // 기차: 러시아워 동안 정차, 다음 기차가 1주 남으면 들어오는 중
     if (st.rushLeft > 0) drawTrain(12, 128, now);
     else if (st.nextTrainIn <= 1) drawTrain(W - ((now / 12) % (W + 150)), 128, now);
-    // 기다리는 사람들 (아래 승강장)
+    // 기다리는 사람들 (아래 승강장). 몇 명은 여행 가방
     for (let k = 0; k < 3 + St.level(state, 'tour'); k++) {
       const px = 40 + k * 16, bob = Math.floor(now / 700 + k) % 2;
-      const sp = STAFF[(k + 2) % STAFF.length];
-      disc(px + 3, 170 - bob, 3, P.skin); r(px, 167 - bob, 6, 2, sp.hair); r(px, 173 - bob, 6, 8, sp.shirt);
+      miniPerson(px, 170 - bob, STAFF[(k + 2) % STAFF.length], 0, 0);
+      if (k % 3 === 1) { r(px + 8, 179, 1, 3, P.ol); r(px + 7, 181, 5, 6, P.ol); r(px + 8, 182, 3, 4, k % 2 ? P.red : P.blue); }
     }
     drawParticles(dt);
   }
@@ -1821,59 +2203,149 @@ window.LL = window.LL || {};
     for (let k = 0; k < w; k += 6) r(x + k, y, Math.min(6, w - k), 6, (k / 6) % 2 ? cols[1] : cols[0]);
     // 물결 끝단
     for (let k = 0; k < w; k += 6) r(x + k + 1, y + 6, 4, 2, (k / 6) % 2 ? cols[1] : cols[0]);
+    // 위쪽 빛 · 아래쪽 그늘
+    ctx.globalAlpha = 0.3; r(x, y, w, 1, P.paper);
+    ctx.globalAlpha = 0.18; r(x, y + 5, w, 1, P.dark);
+    ctx.globalAlpha = 1;
   }
   function drawLantern(x, y, now, k) {
     const glow = (Math.floor(now / 400) + k) % 4 !== 0;
+    if (glow) { ctx.globalAlpha = 0.16; disc(x + 1, y + 6, 6, '#ffd27a'); ctx.globalAlpha = 1; }
     r(x, y, 1, 2, P.ol);
-    r(x - 2, y + 2, 5, 6, P.ol); r(x - 1, y + 3, 3, 4, glow ? '#e8573e' : P.red); r(x, y + 4, 1, 1, P.yellowLight);
-    r(x - 1, y + 8, 3, 1, P.yellowDark);
+    r(x - 1, y + 2, 3, 1, P.yellowDark);
+    r(x - 2, y + 3, 5, 5, P.ol); r(x - 1, y + 3, 3, 5, glow ? '#e8573e' : P.red);
+    r(x - 1, y + 4, 1, 2, glow ? '#ffb199' : '#d97a62'); r(x, y + 5, 1, 1, P.yellowLight);
+    r(x - 1, y + 8, 3, 1, P.yellowDark); r(x, y + 9, 1, 2, P.red);
+  }
+  // 시장 뒤 가게들: 기와지붕 · 창 · 세로 간판 (가판대 뒤 배경)
+  const MK_SHOPS = [
+    { x: 0, w: 46, top: 28, wall: '#ead9b8', roof: '#5d6b78' },
+    { x: 46, w: 38, top: 38, wall: '#d8c3a5', roof: '#7a5a48' },
+    { x: 84, w: 54, top: 24, wall: '#e6cfa6', roof: '#5d6b78' },
+    { x: 138, w: 42, top: 34, wall: '#d2bb97', roof: '#7a5a48' }
+  ];
+  function drawShops() {
+    MK_SHOPS.forEach(function (b, n) {
+      const x = b.x, w = b.w, t = b.top;
+      r(x, t + 6, w, 112 - t - 6, b.wall);
+      ctx.globalAlpha = 0.18; r(x, t + 8, w, 3, P.dark); ctx.globalAlpha = 1;      // 처마 그늘
+      r(x, t + 6, 1, 106 - t, P.woodDark); r(x + w - 1, t + 6, 1, 106 - t, P.woodDark); // 나무 기둥
+      r(x, t + 25, w, 2, P.woodDark); r(x, t + 25, w, 1, P.wood);                  // 들보
+      // 격자 창
+      const cnt = Math.floor((w - 8) / 14) - (w < 50 ? 0 : 0);
+      for (let k = 0; k < cnt; k++) {
+        const wx = x + 5 + k * 14;
+        if (wx + 10 > x + w - 10) break;
+        box(wx, t + 12, 10, 10, '#bcdbe7'); r(wx + 1, t + 13, 3, 1, P.paper);
+        r(wx + 5, t + 13, 1, 8, P.ol); r(wx + 1, t + 17, 8, 1, P.ol);
+        r(wx - 1, t + 22, 12, 2, P.ol); r(wx, t + 22, 10, 1, P.woodLight);
+      }
+      // 세로 간판
+      const sx = x + w - 9, sc = [P.red, P.teal, P.blue, P.olive][n % 4];
+      box(sx, t + 11, 7, 17, sc);
+      for (let j = 0; j < 4; j++) r(sx + 2, t + 13 + j * 4, 3, 2, P.paper);
+      // 기와 지붕 (용마루 빛 · 기왓골)
+      r(x - 1, t - 1, w + 2, 9, P.ol); r(x, t, w, 7, b.roof);
+      ctx.globalAlpha = 0.28; r(x, t, w, 2, P.paper);
+      ctx.globalAlpha = 0.25; for (let xx = x + 2; xx < x + w - 1; xx += 4) r(xx, t + 2, 1, 5, P.dark);
+      r(x, t + 6, w, 1, P.dark);
+      ctx.globalAlpha = 1;
+    });
+    // 가판대 뒤쪽은 살짝 어둡게 (가게 안쪽 그늘)
+    ctx.globalAlpha = 0.12; r(0, 66, W, 46, P.dark); ctx.globalAlpha = 1;
+  }
+  // 가판대 앞 팻말 그림 (0 = 💎 환전 · 1 = 펫 잡화 · 2 = 마을 장식)
+  function stallSign(i, cx) {
+    box(cx - 7, 100, 14, 11, P.cream);
+    if (i === 0) {
+      r(cx - 2, 102, 5, 1, '#a8dcef'); r(cx - 3, 103, 7, 2, '#6fc3e3'); r(cx - 2, 105, 5, 1, '#4fa3c9'); r(cx - 1, 106, 3, 1, '#4fa3c9'); r(cx, 107, 1, 1, '#4fa3c9');
+    } else if (i === 1) {
+      r(cx - 2, 105, 5, 3, P.woodDark); r(cx - 1, 104, 3, 1, P.woodDark);
+      r(cx - 4, 103, 2, 2, P.woodDark); r(cx - 2, 102, 2, 2, P.woodDark); r(cx + 1, 102, 2, 2, P.woodDark); r(cx + 3, 103, 2, 2, P.woodDark);
+    } else {
+      r(cx - 1, 102, 3, 1, P.red); r(cx - 2, 103, 5, 1, P.red); r(cx - 3, 104, 7, 1, P.red);
+      r(cx - 2, 105, 5, 4, P.woodDark); r(cx, 106, 1, 3, P.cream);
+    }
+  }
+  // 과일 바구니 (가판대 사이)
+  function fruitBasket(x, y, c1, c2) {
+    r(x, y + 2, 10, 7, P.ol); r(x + 1, y + 3, 8, 5, P.wood); r(x + 1, y + 3, 8, 1, P.woodLight);
+    r(x + 3, y + 5, 1, 3, P.woodDark); r(x + 6, y + 5, 1, 3, P.woodDark);
+    r(x + 1, y + 1, 3, 2, c1); r(x + 4, y, 3, 3, c2); r(x + 7, y + 1, 2, 2, c1);
+    r(x + 5, y, 1, 1, P.paper);
   }
   function renderMarket(state, now, dt) {
     if (!ctx) return;
     const M = LL.Market, m = state.market;
-    // 하늘 · 뒤쪽 건물
-    r(0, 0, W, H, P.skyLight);
-    r(0, 0, W, 16, P.sky);
-    const cx0 = (Math.floor(now / 170) % (W + 30)) - 15;
-    r(cx0, 8, 14, 3, P.paper); r(cx0 + 4, 6, 6, 2, P.paper);
-    box(4, 24, 40, 44, '#d8c3a5'); box(48, 32, 34, 36, '#c9b08e'); box(98, 20, 38, 48, '#d8c3a5'); box(140, 30, 38, 38, '#c9b08e');
-    for (let k = 0; k < 4; k++) { r(10 + k * 9, 30, 5, 5, P.skyLight); r(104 + k * 8, 26, 4, 5, P.skyLight); r(146 + k * 8, 36, 4, 4, P.skyLight); }
-    // 바닥 (돌길)
+    // 하늘 · 구름 · 뒤쪽 가게들
+    drawSky(60);
+    drawCloud(driftX(now, 170, 0), 6, true);
+    drawCloud(driftX(now, 240, 120), 14, false);
+    drawShops();
+    // 바닥 (돌길): 엇갈려 깐 돌
     r(0, 112, W, H - 112, '#d8c9a8');
-    for (let y = 118; y < H; y += 8) for (let x = (y % 16) ? 0 : 6; x < W; x += 12) r(x, y, 8, 1, '#c4b38f');
-    // 짓기 전: 빈 장터 (등불·가판대 없이 뒤쪽 건물과 돌길만)
+    for (let y = 114, row = 0; y < H; y += 7, row++) {
+      r(0, y + 6, W, 1, '#c4b38f');
+      for (let x = (row % 2) * 7 - 2; x < W; x += 14) {
+        r(x, y, 1, 6, '#c4b38f');
+        if ((x + row * 5) % 4 === 0) r(x + 2, y + 1, 10, 4, '#e2d5b6');
+        if ((x * 7 + row * 13) % 5 === 0) r(x + 5, y + 3, 4, 1, '#c9b995');
+      }
+    }
+    ctx.globalAlpha = 0.15; r(0, 112, W, 3, P.dark); ctx.globalAlpha = 1;
+    // 짓기 전: 빈 장터 (등불·가판대 없이 뒤쪽 가게와 돌길만)
     if (!m) { drawParticles(dt); return; }
-    // 홍보 현수막 (레벨 1부터): 위쪽에 큰 띠
-    if (M.level(state, 'banner') > 0) {
-      box(30, 4, 120, 10, P.paper);
-      r(36, 7, 108, 1, P.red); r(44, 10, 92, 1, P.red);
-      if (M.level(state, 'banner') > 1) { r(30, 14, 1, 6, P.ol); r(149, 14, 1, 6, P.ol); }
+    // 홍보 현수막 (레벨 1부터): 위쪽에 큰 띠, 레벨 2면 삼각 깃발 줄
+    const bl = M.level(state, 'banner');
+    if (bl > 0) {
+      r(29, 2, 122, 13, P.ol); r(30, 3, 120, 11, P.paper);
+      r(31, 4, 118, 1, P.red); r(31, 12, 118, 1, P.red);
+      for (let k = 0; k < 9; k++) {
+        const gx = 42 + k * 11, c = k % 3 === 1 ? P.yellowDark : P.red;
+        r(gx, 6, 7, 1, c); r(gx, 10, 7, 1, c); r(gx, 6, 1, 5, c); r(gx + 6, 6, 1, 5, c);
+        if (k % 2) r(gx + 3, 6, 1, 5, c); else r(gx, 8, 7, 1, c);
+      }
+      if (bl > 1) {
+        for (let k = 0; k < 15; k++) {
+          const c = [P.red, P.yellow, P.blue, P.leaf][k % 4], fx = 31 + k * 8;
+          r(fx, 15, 5, 1, c); r(fx + 1, 16, 3, 1, c); r(fx + 2, 17, 1, 1, c);
+        }
+      }
     }
     // 등불 줄 (가판대 위를 가로지름)
     for (let x = 0; x < W; x++) r(x, 52 + Math.round(Math.sin(x / 28) * 3), 1, 1, P.ol);
     for (let k = 0; k < 8; k++) { const lx = 10 + k * 23; drawLantern(lx, 52 + Math.round(Math.sin(lx / 28) * 3), now, k); }
     // 가판대 3곳
-    const ST = [{ x: 4, icon: 'gem' }, { x: 63, icon: 'pet' }, { x: 122, icon: 'town' }];
+    const ST = [{ x: 4 }, { x: 63 }, { x: 122 }];
     ST.forEach(function (st, i) {
       const x = st.x, w = 54;
-      // 상인 (가판대 뒤)
+      ctx.globalAlpha = 0.14; r(x + 3, 74, w - 6, 22, P.dark); ctx.globalAlpha = 1;   // 천막 아래 그늘
+      // 상인 (가판대 뒤, 천막 색 앞치마)
       const sp = STAFF[(i * 2 + 1) % STAFF.length], bob = Math.floor(now / 800 + i) % 2;
-      disc(x + 27, 84 - bob, 4, P.ol); disc(x + 27, 84 - bob, 3, P.skin); r(x + 24, 80 - bob, 7, 2, sp.hair);
-      r(x + 22, 88 - bob, 10, 8, P.ol); r(x + 23, 89 - bob, 8, 7, sp.shirt);
+      const mx = x + (i === 0 ? 44 : 27);   // 환전 가판대는 보석 상자 자리를 비워 오른쪽에 섬
+      drawPerson(mx, 97 - bob, sp, null);
+      r(mx - 3, 93 - bob, 6, 4, AWNINGS[i][0]); r(mx - 3, 93 - bob, 6, 1, P.paper);
       // 기둥 · 천막
-      r(x + 1, 70, 2, 42, P.woodDark); r(x + w - 3, 70, 2, 42, P.woodDark);
+      r(x + 1, 70, 3, 42, P.woodDark); r(x + 1, 70, 1, 42, P.wood);
+      r(x + w - 4, 70, 3, 42, P.woodDark); r(x + w - 4, 70, 1, 42, P.wood);
       drawAwning(x, 66, w, AWNINGS[i]);
-      // 진열대
-      box(x, 96, w, 16, P.woodLight); r(x + 1, 97, w - 2, 2, P.woodHi); r(x + 1, 104, w - 2, 1, P.wood);
+      // 진열대 (나무판 결) + 팻말
+      box(x, 96, w, 16, P.woodLight); r(x + 1, 97, w - 2, 2, P.woodHi); r(x + 1, 99, w - 2, 1, P.wood);
+      for (let px = x + 9; px < x + w - 2; px += 9) r(px, 100, 1, 11, P.wood);
+      r(x + 1, 110, w - 2, 1, P.wood);
+      stallSign(i, x + 27);
     });
+    // 가판대 사이 과일 바구니
+    fruitBasket(56, 104, P.red, P.leafLight);
+    fruitBasket(115, 104, '#e8873a', P.yellow);
     // 환전: 남은 💎 묶음만큼 보석 상자
     for (let k = 0; k < m.stock.ex; k++) {
-      const gx = 12 + k * 14;
+      const gx = 9 + k * 12;
       box(gx, 89, 10, 7, P.woodDark);
       r(gx + 2, 87, 2, 2, '#6fc3e3'); r(gx + 5, 86, 2, 3, '#a8dcef'); r(gx + 7, 88, 1, 1, '#6fc3e3');
       if ((Math.floor(now / 300) + k) % 5 === 0) r(gx + 5, 84, 1, 1, P.paper);
     }
-    if (m.stock.ex <= 0) { box(16, 88, 30, 8, P.paper); r(20, 91, 22, 1, P.grayDark); }
+    if (m.stock.ex <= 0) { box(10, 88, 28, 8, P.paper); r(14, 91, 20, 1, P.grayDark); }
     // 펫 잡화점: 진열된 꾸미기
     m.stock.pet.forEach(function (id, k) {
       const d = M.findPetDeco(id), at = DECO_ICON_AT[d.slot];
@@ -1881,17 +2353,21 @@ window.LL = window.LL || {};
     });
     // 마을 장식점: 진열된 장식 (3개까지 그림)
     m.stock.town.slice(0, 3).forEach(function (id, k) { drawTownDeco(id, 122 + [10, 44, 27][k], 96, now); }); // 상인 양옆부터
-    // 장 보는 사람들: 돌길을 오감
-    for (let k = 0; k < 5; k++) {
+    // 구석 소품: 쌀자루 (왼쪽 아래) · 나무 상자 (오른쪽 아래)
+    r(2, 180, 10, 11, P.ol); r(1, 183, 12, 7, P.ol); r(3, 181, 8, 9, P.box); r(2, 184, 10, 5, P.box);
+    r(5, 177, 4, 4, P.ol); r(6, 178, 2, 2, P.boxDark); r(4, 182, 2, 3, '#dcb984'); r(9, 184, 2, 5, P.boxDark);
+    crate(166, 178, 13, 12); crate(168, 169, 10, 9);
+    r(169, 167, 3, 3, '#e8873a'); r(173, 166, 3, 4, '#e8873a'); r(174, 166, 1, 1, P.leaf);
+    // 장 보는 사람들: 돌길을 오감 (뒷줄부터 그려야 앞사람이 가림)
+    [0, 3, 1, 4, 2].forEach(function (k) {
       const sp = STAFF[k % STAFF.length];
       const span = W + 20, sx = ((now / (60 + k * 13)) + k * 41) % span;
-      const px = Math.round(k % 2 ? span - sx - 10 : sx - 10), py = 128 + (k % 3) * 18;
+      const px = Math.round(k % 2 ? span - sx - 10 : sx - 10), py = 125 + (k % 3) * 18;
       const step = Math.floor(now / 200 + k) % 2;
-      disc(px + 3, py, 3, P.ol); disc(px + 3, py, 2, P.skin); r(px + 1, py - 3, 5, 2, sp.hair);
-      r(px, py + 3, 7, 8, P.ol); r(px + 1, py + 4, 5, 6, sp.shirt);
-      r(px + 1, py + 11, 2, 3 - step, P.ol); r(px + 4, py + 11, 2, 2 + step, P.ol);
-      if (k === 1) { r(px + 6, py + 6, 4, 4, P.ol); r(px + 7, py + 7, 2, 2, P.woodLight); } // 장바구니
-    }
+      miniPerson(px, py, sp, step, k % 2 ? -1 : 1);
+      if (k === 1) { r(px - 4, py + 8, 5, 5, P.ol); r(px - 3, py + 9, 3, 3, P.woodLight); r(px - 3, py + 7, 3, 1, P.ol); } // 장바구니
+      if (k === 3) { r(px + 6, py + 8, 5, 5, P.ol); r(px + 7, py + 9, 3, 3, P.leafLight); r(px + 7, py + 7, 3, 1, P.ol); }
+    });
     drawParticles(dt);
   }
   function celebrateMarket() { sparkleAt(90, 92, 24); }
@@ -1966,7 +2442,7 @@ window.LL = window.LL || {};
     r(l.x, l.y + l.h - 10, l.w, 1, P.grayDark); r(l.x, l.y + l.h - 5, l.w, 1, P.grayDark);
     box(l.x + 6, l.y + 22, 40, 24, P.cream); r(l.x + 7, l.y + 23, 38, 3, BRICK);
     box(l.x + 20, l.y + 8, 12, 16, P.cream); r(l.x + 19, l.y + 6, 14, 3, BRICK_DARK);
-    drawClock(l.x + 26, l.y + 16, 4, now);
+    drawTowerClock(l.x + 26, l.y + 16, 4, now);
     box(l.x + 22, l.y + 34, 8, 12, P.woodDark);
     if (state.station.rushLeft > 0) {
       box(l.x + 2, l.y + l.h - 16, 22, 9, P.teal); box(l.x + 24, l.y + l.h - 16, 22, 9, P.red);
@@ -2090,9 +2566,19 @@ window.LL = window.LL || {};
     ctx.restore();
   }
   // 공사장 (크레인 · 상자 · 줄무늬 바리케이드). 땅 폭 52칸
-  function drawConstruction(ls, now) {
-    r(ls.x, ls.y, ls.w, ls.h, '#c9a87a');
-    for (let k = 0; k < 5; k++) r(ls.x + 4 + k * 9, ls.y + 40, 6, 1, '#a88a60');
+  //   open: 구역 화면용. 네모난 흙바닥 대신 바닥 쪽 흙더미만 그려서 뒤 풍경이 보임
+  function drawConstruction(ls, now, open) {
+    if (open) {
+      r(ls.x - 5, ls.y + ls.h - 12, ls.w + 10, 12, P.ol); r(ls.x - 8, ls.y + ls.h - 7, ls.w + 16, 7, P.ol);
+      r(ls.x - 4, ls.y + ls.h - 11, ls.w + 8, 11, '#c9a87a'); r(ls.x - 7, ls.y + ls.h - 6, ls.w + 14, 6, '#c9a87a');
+      r(ls.x - 3, ls.y + ls.h - 11, ls.w + 6, 1, '#dcc198');
+      for (let k = 0; k < 6; k++) r(ls.x - 2 + k * 10, ls.y + ls.h - 3 - (k % 2) * 4, 5, 1, '#a88a60');
+      r(ls.x + 37, ls.y + 7, 5, 43, P.ol); r(ls.x + 19, ls.y + 7, 30, 5, P.ol);
+      for (let y = ls.y + 13; y < ls.y + 48; y += 6) r(ls.x + 38, y, 3, 1, '#a8781f');
+    } else {
+      r(ls.x, ls.y, ls.w, ls.h, '#c9a87a');
+      for (let k = 0; k < 5; k++) r(ls.x + 4 + k * 9, ls.y + 40, 6, 1, '#a88a60');
+    }
     crate(ls.x + 5, ls.y + 34, 14, 11); crate(ls.x + 12, ls.y + 26, 12, 9);
     // 크레인
     r(ls.x + 38, ls.y + 8, 3, 42, P.yellowDark); r(ls.x + 20, ls.y + 8, 28, 3, P.yellowDark);
