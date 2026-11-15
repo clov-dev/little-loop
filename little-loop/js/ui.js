@@ -165,6 +165,8 @@ window.LL = window.LL || {};
       if (ts && !ts.disabled && handlers.showTownDeco) handlers.showTownDeco(ts.getAttribute('data-town-see'));
       const tt = e.target.closest('[data-town-toggle]');
       if (tt && !tt.disabled && handlers.toggleTownDeco) handlers.toggleTownDeco(tt.getAttribute('data-town-toggle'));
+      const zd = e.target.closest('[data-zoo-deco]');
+      if (zd && handlers.openZoo) handlers.openZoo('deco');
       const wr = e.target.closest('[data-wear]');
       if (wr && !wr.disabled && handlers.wearDeco) handlers.wearDeco(wr.getAttribute('data-wear'));
       const o = e.target.closest('[data-outsource]');
@@ -683,6 +685,7 @@ window.LL = window.LL || {};
     sheet.kind = kind;
     if (kind === 'company') sheet.tab = tab || 'company';
     if (kind === 'market') sheet.tab = tab || 'stalls';
+    if (kind === 'zoo') sheet.tab = tab || 'pets';
     if (kind === 'upgrades') {
       sheet.zone = LL.Economy.shopZone(tab || tileZone);
       if (sheet.zone !== 'office') sheet.tab = sheet.zone;
@@ -1098,18 +1101,28 @@ window.LL = window.LL || {};
     });
   }
 
-  // ---------- 동물원 창: 뽑기 + 펫 도감 ----------
+  // ---------- 동물원 창 ----------
+  //   [펫] 뽑기 + 펫 도감   [꾸미기] 가진 펫 꾸미기를 데리고 다니는 펫에게 씌우기 (사는 곳은 전통시장 펫 잡화점)
   function renderZooSheet(state) {
     const Z = LL.Zoo;
     const mc = Z.moneyCost(state);
-    const key = 'zoo|' + compactNumbers + '|' + state.gems + '|' + JSON.stringify(state.pets) + '|' + state.pet + '|' + JSON.stringify(state.petDeco) + '|' +
+    if (sheet.tab !== 'pets' && sheet.tab !== 'deco') sheet.tab = 'pets';
+    const key = 'zoo|' + sheet.tab + '|' + !!state.market + '|' + compactNumbers + '|' + state.gems + '|' + JSON.stringify(state.pets) + '|' + state.pet + '|' + JSON.stringify(state.petDeco) + '|' +
       state.zooFreeUsed + '|' + mc + '|' + (state.money >= mc);
     if (key === sheetKey) return;
     sheetKey = key;
     els.sheetTitle.textContent = '동물원';
-    els.sheetTabs.innerHTML = '';
+    els.sheetTabs.innerHTML = [['pets', '펫'], ['deco', '꾸미기']].map(function (t) {
+      return '<button type="button" role="tab" class="sheet-tab' + (sheet.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] +
+        '" aria-selected="' + (sheet.tab === t[0]) + '">' + t[1] + '</button>';
+    }).join('');
     let html = '<div class="zoo-head"><canvas width="16" height="16" data-icon="gem"></canvas><b>' + state.gems + '</b>' +
       '<span>업적·결산으로 모아요</span></div>';
+    if (sheet.tab === 'deco') {
+      els.sheetBody.innerHTML = html + petDecoHtml(state);
+      drawSheetIcons();
+      return;
+    }
     html += '<div class="zoo-pulls">';
     if (!state.zooFreeUsed) html += '<button type="button" class="proj-btn zoo-free" data-pull="free">무료 뽑기!</button>';
     html += '<button type="button" class="proj-btn" data-pull="gem"' + (state.gems >= Z.CFG.GEM_COST ? '' : ' disabled') + '>💎 ' + Z.CFG.GEM_COST + ' 뽑기</button>' +
@@ -1149,6 +1162,34 @@ window.LL = window.LL || {};
     els.sheetBody.innerHTML = html;
     drawSheetIcons();
   }
+  // 동물원 창 [꾸미기]: 데리고 다니는 펫에게 씌우기 / 벗기기
+  function petDecoHtml(state) {
+    const M = LL.Market, pd = state.petDeco || { owned: {}, worn: {} };
+    const petN = M.ownedPetDecos(state).length;
+    const pet = state.pet ? LL.Zoo.findPet(state.pet) : null;
+    let html = '<div class="sheet-section">펫 꾸미기 ' + petN + '/' + M.PET_DECOS.length + ' <small>' +
+      (pet ? '누르면 ' + escapeHtml(pet.name) + '에게 씌워요 · 다시 누르면 벗어요' : '[펫] 탭에서 펫을 데려가면 씌울 수 있어요') + '</small></div>';
+    if (pet) {
+      const worn = M.wornBy(state, state.pet);
+      html += '<div class="mk-pet"><canvas width="16" height="16" data-icon="' + petIcon(state, state.pet) + '"></canvas><b>' + escapeHtml(pet.name) + '</b>' +
+        '<span>' + (worn ? escapeHtml(M.findPetDeco(worn).name) + ' 쓰는 중' : '아무것도 안 씀') + '</span></div>';
+    }
+    html += '<div class="deco-grid">';
+    M.PET_DECOS.forEach(function (d) {
+      const own = !!pd.owned[d.id];
+      const on = own && state.pet && M.wornBy(state, state.pet) === d.id;
+      let who = '';
+      if (own && !on) Object.keys(pd.worn).forEach(function (pid) { if (pd.worn[pid] === d.id) who = LL.Zoo.findPet(pid).name; });
+      html += '<button type="button" class="deco-chip' + (own ? '' : ' unknown') + (on ? ' on' : '') + '"' + (own && pet ? ' data-wear="' + d.id + '"' : ' disabled') + '>' +
+        (own ? '<canvas width="16" height="16" data-icon="deco_' + d.id + '"></canvas>' : '<i>?</i>') +
+        '<span>' + (own ? escapeHtml(d.name) : '???') + '</span>' + (who ? '<small>' + escapeHtml(who) + '</small>' : '') + '</button>';
+    });
+    html += '</div>';
+    html += '<p class="sheet-hint">' + (state.market
+      ? '꾸미기는 전통시장 장날에 펫 잡화점에서 💎로 사요 · 보기만 예뻐져요<br>다른 펫을 꾸미려면 [펫] 탭에서 그 펫을 데려가요'
+      : '전통시장을 지으면 장날에 펫 잡화점에서 꾸미기를 살 수 있어요') + '</p>';
+    return html;
+  }
   // 펫 그림 아이콘 이름: 꾸미기를 쓰고 있으면 "pet_용@crown"
   function petIcon(state, id) {
     const d = LL.Market ? LL.Market.wornBy(state, id) : '';
@@ -1157,7 +1198,7 @@ window.LL = window.LL || {};
 
   // ---------- 전통시장 창 (시장 구역의 4번째 타일) ----------
   //   [장터] 가판대 3곳: 환전(💎 묶음) · 펫 잡화점(💎) · 마을 장식점(돈)
-  //   [꾸미기] 가진 펫 꾸미기를 데리고 다니는 펫에게 씌우기 · 마을 장식 모음
+  //   [광장] 마을 장식 놓기 · 치우기 (펫 꾸미기 씌우기는 동물원 창 [꾸미기]로 옮김)
   function renderMarketSheet(state) {
     const M = LL.Market, m = state.market;
     if (!m) { closeSheet(); return; }
@@ -1170,7 +1211,7 @@ window.LL = window.LL || {};
     sheetKey = key;
     els.sheetTitle.textContent = '전통시장';
     const petN = M.ownedPetDecos(state).length, townN = M.ownedTownDecos(state).length;
-    els.sheetTabs.innerHTML = [['stalls', '장터'], ['deco', '꾸미기']].map(function (t) {
+    els.sheetTabs.innerHTML = [['stalls', '장터'], ['deco', '광장']].map(function (t) {
       const dot = t[0] === 'stalls' && M.hasDeal(state);
       return '<button type="button" role="tab" class="sheet-tab' + (sheet.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] +
         '" aria-selected="' + (sheet.tab === t[0]) + '">' + t[1] + (dot ? '<span class="dot"></span>' : '') + '</button>';
@@ -1209,25 +1250,8 @@ window.LL = window.LL || {};
       });
       html += '<p class="sheet-hint">팔리지 않은 물건은 다음 장날에 바뀌어요 · 장은 켜 둔 동안만 서요</p>';
     } else {
-      // 꾸미기: 데리고 다니는 펫에게 씌우기
-      const pet = state.pet ? LL.Zoo.findPet(state.pet) : null;
-      html += '<div class="sheet-section">펫 꾸미기 ' + petN + '/' + M.PET_DECOS.length + ' <small>' +
-        (pet ? '누르면 ' + escapeHtml(pet.name) + '에게 씌워요 · 다시 누르면 벗어요' : '동물원에서 펫을 데려가면 씌울 수 있어요') + '</small></div>';
-      if (pet) {
-        html += '<div class="mk-pet"><canvas width="16" height="16" data-icon="' + petIcon(state, state.pet) + '"></canvas><b>' + escapeHtml(pet.name) + '</b>' +
-          '<span>' + (M.wornBy(state, state.pet) ? escapeHtml(M.findPetDeco(M.wornBy(state, state.pet)).name) + ' 쓰는 중' : '아무것도 안 씀') + '</span></div>';
-      }
-      html += '<div class="deco-grid">';
-      M.PET_DECOS.forEach(function (d) {
-        const own = !!state.petDeco.owned[d.id];
-        const on = own && state.pet && M.wornBy(state, state.pet) === d.id;
-        let who = '';
-        if (own && !on) Object.keys(state.petDeco.worn).forEach(function (pid) { if (state.petDeco.worn[pid] === d.id) who = LL.Zoo.findPet(pid).name; });
-        html += '<button type="button" class="deco-chip' + (own ? '' : ' unknown') + (on ? ' on' : '') + '"' + (own && pet ? ' data-wear="' + d.id + '"' : ' disabled') + '>' +
-          (own ? '<canvas width="16" height="16" data-icon="deco_' + d.id + '"></canvas>' : '<i>?</i>') +
-          '<span>' + (own ? escapeHtml(d.name) : '???') + '</span>' + (who ? '<small>' + escapeHtml(who) + '</small>' : '') + '</button>';
-      });
-      html += '</div>';
+      // 펫 꾸미기 씌우기는 동물원 창 [꾸미기]에서 (여기서는 바로 가는 버튼만)
+      html += '<button type="button" class="proj-btn mk-see" data-zoo-deco="">🐾 펫 꾸미기는 동물원에서 (' + petN + '/' + M.PET_DECOS.length + ')</button>';
       // 마을 장식: 누르면 광장에 놓기 / 치우기. 12개를 다 놓으면 광장 아치와 꼬마전구가 켜짐
       const placedN = M.placedTownDecos(state).length;
       html += '<div class="sheet-section">마을 광장 ' + placedN + '/' + M.TOWN_DECOS.length + ' <small>누르면 놓기 · 치우기 · 다 놓으면 광장 완성!</small></div>';

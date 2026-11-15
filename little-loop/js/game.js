@@ -91,10 +91,11 @@ window.LL = window.LL || {};
       openEvent: openEvent,
       openMarket: openMarket,
       pull: doPull,
-      openZoo: function () {
+      // tab: 'deco'를 주면 [꾸미기] 탭으로 엶 (시장 창의 "펫 꾸미기는 동물원에서" 버튼)
+      openZoo: function (tab) {
         if (!LL.Zoo.unlocked(state)) { UI.toast('대기업이 되면 동물원이 열려요', 'error'); Sound.play('error'); return; }
         Sound.play('click');
-        UI.openSheet('zoo', state);
+        UI.openSheet('zoo', state, tab === 'deco' ? 'deco' : undefined);
       },
       openEmergency: openEmergency,
       // 마을 버튼: 지도 열기 ↔ 원래 구역으로
@@ -111,7 +112,7 @@ window.LL = window.LL || {};
         if (zone !== 'town' || !running) return;
         const id = Office.townHit(cx, cy, state);
         if (!id) return;
-        // 광장: 시장 창 [꾸미기]를 엶 (장식 놓기 · 치우기)
+        // 광장: 시장 창 [광장]을 엶 (장식 놓기 · 치우기)
         if (id === 'plaza') { if (state.market) { Sound.play('click'); UI.openSheet('market', state, 'deco'); } return; }
         if (id === 'office' || (id === 'hospital' && state.hospital) || (id === 'zoo' && LL.Zoo.unlocked(state)) || (id === 'cafe' && state.cafe) || (id === 'apt' && LL.Apartment.unlocked(state)) || (id === 'station' && LL.Station.unlocked(state)) || (id === 'market' && LL.Market.unlocked(state))) {
           zone = id; Office.clearParticles(); Sound.play('click'); return;
@@ -147,7 +148,7 @@ window.LL = window.LL || {};
         // 마을 장식을 사도 창은 그대로 (여러 개를 이어서 살 수 있게). 다 산 뒤 [광장 보러 가기]로 확인
         Office.celebrateMarket();
       },
-      // 시장 창 [꾸미기]에서 마을 장식을 누르면 마을 지도에서 보기
+      // 시장 창 [광장]에서 마을 장식을 누르면 마을 지도에서 보기
       showTownDeco: function (id) { Sound.play('click'); showTownDeco(id); },
       // 마을 장식 광장에 놓기 / 치우기
       toggleTownDeco: function (id) {

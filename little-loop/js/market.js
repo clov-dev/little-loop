@@ -186,7 +186,7 @@ window.LL = window.LL || {};
     m.bought = (m.bought || 0) + 1;
     // 데리고 다니는 펫이 아무것도 안 쓰고 있으면 바로 씌워 줌
     if (s.pet && !wornBy(s, s.pet)) s.petDeco.worn[s.pet] = id;
-    return { ok: true, message: eul(d.name) + ' 샀어요! 동물원·시장에서 펫에게 씌울 수 있어요' };
+    return { ok: true, message: eul(d.name) + ' 샀어요! 동물원 창 [꾸미기]에서 펫에게 씌울 수 있어요' };
   }
   function buyTownDeco(s, id) {
     const m = s.market, d = findTownDeco(id);
