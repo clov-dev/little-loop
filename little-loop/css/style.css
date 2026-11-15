@@ -1252,3 +1252,42 @@ details.more .stat-list { margin-top: 1.4cqw; }
 /* 시작 화면: 버튼을 잔디 쪽으로 내려 도로 위 그림이 보이게. 저장 경고는 버튼 위 */
 .tap-start { bottom: 2.6%; }
 .title-note { bottom: 12.5%; }
+
+/* =========================================================
+   글자 세로 가운데 맞추기
+   Jua는 글자가 줄 가운데보다 글자 크기의 약 7.5% 위에 그려져서,
+   상자·버튼 안의 글이 위로 치우쳐 보임 → 그만큼 아래로 내림.
+   - 상자에 글이 바로 들어 있으면: 위 여백 +0.075em, 아래 여백 -0.075em (높이는 그대로)
+   - 글이 자식 요소(span·b)에 들어 있으면: 그 요소를 0.075em 내림
+   ========================================================= */
+.big-btn { padding-top: calc(2.4cqw + 0.075em); padding-bottom: calc(3.2cqw - 0.075em); }
+.sub-btn, .menu-btn { padding-top: calc(2cqw + 0.075em); padding-bottom: calc(2.6cqw - 0.075em); }
+.dev-box .menu-btn { padding-top: calc(1.6cqw + 0.075em); padding-bottom: calc(2cqw - 0.075em); }
+.toggle { padding-top: calc(1cqw + 0.075em); padding-bottom: calc(1.4cqw - 0.075em); }
+.up-buy { padding-top: calc(1.4cqw + 0.075em); padding-bottom: calc(2cqw - 0.075em); }
+.proj-btn { padding-top: calc(1.2cqw + 0.075em); padding-bottom: calc(1.6cqw - 0.075em); }
+.zoo-pulls .proj-btn { padding-top: calc(1.6cqw + 0.075em); padding-bottom: calc(1.6cqw - 0.075em); }
+.proj-boost { padding-top: calc(0.6cqw + 0.075em); padding-bottom: calc(0.6cqw - 0.075em); }
+.pet-equip { padding-top: calc(0.4cqw + 0.075em); padding-bottom: calc(0.4cqw - 0.075em); }
+.event-btn { padding-top: calc(0.8cqw + 0.075em); padding-bottom: calc(0.8cqw - 0.075em); }
+.tap-start { padding-top: calc(2.2cqw + 0.075em); padding-bottom: calc(2.2cqw - 0.075em); }
+.btn-status { padding-top: calc(0.3cqw + 0.075em); padding-bottom: calc(0.3cqw - 0.075em); }
+.tile-grid .btn-status, .shop-btn.rec .btn-status { padding-top: calc(0.1cqw + 0.075em); padding-bottom: 0.03cqw; }
+.room-label { padding-top: calc(0.5cqw + 0.075em); padding-bottom: calc(0.5cqw - 0.075em); }
+.town-label { padding-top: calc(0.4cqw + 0.075em); padding-bottom: calc(0.4cqw - 0.075em); }
+.role-chip { padding-top: calc(0.4cqw + 0.075em); padding-bottom: calc(0.4cqw - 0.075em); }
+.goal-bar .goal { padding-top: calc(1cqw + 0.075em); padding-bottom: calc(1cqw - 0.075em); }
+.toast { padding-top: calc(1.6cqw + 0.075em); padding-bottom: calc(1.6cqw - 0.075em); }
+.title-screen .subtitle { padding-top: calc(1.2cqw + 0.075em); padding-bottom: calc(1.2cqw - 0.075em); }
+.shop-btn.hire.go .btn-effect { padding-top: calc(0.6cqw + 0.075em); padding-bottom: calc(0.8cqw - 0.075em); }
+/* 높이가 정해져 있고 가운데 맞춤인 상자: 위 여백을 두 배로 주면 그 절반만큼 내려감 */
+.sheet-tab, .kind-chip, .up-tag, .pet-grade { padding-top: 0.15em; }
+.sheet-tab.active { padding-top: 0.15em; }
+/* 글이 자식 요소에 들어 있는 줄·알약 */
+.hpill > b, .hpill > span, .income-top > span,
+.zone-tabs button span, .floor-name,
+.auto-row > span, .setting-row > span, .setting-row > b,
+.stat-row > span, .stat-row > b,
+.mini-stat > span, .mini-stat > b, .lv-chip > span, .lv-chip > b,
+.proj-stats span, .proj-stats b,
+.set-row em, .set-count { position: relative; top: 0.075em; }

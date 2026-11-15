@@ -432,7 +432,13 @@ window.LL = window.LL || {};
     const res = Company.checkAchievements(state);
     if (!res) return;
     const name = res.list.length === 1 ? '"' + res.list[0].name + '"' : res.list.length + '개';
-    UI.toast('업적 ' + name + ' 달성! 💎+' + res.gems, 'ok');
+    // 창립 기념일만 있으면 따로 축하 (가장 큰 기념일 이름으로)
+    const annivs = res.list.filter(function (a) { return a.anniv; });
+    if (annivs.length === res.list.length) {
+      UI.toast('🎉 창립 ' + annivs[annivs.length - 1].anniv + '주년을 축하해요! 💎+' + res.gems, 'ok');
+    } else {
+      UI.toast('업적 ' + name + ' 달성! 💎+' + res.gems, 'ok');
+    }
     UI.floatText('💎+' + res.gems, true);
     Sound.play('reward');
     saveNow();

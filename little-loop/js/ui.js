@@ -8,11 +8,13 @@ window.LL = window.LL || {};
   'use strict';
 
   const $ = function (id) { return document.getElementById(id); };
-  // 숫자 표시: 기본은 1,234 / 설정에서 켜면 1.2만, 3.4억처럼 줄여 씀
-  let compactNumbers = false;
+  // 숫자 표시: 1만부터는 늘 1.25만, 12.5만, 3.4억처럼 줄여 씀 (v36: 끄는 설정을 없앰)
+  //   작을수록 소수 자리를 더 보여 줌: 10 미만은 둘째 자리, 100 미만은 첫째 자리, 그 위는 정수
+  const compactNumbers = true;
   function shortNum(n, unit) {
     const v = n / unit;
-    return (v >= 100 ? Math.floor(v).toLocaleString('ko-KR') : (Math.floor(v * 10) / 10).toString());
+    if (v >= 100) return Math.floor(v).toLocaleString('ko-KR');
+    return (v >= 10 ? Math.floor(v * 10) / 10 : Math.floor(v * 100) / 100).toString();
   }
   const fmt = function (n) {
     n = Math.floor(n);
@@ -45,8 +47,7 @@ window.LL = window.LL || {};
       return (main && !main.done) || E.countZoneAffordable(state, z) > 0;
     }) || null;
   }
-  function setCompactNumbers(on) {
-    compactNumbers = !!on;
+  function setCompactNumbers() {
     shopKey = ''; // 버튼 글자를 다시 그리게 함
     labelKey = '';
     goalKey = '';
@@ -61,6 +62,11 @@ window.LL = window.LL || {};
   let shopKey = '';
   let labelKey = '';
   let toastTimer = null;
+  // 키보드(Tab)로 조작 중일 때만 창을 열면서 첫 버튼에 초점을 줌
+  //   마우스·터치로 하는 사람에게는 초점 테두리(청록색 줄)가 잠깐 번쩍이지 않게
+  let usingKeyboard = false;
+  window.addEventListener('keydown', function (e) { if (e.key === 'Tab') usingKeyboard = true; });
+  window.addEventListener('pointerdown', function () { usingKeyboard = false; });
 
   function init(h) {
     handlers = h;
@@ -596,7 +602,7 @@ window.LL = window.LL || {};
     }
     els.modalOverlay.classList.add('show');
     const first = m.querySelector('button');
-    if (first) first.focus();
+    if (first && usingKeyboard) first.focus();
   }
   function hideModal() { els.modalOverlay.classList.remove('show'); }
   function isModalOpen() { return els.modalOverlay.classList.contains('show'); }
@@ -673,7 +679,7 @@ window.LL = window.LL || {};
     sheetKey = '';
     els.sheetOverlay.classList.add('show');
     updateSheet(state);
-    $('sheetClose').focus();
+    if (usingKeyboard) $('sheetClose').focus();
   }
   function closeSheet() { sheet.kind = null; els.sheetOverlay.classList.remove('show'); }
   function isSheetOpen() { return !!sheet.kind; }
@@ -874,7 +880,7 @@ window.LL = window.LL || {};
     const rows = E.getBreakdown(state);
     const key = 'co|' + sheet.tab + '|' + compactNumbers + '|' + JSON.stringify(rows) + '|' + state.floors + '|' + state.reputation + '|' +
       state.monthStats.projects + '|' + Math.floor(state.monthStats.revenue) + '|' + JSON.stringify(state.stats) + '|' +
-      Object.keys(state.achievements).length + '|' + state.staffXp.join(',') + '|' + JSON.stringify(state.hospital) + '|' + state.gems + '|' + state.zooPulls;
+      Object.keys(state.achievements).length + '|' + state.staffXp.join(',') + '|' + JSON.stringify(state.hospital) + '|' + state.gems + '|' + state.zooPulls + '|' + Math.floor(state.days / Co.CFG.WEEKS_PER_MONTH);
     if (key === sheetKey) return;
     sheetKey = key;
     const tabs = [['company', '회사']].concat(state.hospital ? [['hospital', '병원']] : [], [['records', '기록']]);
@@ -921,6 +927,8 @@ window.LL = window.LL || {};
         '<div class="mini-stat"><span>프로젝트 실패</span><b>' + st.failed + '개</b></div>' +
         '<div class="mini-stat"><span>💎 보석</span><b>' + state.gems + '개</b></div>' +
         '<div class="mini-stat"><span>펫 뽑기</span><b>' + (state.zooPulls || 0) + '번</b></div>' +
+        '<div class="mini-stat"><span>창립</span><b>' + Co.foundedText(state) + '째</b></div>' +
+        '<div class="mini-stat"><span>다음 기념일</span><b>' + annivText(state) + '</b></div>' +
         '</div>';
       // 업적 목록
       const got = Co.ACHIEVEMENTS.filter(function (a) { return state.achievements[a.id]; }).length;
@@ -972,6 +980,14 @@ window.LL = window.LL || {};
     const wasOpen = els.sheetBody.querySelector('details.more[open]');
     els.sheetBody.innerHTML = html;
     if (wasOpen) els.sheetBody.querySelector('details.more').open = true;
+  }
+  // "10주년 · 3년 남음" / "1주년 · 5달 남음" / 다 지나면 "모두 지났어요"
+  function annivText(state) {
+    const Co = LL.Company;
+    const next = Co.nextAnniversary(state);
+    if (!next) return '모두 지났어요';
+    const leftMonths = Math.ceil((next * Co.CFG.WEEKS_PER_MONTH * 12 - state.days) / Co.CFG.WEEKS_PER_MONTH);
+    return next + '주년 · ' + (leftMonths >= 12 ? Math.floor(leftMonths / 12) + '년' : leftMonths + '달') + ' 남음';
   }
   function rankFloorText(state) {
     const E = LL.Economy;
@@ -1266,8 +1282,7 @@ window.LL = window.LL || {};
         toggleRow('setIncomeSound', '수익 소리', st.incomeSound) +
         toggleRow('setAlertOnly', '이벤트·응급 소리만', st.alertOnly);
     } else if (settingsTab === 'game') {
-      html += toggleRow('setCompact', '숫자 줄여 쓰기 (1.2만)', st.compactNumbers) +
-        toggleRow('setSettlement', '결산 팝업', st.settlementPopup) +
+      html += toggleRow('setSettlement', '결산 팝업', st.settlementPopup) +
         '<button type="button" class="menu-btn setting-act danger" data-act="newGame">새로 하기</button>' +
         '<p class="setting-note">Little Loop ' + escapeHtml(info.version) + '</p>';
     } else {
@@ -1317,7 +1332,6 @@ window.LL = window.LL || {};
     bindToggle('setSound', 'sound');
     bindToggle('setIncomeSound', 'incomeSound');
     bindToggle('setAlertOnly', 'alertOnly');
-    bindToggle('setCompact', 'compactNumbers');
     bindToggle('setSettlement', 'settlementPopup');
     const vol = $('setVolume');
     if (vol) {

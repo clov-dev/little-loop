@@ -105,16 +105,29 @@ window.LL = window.LL || {};
     return s.projects.active.length > 0 ? -drain(rec, s) : 3 + rec;
   }
 
-  // 날짜 표시: "1년차 3월 2주"  (days = 지난 주 수)
+  // 날짜 표시: "3월 2주"  (days = 지난 주 수). 연차는 화면에 안 보이고 기록 탭에만
   function dateText(s) {
     const month0 = Math.floor(s.days / CFG.WEEKS_PER_MONTH);
-    const year = Math.floor(month0 / 12) + 1;
-    return year + '년차 ' + (month0 % 12 + 1) + '월 ' + (s.days % CFG.WEEKS_PER_MONTH + 1) + '주';
+    return (month0 % 12 + 1) + '월 ' + (s.days % CFG.WEEKS_PER_MONTH + 1) + '주';
   }
-  // 결산 이름: "1년차 상반기" / "1년차 하반기"
+  // 결산 이름: "상반기" / "하반기"
   function periodLabel(weeks) {
     const month0 = Math.floor(weeks / CFG.WEEKS_PER_MONTH);
-    return (Math.floor(month0 / 12) + 1) + '년차 ' + (month0 % 12 < 6 ? '상반기' : '하반기');
+    return month0 % 12 < 6 ? '상반기' : '하반기';
+  }
+  // 창립 후 꽉 채운 햇수 / "N년 M개월"
+  const WEEKS_PER_YEAR = CFG.WEEKS_PER_MONTH * 12;
+  function foundedYears(s) { return Math.floor(s.days / WEEKS_PER_YEAR); }
+  function foundedText(s) {
+    const y = foundedYears(s), m = Math.floor((s.days % WEEKS_PER_YEAR) / CFG.WEEKS_PER_MONTH);
+    return y > 0 ? y + '년 ' + m + '개월' : m + '개월';
+  }
+  // 창립 기념일: 업적으로 남고 💎를 줌 (1년 ≈ 6분 플레이)
+  const ANNIVERSARIES = [1, 10, 25, 50, 100];
+  function nextAnniversary(s) {
+    const y = foundedYears(s);
+    for (let i = 0; i < ANNIVERSARIES.length; i++) if (ANNIVERSARIES[i] > y) return ANNIVERSARIES[i];
+    return 0;
   }
   const WEEKS_PER_SETTLE = CFG.WEEKS_PER_MONTH * CFG.SETTLE_MONTHS;
 
@@ -508,12 +521,16 @@ window.LL = window.LL || {};
     { id: 'rich',     name: '백만장자',       desc: '총 100만 벌기',          check: function (s) { return s.stats.earned >= 1000000; } },
     { id: 'events10', name: '결정의 달인',    desc: '이벤트 10번 고르기',      check: function (s) { return (s.stats.events || 0) >= 10; } },
     { id: 'hospital', name: '개원',          desc: '병원 개업',              check: function (s) { return !!s.hospital; } }
-  ];
+  ].concat(ANNIVERSARIES.map(function (y) {
+    return { id: 'anniv' + y, name: '창립 ' + y + '주년', desc: '창립 후 ' + y + '년', anniv: y,
+      check: function (s) { return foundedYears(s) >= y; } };
+  }));
   // 업적 보상: 보석 💎 (쉬움 5 · 보통 10 · 어려움 20)
   const ACH_GEMS = {
     hire2: 5, facility: 5, floor2: 5, proj1: 5, crit: 5,
     hire10: 10, desk5: 10, rank2: 10, events10: 10, proj10: 10, veteran: 10,
-    hire30: 20, facAll: 20, floor5: 20, rank4: 20, rich: 20, hospital: 20
+    hire30: 20, facAll: 20, floor5: 20, rank4: 20, rich: 20, hospital: 20,
+    anniv1: 5, anniv10: 10, anniv25: 20, anniv50: 30, anniv100: 50
   };
   function achievementGems(id) { return ACH_GEMS[id] || 5; }
   // 새로 달성한 업적을 찾아 기록하고 💎 지급. 반환: { list: [업적...], gems: 합계 }
@@ -540,6 +557,10 @@ window.LL = window.LL || {};
     dateText: dateText,
     earn: earn,
     ACHIEVEMENTS: ACHIEVEMENTS,
+    ANNIVERSARIES: ANNIVERSARIES,
+    foundedYears: foundedYears,
+    foundedText: foundedText,
+    nextAnniversary: nextAnniversary,
     checkAchievements: checkAchievements,
     achievementGems: achievementGems,
     ensureOffers: ensureOffers,
