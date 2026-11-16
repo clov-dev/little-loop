@@ -52,7 +52,7 @@ window.LL = window.LL || {};
   // 구매 항목별 효과음 (시설은 처음 열 때 'unlock', 레벨업은 'upgrade')
   function buySound(id) {
     if (id === 'hire' || id === 'nurse' || id === 'doctor') return 'hire';
-    if (id === 'expand' || id === 'ward' || id === 'hospOpen' || id === 'cafeOpen' || id === 'aptOpen' || id === 'aptFloor' || id === 'stOpen' || id === 'mkOpen' || id === 'hlOpen') return 'expand';
+    if (id === 'expand' || id === 'ward' || id === 'hospOpen' || id === 'cafeOpen' || id === 'aptOpen' || id === 'aptFloor' || id === 'stOpen' || id === 'mkOpen' || id === 'hlOpen' || id === 'twOpen') return 'expand';
     if (id === 'aptUnit') return 'hire';
     if (E.FACILITIES[id]) return E.facilityLevel(state, id) === 1 ? 'unlock' : 'upgrade';
     return 'upgrade';
@@ -77,6 +77,7 @@ window.LL = window.LL || {};
         Sound.play('click');
         if (kind === 'company' && zone === 'market' && state.market) { state.market.seenDay = state.market.days; UI.openSheet('market', state); }
         else if (kind === 'company' && zone === 'hall' && state.hall) UI.openSheet('hall', state, state.hall.offer.length ? 'policy' : 'petitions');
+        else if (kind === 'company' && zone === 'tower') UI.openSheet('tower', state);
         else if (kind === 'company') UI.openSheet('company', state, zone === 'hospital' && state.hospital ? 'hospital' : 'company');
         // 마을·동물원에서 업그레이드: 어느 구역 것을 볼지 고르고, 그 구역으로 이동
         else if (kind === 'upgrades' && E.SHOP_ZONES.indexOf(zone) < 0) {
@@ -94,6 +95,7 @@ window.LL = window.LL || {};
       openHall: openHall,
       hallPick: hallPick,
       hallSolve: hallSolve,
+      replayEnding: replayEnding,
       pull: doPull,
       // tab: 'deco'를 주면 [꾸미기] 탭으로 엶 (시장 창의 "펫 꾸미기는 동물원에서" 버튼)
       openZoo: function (tab) {
@@ -111,14 +113,15 @@ window.LL = window.LL || {};
       },
       // 마을 지도에서 건물을 누르면 그 구역으로
       // 마을 지도 위아래로 밀기 (휠·끌기)
-      scrollTown: function (dy) { if (zone === 'town') Office.scrollTown(state, dy); },
+      scrollTown: function (dy) { if (zone === 'town' && !endingPlaying) Office.scrollTown(state, dy); },
       stageClick: function (cx, cy) {
+        if (endingPlaying) { skipEnding(); return; }
         if (zone !== 'town' || !running) return;
         const id = Office.townHit(cx, cy, state);
         if (!id) return;
         // 광장: 시장 창 [광장]을 엶 (장식 놓기 · 치우기)
         if (id === 'plaza') { if (state.market) { Sound.play('click'); UI.openSheet('market', state, 'deco'); } return; }
-        if (id === 'office' || (id === 'hospital' && state.hospital) || (id === 'zoo' && LL.Zoo.unlocked(state)) || (id === 'cafe' && state.cafe) || (id === 'apt' && LL.Apartment.unlocked(state)) || (id === 'station' && LL.Station.unlocked(state)) || (id === 'market' && LL.Market.unlocked(state)) || (id === 'hall' && LL.CityHall.unlocked(state))) {
+        if (id === 'office' || (id === 'hospital' && state.hospital) || (id === 'zoo' && LL.Zoo.unlocked(state)) || (id === 'cafe' && state.cafe) || (id === 'apt' && LL.Apartment.unlocked(state)) || (id === 'station' && LL.Station.unlocked(state)) || (id === 'market' && LL.Market.unlocked(state)) || (id === 'hall' && LL.CityHall.unlocked(state)) || (id === 'tower' && LL.Tower.unlocked(state))) {
           zone = id; Office.clearParticles(); Sound.play('click'); return;
         }
         // 카페: 열 수 있으면 업그레이드 창의 카페 탭으로 (개업 버튼)
@@ -131,6 +134,7 @@ window.LL = window.LL || {};
         else if (id === 'station') UI.toast('병원을 ' + LL.Station.CFG.UNLOCK_WARDS + '병동까지 키우면 역을 지을 수 있어요', 'error');
         else if (id === 'market') UI.toast('병원을 ' + LL.Market.CFG.UNLOCK_WARDS + '병동까지 키우면 전통시장을 지을 수 있어요', 'error');
         else if (id === 'hall') UI.toast('시장 "가판대 확장"을 Lv.' + LL.CityHall.CFG.UNLOCK_STALLS + '까지 올리면 시청을 지을 수 있어요', 'error');
+        else if (id === 'tower' && state.hall) UI.toast('시청 민원을 해결해 주민 만족도가 100%가 되면 본사 타워를 착공할 수 있어요', 'error');
         else UI.toast('🚧 다음 구역을 준비하고 있어요!', 'error');
       },
       equipPet: function (id) {
@@ -170,7 +174,7 @@ window.LL = window.LL || {};
         if (res.ok) saveNow();
       },
       changeZone: function (z) {
-        if (z === zone || (z === 'hospital' && !state.hospital) || (z === 'zoo' && !LL.Zoo.unlocked(state)) || (z === 'cafe' && !LL.Cafe.unlocked(state)) || (z === 'apt' && !LL.Apartment.unlocked(state)) || (z === 'station' && !LL.Station.unlocked(state)) || (z === 'market' && !LL.Market.unlocked(state)) || (z === 'hall' && !LL.CityHall.unlocked(state))) return;
+        if (z === zone || (z === 'hospital' && !state.hospital) || (z === 'zoo' && !LL.Zoo.unlocked(state)) || (z === 'cafe' && !LL.Cafe.unlocked(state)) || (z === 'apt' && !LL.Apartment.unlocked(state)) || (z === 'station' && !LL.Station.unlocked(state)) || (z === 'market' && !LL.Market.unlocked(state)) || (z === 'hall' && !LL.CityHall.unlocked(state)) || (z === 'tower' && !LL.Tower.unlocked(state))) return;
         // 카페는 열 수 있지만 아직 개업 전이면 업그레이드 창의 카페 탭을 엶
         if (z === 'cafe' && !state.cafe) { Sound.play('click'); UI.openSheet('upgrades', state, 'cafe'); return; }
         if (z === 'town') zoneBeforeMap = zone;
@@ -390,8 +394,14 @@ window.LL = window.LL || {};
     else if (zone === 'office') Office.spawnIncome(state, viewFloor);
     else if (zone === 'town') Office.spawnTownIncome(state);
     // 수익 주기 1번 = 1주: 프로젝트·컨디션·직원 경험치·날짜 진행
+    const yearBefore = Company.foundedYears(state);
     handleCompanyEvents(Company.tick(state, cycles));
     handleHospitalEvents(LL.Hospital.tick(state, cycles));
+    if (LL.Tower.complete(state) && Company.foundedYears(state) > yearBefore && !endingPlaying) {
+      UI.toast('🎆 창립 ' + Company.foundedYears(state) + '주년! 본사 타워 위로 폭죽이 터져요', 'ok');
+      Office.towerFireworks(5);
+      Sound.play('firework', 'auto');
+    }
   }
 
   // 병원 이벤트: 응급 환자가 줄 섬 / 응급팀이 자동 치료 / 외래 진료로 등급 상승
@@ -501,7 +511,7 @@ window.LL = window.LL || {};
 
   // 팝업 차례로 보여 주기: 다른 팝업·창이 없을 때만
   function flushPopups() {
-    if (!running || lockLost || UI.isModalOpen() || UI.isSheetOpen()) return;
+    if (!running || lockLost || endingPlaying || UI.isModalOpen() || UI.isSheetOpen()) return;
     const st = state.pendingSettlement;
     if (st) {
       if (settings.settlementPopup) {
@@ -553,8 +563,14 @@ window.LL = window.LL || {};
   }
   function saveIfRunning() { if (running) saveNow(); }
 
+  let lastPlayAt = 0;
+  function countPlayTime(now) {
+    if (running && lastPlayAt) state.stats.playSec = (state.stats.playSec || 0) + Math.min(5000, Math.max(0, now - lastPlayAt)) / 1000;
+    lastPlayAt = now;
+  }
   function tick() {
     const now = Date.now();
+    countPlayTime(now);
     // 1초마다 "이 탭이 게임 중"이라고 표시. 다른 탭이 가져갔으면 저장하지 않고 멈춤
     if (running && !TabLock.heartbeat()) { pauseForOtherTab(); return; }
     processIncome(now);
@@ -579,6 +595,8 @@ window.LL = window.LL || {};
     if (zone === 'station' && !LL.Station.unlocked(state)) zone = 'office';
     if (zone === 'market' && !LL.Market.unlocked(state)) zone = 'office';
     if (zone === 'hall' && !LL.CityHall.unlocked(state)) zone = 'office';
+    if (zone === 'tower' && !LL.Tower.unlocked(state)) zone = 'office';
+    if (endingPlaying) zone = Office.endingShot(now) === 2 ? 'tower' : 'town'; // 엔딩: 지도 → 타워 화면
     UI.setTileZone(zone);
     if (zone === 'town') Office.renderTown(state, now, dt);
     else if (zone === 'zoo') Office.renderZoo(state, now, dt);
@@ -587,9 +605,10 @@ window.LL = window.LL || {};
     else if (zone === 'station') Office.renderStation(state, now, dt);
     else if (zone === 'market') Office.renderMarket(state, now, dt);
     else if (zone === 'hall') Office.renderHall(state, now, dt);
+    else if (zone === 'tower') Office.renderTower(state, now, dt);
     else if (zone === 'hospital') Office.renderHospital(state, now, dt, viewWard);
     else Office.render(state, now, dt, viewFloor);
-    Office.drawPet(state, zone, now, dt); // 데리고 다니는 펫이 돌아다님
+    if (!Office.isEnding()) Office.drawPet(state, zone, now, dt); // 데리고 다니는 펫이 돌아다님 (엔딩 밤 장면에서는 타워 앞에 모여 있음)
     UI.updateHud(state, {
       zone: zone,
       income: E.getIncomePerCycle(state),
@@ -634,6 +653,15 @@ window.LL = window.LL || {};
       if (id === 'ward' || id === 'hospOpen' || id === 'doctor') viewWard = (id === 'doctor' ? h.doctors : h.wards) - 1;
       else if (id === 'nurse') viewWard = Math.floor((h.nurses - 1) / 5);
       Office.celebrateHospital(id, state, viewWard);
+      saveNow();
+      return;
+    }
+    // 타워 구매: 타워 화면으로 가서 반짝임. 완공이면 엔딩
+    if (LL.Tower.BUY_IDS[id]) {
+      if (LL.Tower.complete(state)) { saveNow(); playEnding(false); return; }
+      zone = 'tower';
+      Office.clearParticles();
+      Office.celebrateTower(state);
       saveNow();
       return;
     }
@@ -703,7 +731,7 @@ window.LL = window.LL || {};
 
   // ▲▼ 버튼으로 층 이동
   function changeFloor(delta) {
-    if (zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station' || zone === 'market' || zone === 'hall') return;
+    if (zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station' || zone === 'market' || zone === 'hall' || zone === 'tower') return;
     if (zone === 'hospital') {
       const nw = Math.max(0, Math.min((state.hospital ? state.hospital.wards : 1) - 1, viewWard + delta));
       if (nw !== viewWard) Sound.play('click');
@@ -818,12 +846,67 @@ window.LL = window.LL || {};
       modalQueue.push(function () {
         UI.showModal({
           title: '주민 만족도 100%! 🎉',
-          html: '<p>마을 사람들이 모두 행복해졌어요.</p><p class="muted">마지막 칸 <b>본사 타워</b>는 다음 업데이트(v2.0)에서 지을 수 있어요.<br>민원은 계속 들어오고, 해결하면 💎와 돈을 받아요.</p>',
-          buttons: [{ label: '좋아요', cls: 'primary' }]
+          html: '<p>마을 사람들이 모두 행복해졌어요.</p><p>이제 마지막 칸 <b>본사 타워</b>를 착공할 수 있어요! 🏗</p><p class="muted">민원은 계속 들어오고, 해결하면 💎와 돈을 받아요.</p>',
+          buttons: [{ label: '타워로 가기', cls: 'primary', onClick: function () { zone = 'tower'; Office.clearParticles(); } }, { label: '나중에' }]
         });
       });
     }
     saveNow();
+  }
+
+  // ---------- 엔딩 (본사 타워 완공) ----------
+  //   장면 1) 마을 지도: 노을이 지고 밤 → 가로등이 타워 쪽으로 차례로 켜짐 · 주민이 나와 손을 흔듦 · 기차
+  //   장면 2) 타워 화면: 창이 아래층부터 켜짐 → 로고 점등 → 폭죽 · 직원과 펫 · 색종이 (그림과 시간표는 office.js END)
+  //   약 14초 뒤 기록 카드 "THE END" → [계속 플레이하기]를 누르면 다시 낮 (모든 것이 그대로 계속 돌아감)
+  //   화면을 누르면 바로 기록 카드로 건너뜀. 엔딩 동안에는 위쪽 숫자 · 아래 버튼판을 숨김 (UI.endingMode)
+  //   replay: 기록 탭 "엔딩 다시 보기" (기록은 처음 완공했을 때 것 그대로)
+  let endingPlaying = false, endingCardShown = false, endingReplay = false, endingStartedAt = 0;
+  const endingTimers = [];
+  function playEnding(replay) {
+    if (!running || endingPlaying) return;
+    if (!state.ending) LL.Tower.finish(state); // 완공했는데 기록이 없는 저장 (안전장치)
+    endingPlaying = true; endingCardShown = false; endingReplay = !!replay; endingStartedAt = Date.now();
+    UI.closeSheet();
+    UI.hideModal();
+    zoneBeforeMap = 'tower';
+    zone = 'town';
+    Office.clearParticles();
+    Office.startEnding(Date.now());
+    UI.endingMode(true);
+    Sound.play('expand');
+    const X = Office.END;
+    const at = function (sec, fn) { endingTimers.push(setTimeout(fn, sec * 1000)); };
+    at(2.7, function () { Sound.play('horn', 'auto'); });                 // 역 기차 경적
+    for (let k = 0; k < LL.Tower.CFG.FLOORS; k++) (function (f) {         // 한 층씩 불이 켜지는 소리 (점점 높게)
+      at(X.FLOOR0 + f * X.FLOOR_STEP, function () { Sound.play('lightUp', 'auto', f); });
+    })(k);
+    at(X.LOGO, function () { Sound.play('unlock', 'auto'); });            // 로고에 불
+    for (let k = 0; k < 8; k++) at(X.FW + k * 0.52, function () { Sound.play('firework', 'auto'); });
+    at(X.CAPTION, function () { UI.endingCaption(true); });
+    at(X.CARD, showEndingCard);
+  }
+  function showEndingCard() {
+    if (!endingPlaying || endingCardShown) return;
+    endingCardShown = true;
+    endingTimers.forEach(clearTimeout); endingTimers.length = 0;
+    Office.skipEnding();      // 건너뛰었으면 그림도 마지막 장면으로
+    UI.endingCaption(false);
+    Sound.play('fanfare', 'auto');
+    UI.showEnding(state, state.ending, endingReplay, function () {
+      endingPlaying = false;
+      Office.endEnding();
+      UI.endingMode(false);
+      saveNow();
+    });
+  }
+  // 엔딩 도중 화면을 누르면 기록 카드로 (시작하자마자 잘못 눌러 넘기지 않게 1.2초 뒤부터)
+  function skipEnding() {
+    if (endingPlaying && !endingCardShown && Date.now() - endingStartedAt > 1200) showEndingCard();
+  }
+  function replayEnding() {
+    if (!running || !LL.Tower.complete(state)) return;
+    Sound.play('click');
+    playEnding(true);
   }
 
   // ---------- 동물원 뽑기 ----------
@@ -883,6 +966,22 @@ window.LL = window.LL || {};
         { label: '돈 +10만', onClick: function () { if (!running) return; state.money += 100000; UI.bumpMoney(); saveNow(); } },
         { label: '평판 +50', onClick: function () { if (!running) return; handleCompanyEvents(devAddRep(50)); } },
         { label: '10주 지나가기', onClick: function () { if (!running) return; handleCompanyEvents(Company.tick(state, 10)); } },
+        { label: '타워: 만족도 100% · 완공 직전까지 짓기', onClick: function () {
+          if (!running) return;
+          if (!state.hall) LL.CityHall.build(state);
+          state.hall.happy = 100;
+          state.tower = { step: LL.Tower.TOTAL - 1 };
+          state.money += LL.Tower.stepCost(state, LL.Tower.STEPS[LL.Tower.TOTAL - 1]);
+          zone = 'tower'; Office.clearParticles(); UI.bumpMoney(); saveNow();
+          UI.toast('완공 직전이에요 (시험용). 큰 버튼으로 완공!', 'ok');
+        } },
+        { label: '타워: 착공 전으로 (만족도 100%)', onClick: function () {
+          if (!running) return;
+          if (!state.hall) LL.CityHall.build(state);
+          state.hall.happy = 100; state.tower = null; state.ending = null;
+          if (state.achievements) delete state.achievements.tower;
+          zone = 'tower'; Office.clearParticles(); saveNow();
+        } },
         { label: '시청 임기 바로 넘기기', onClick: function () { if (!running || !state.hall) return; state.hall.termLeft = 1; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
         { label: '이벤트 카드 바로 받기', onClick: function () { if (!running) return; state.event = null; state.nextEventIn = 1; handleCompanyEvents(Company.tick(state, 1)); } },
         { label: '다음 수익 바로 받기', onClick: function () { if (!running) return; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
@@ -1000,6 +1099,7 @@ window.LL = window.LL || {};
   // 키보드 Esc로 팝업 닫기
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (endingPlaying) return; // 엔딩 중에는 [계속하기]로만 닫음
     if (UI.isModalOpen()) { if (!lockLost && !(state && state.pendingOffline)) UI.hideModal(); }
     else if (UI.isSheetOpen()) UI.closeSheet();
   });

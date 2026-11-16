@@ -107,6 +107,12 @@ window.LL = window.LL || {};
       done: function (s) { return !!s.hall; }
     },
     {
+      id: 'newTower', target: '#zoneTabs', below: true,
+      text: '🏗 본사 타워를 착공할 수 있어요! 한 단계씩 지어 올리고, 완공하면 엔딩이에요.',
+      when: function (s) { return LL.Tower.unlocked(s) && !s.tower; },
+      done: function (s) { return !!s.tower; }
+    },
+    {
       id: 'rankLock', target: '#btn-projects',
       text: '층을 늘리려면 회사 등급이 필요해요. 프로젝트를 끝내 평판을 모으세요!',
       when: function (s) { const m = LL.Economy.getMainItem(s); return m.id === 'expand' && m.status === 'locked'; }

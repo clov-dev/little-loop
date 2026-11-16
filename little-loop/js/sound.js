@@ -66,6 +66,22 @@ window.LL = window.LL || {};
       tone(1319, 0, 0.35, 'sine', 0.22); tone(988, 0.22, 0.5, 'sine', 0.22);
       tone(1319, 0.7, 0.35, 'sine', 0.18); tone(988, 0.92, 0.6, 'sine', 0.18);
     },
+    // 폭죽: "휘이—" 올라가는 소리 뒤에 "펑" (낮은 음 + 반짝이는 높은 음)
+    firework: function () {
+      tone(500, 0, 0.45, 'triangle', 0.07, 1400);
+      tone(110, 0.45, 0.35, 'square', 0.12, 50);
+      tone(1760, 0.5, 0.12, 'square', 0.05); tone(2093, 0.6, 0.12, 'square', 0.04); tone(1568, 0.7, 0.16, 'square', 0.04);
+    },
+    // 기차 경적: "빠-앙" 두 음을 함께
+    horn: function () { tone(311, 0, 0.7, 'sawtooth', 0.06); tone(392, 0, 0.7, 'sawtooth', 0.05); },
+    // 엔딩: 타워 창이 한 층씩 켜짐 (k = 층, 올라갈수록 높은 음)
+    lightUp: function (k) { tone([392, 440, 494, 523, 587, 659, 740, 784, 880, 988][Math.max(0, Math.min(9, k || 0))], 0, 0.14, 'triangle', 0.13); },
+    // 엔딩 팡파르
+    fanfare: function () {
+      seq([523, 659, 784], 0.12, 'square', 0.08);
+      tone(1047, 0.4, 0.5, 'square', 0.08); tone(784, 0.4, 0.5, 'triangle', 0.12);
+      tone(880, 0.95, 0.14, 'square', 0.07); tone(988, 1.1, 0.14, 'square', 0.07); tone(1047, 1.25, 0.9, 'triangle', 0.16);
+    },
     // 응급 환자 도착: 짧은 사이렌 (위아래로 두 번)
     siren: function () {
       tone(660, 0, 0.28, 'triangle', 0.16, 990); tone(990, 0.28, 0.28, 'triangle', 0.16, 660);
@@ -80,13 +96,13 @@ window.LL = window.LL || {};
     Object.keys(cats).forEach(function (k) { if (typeof o[k] === 'boolean') cats[k] = o[k]; });
   }
 
-  // name: 소리 이름, cat: 종류 (안 쓰면 'ui')
-  function play(name, cat) {
+  // name: 소리 이름, cat: 종류 (안 쓰면 'ui'), arg: 소리에 넘길 값 (lightUp의 층)
+  function play(name, cat, arg) {
     if (!enabled || volume <= 0 || !SOUNDS[name]) return;
     if (cats[cat || 'ui'] === false) return;
     try {
       if (!ensure()) return;
-      SOUNDS[name]();
+      SOUNDS[name](arg);
     } catch (e) { /* 소리 실패는 게임에 영향 없음 */ }
   }
 

@@ -67,6 +67,9 @@ window.LL = window.LL || {};
       station: s.station,
       market: s.market,
       hall: s.hall,
+      tower: s.tower,
+      ending: s.ending,
+      playSecFull: s.playSecFull,
       petDeco: s.petDeco,
       townDeco: s.townDeco,
       townDecoOff: s.townDecoOff,
@@ -76,6 +79,7 @@ window.LL = window.LL || {};
       pet: s.pet,
       zooFreeUsed: s.zooFreeUsed,
       zooPulls: s.zooPulls,
+      zooPity: s.zooPity,
       lastSaved: s.lastSaved,
       pendingOffline: s.pendingOffline
     };
@@ -149,8 +153,12 @@ window.LL = window.LL || {};
       // 시청 민원용 횟수 (v1.5): 기차 맞이 · 월세 받은 날 · 구매
       trains: Math.max(0, Math.floor(num(st.trains, 0))),
       rents: Math.max(0, Math.floor(num(st.rents, 0))),
-      buys: Math.max(0, Math.floor(num(st.buys, 0)))
+      buys: Math.max(0, Math.floor(num(st.buys, 0))),
+      // 켜 둔 시간 (초, v2.0). 엔딩 기록 카드용
+      playSec: Math.max(0, Math.floor(num(st.playSec, 0)))
     };
+    // 켜 둔 시간을 처음부터 쟀는지: v2.0 전 저장(playSec 없음)은 false
+    s.playSecFull = raw.playSecFull === true || (raw.playSecFull === undefined && st.playSec === undefined && !raw.lastSaved);
     // 이벤트 카드: 없는 이벤트 이름이면 버림
     const ev = raw.event;
     s.event = (ev && LL.Company && LL.Company.findEvent(String(ev.id)))
@@ -260,6 +268,19 @@ window.LL = window.LL || {};
       };
       // 게시판 빈자리 · 빠진 정책 카드는 게임을 시작할 때 LL.CityHall.repair가 채움
     } else s.hall = null;
+    // 본사 타워: 끝낸 공사 단계 0~14 (없으면 착공 전)
+    const tw = raw.tower;
+    if (tw && typeof tw === 'object' && LL.Tower) {
+      s.tower = { step: Math.max(0, Math.min(LL.Tower.TOTAL, Math.floor(num(tw.step, 0)))) };
+    } else s.tower = null;
+    // 엔딩 기록: 숫자만 남김. 완공했는데 기록이 없으면 game.js가 처음 볼 때 만듦
+    const en = raw.ending;
+    if (en && typeof en === 'object') {
+      const n0 = function (v) { return Math.max(0, num(v, 0)); };
+      s.ending = { at: n0(en.at), startedAt: n0(en.startedAt), playSec: Math.floor(n0(en.playSec)), playFull: en.playFull === true,
+        days: Math.floor(n0(en.days)), earned: n0(en.earned), employees: Math.floor(n0(en.employees)), pets: Math.floor(n0(en.pets)),
+        petDecos: Math.floor(n0(en.petDecos)), townDecos: Math.floor(n0(en.townDecos)), solved: Math.floor(n0(en.solved)), terms: Math.floor(n0(en.terms)), ach: Math.floor(n0(en.ach)) };
+    } else s.ending = null;
     // 펫 꾸미기 · 마을 장식 (아는 id만)
     s.petDeco = { owned: {}, worn: {} };
     s.townDeco = {};
@@ -296,6 +317,7 @@ window.LL = window.LL || {};
     s.pet = s.pets[raw.pet] ? String(raw.pet) : '';
     s.zooFreeUsed = raw.zooFreeUsed === true;
     s.zooPulls = Math.max(0, Math.floor(num(raw.zooPulls, 0)));
+    s.zooPity = Math.max(0, Math.floor(num(raw.zooPity, 0))); // v2.1 전 저장은 0부터
     // 이미 본 도움말 (아는 이름만)
     s.tips = {};
     if (raw.tips && typeof raw.tips === 'object' && LL.Tutorial) {

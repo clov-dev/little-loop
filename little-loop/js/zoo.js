@@ -3,8 +3,9 @@
    - 회사가 대기업이 되면 동물원이 열려요 (돈으로 사지 않음)
    - 보석(💎)은 업적과 반기 결산으로 얻어요
    - 동물원에서 💎 또는 큰 돈으로 펫을 뽑아요 (S·A·B·C 등급)
-   - 같은 펫이 또 나오면 강화 +1 (최대 +5). 낮은 등급일수록 강화로 많이 세져서
-     C등급도 +5까지 키우면 S등급 못지않게 쓸 수 있어요
+   - 같은 펫이 또 나오면 강화 +1 (최대 +5). 낮은 등급일수록 강화로 많이 세지지만,
+     +5까지 키워도 바로 윗 등급 +0보다는 조금 아래예요 (v2.1: 등급이 뒤집히지 않게)
+   - S가 PITY번 연속으로 안 나오면 다음 뽑기는 S 확정 (v2.1)
    - 펫은 한 마리만 데리고 다닐 수 있고, 그 펫의 효과만 적용돼요
    - 도감 세트: 같은 효과의 펫 3마리를 모두 가지면(데리고 다니지 않아도) 세트 효과,
      12마리를 다 모으면 십이지 완성 효과가 더해져요
@@ -23,8 +24,11 @@ window.LL = window.LL || {};
     MONEY_MIN: 300000,     // 돈 뽑기 최소 비용 (대기업 직후 첫 뽑기 부담 완화)
     MAX_LEVEL: 6,          // 펫 레벨 1~6 = 화면에선 +0 ~ +5 (같은 펫이 나오면 +1)
     // 강화 1번마다 효과가 기본값의 몇 %씩 늘어나는지 (등급이 낮을수록 많이)
-    //   +5일 때: S 2.25배 · A 2.75배 · B 3.5배 · C 5배
-    STAR_STEP: { S: 0.25, A: 0.35, B: 0.5, C: 0.8 }
+    //   +5일 때: S 2배 · A 2배 · B 2.5배 · C 3.75배
+    //   v2.1 전에는 S 2.25 · A 2.75 · B 3.5 · C 5배 → 소(B) +5가 용(S) +0보다 세서 등급이 뒤집혔음
+    //   지금 기준: 낮은 등급 +5 는 바로 위 등급 +0 보다 조금 아래 (아래 EFFECTS 표와 같이 맞춤)
+    STAR_STEP: { S: 0.2, A: 0.2, B: 0.3, C: 0.55 },
+    PITY: 30               // S가 이만큼 연속으로 안 나오면 다음 뽑기는 S 확정 (천장)
   };
   // 화면에 보이는 강화 수치 (+0 ~ +5)
   function stars(level) { return Math.max(0, (level || 1) - 1); }
@@ -32,21 +36,25 @@ window.LL = window.LL || {};
 
   // 등급: 확률과 색
   const GRADES = {
-    S: { chance: 0.03, color: '#e0a526', name: 'S' },
-    A: { chance: 0.12, color: '#9b6bc9', name: 'A' },
+    S: { chance: 0.05, color: '#e0a526', name: 'S' },   // v2.1: 3% → 5% (S가 너무 안 나온다는 피드백)
+    A: { chance: 0.15, color: '#9b6bc9', name: 'A' },   //       12% → 15%
     B: { chance: 0.35, color: '#5c84b1', name: 'B' },
-    C: { chance: 0.50, color: '#8d8579', name: 'C' }
+    C: { chance: 0.45, color: '#8d8579', name: 'C' }    //       50% → 45%
   };
   const GRADE_IDS = ['S', 'A', 'B', 'C'];
 
   // 효과 종류와 등급별 크기 (Lv.1 기준)
   //   income: 최종 수익 +%   offline: 오프라인 보상 비율 +%p
   //   crit: 대박 확률 +%p    project: 프로젝트 속도 +%
+  //   v2.1: S 수익 18% → 24%, S 프로젝트 25% → 32% (A·B +5 보다 S +0 이 위에 오게)
+  //   대박 확률 1%p 는 시설을 다 올렸을 때(확률 30% · 배율 ×5) 수익 약 1.8% 와 같음
+  //     → 원숭이 +5 (12%p ≈ 수익 22%) < 용 +0 (수익 24%)
+  //   +5 일 때 수익 환산: 용 48% · 원숭이 22% · 강아지 18% · 소 15% · 토끼 14% · 쥐 11%
   const EFFECTS = {
-    income:  { name: '수익',          S: 0.18, A: 0.10, B: 0.06, C: 0.03 },
+    income:  { name: '수익',          S: 0.24, A: 0.10, B: 0.06, C: 0.03 },
     offline: { name: '오프라인 보상',  S: 0.20, A: 0.12, B: 0.08, C: 0.05 },
     crit:    { name: '대박 확률',      S: 0.10, A: 0.06, B: 0.04, C: 0.02 },
-    project: { name: '프로젝트 속도',  S: 0.25, A: 0.15, B: 0.10, C: 0.05 }
+    project: { name: '프로젝트 속도',  S: 0.32, A: 0.15, B: 0.10, C: 0.05 }
   };
 
   // 펫 12종 (띠 동물). 등급마다 하는 일이 다름
@@ -131,14 +139,17 @@ window.LL = window.LL || {};
     return Math.max(CFG.MONEY_MIN, Math.round(raw / 100000) * 100000);
   }
 
-  // 등급 하나 고르기 → 그 등급 펫 중 하나
-  function roll() {
+  // S 확정까지 남은 뽑기 수 (1 = 다음 뽑기가 S 확정)
+  function pityLeft(s) { return Math.max(1, CFG.PITY - (s.zooPity || 0)); }
+  // 등급 하나 고르기 → 그 등급 펫 중 하나. forceS: 천장 (S 확정)
+  function roll(forceS) {
     let r = Math.random();
     let grade = 'C';
     for (let i = 0; i < GRADE_IDS.length; i++) {
       r -= GRADES[GRADE_IDS[i]].chance;
       if (r < 0) { grade = GRADE_IDS[i]; break; }
     }
+    if (forceS) grade = 'S';
     const list = PETS.filter(function (p) { return p.grade === grade; });
     return list[Math.floor(Math.random() * list.length)];
   }
@@ -159,7 +170,9 @@ window.LL = window.LL || {};
       s.money -= cost;
     }
     const setsBefore = doneSetIds(s);
-    const pet = roll();
+    const pity = pityLeft(s) <= 1;
+    const pet = roll(pity);
+    s.zooPity = pet.grade === 'S' ? 0 : (s.zooPity || 0) + 1; // S가 나오면 천장을 다시 셈
     const before = s.pets[pet.id] || 0;
     const maxed = before >= CFG.MAX_LEVEL;
     if (!maxed) s.pets[pet.id] = before + 1;
@@ -168,7 +181,7 @@ window.LL = window.LL || {};
     if (!s.pet) s.pet = pet.id; // 처음 뽑은 펫은 바로 데리고 다님
     // 이번 뽑기로 새로 완성된 도감 세트
     const newSets = allSets().filter(function (set) { return setsBefore.indexOf(set.id) < 0 && setDone(s, set); });
-    return { ok: true, pet: pet, level: s.pets[pet.id], isNew: before === 0, maxed: maxed, newSets: newSets };
+    return { ok: true, pet: pet, level: s.pets[pet.id], isNew: before === 0, maxed: maxed, newSets: newSets, pity: pity };
   }
 
   function equip(s, id) {
@@ -182,6 +195,6 @@ window.LL = window.LL || {};
     findPet: findPet, unlocked: unlocked, petValue: petValue, bonus: bonus, equipBonus: equipBonus, effectText: effectText,
     SETS: SETS, FULL_SET: FULL_SET, allSets: allSets, setMembers: setMembers, setOwned: setOwned, setDone: setDone, setBonus: setBonus, setText: setText,
     stars: stars, starText: starText,
-    moneyCost: moneyCost, pull: pull, equip: equip
+    moneyCost: moneyCost, pityLeft: pityLeft, pull: pull, equip: equip
   };
 })(window.LL);

@@ -2589,9 +2589,597 @@ window.LL = window.LL || {};
   }
 
   // ==========================================================
+  //  본사 타워 (9번째 구역, 엔딩)
+  //    공사 단계: 0 착공 전 · 1 터파기 · 2 기초 · 3~12 골조 1~10층 · 13 외벽 · 14 완공
+  //    구역 화면(renderTower)과 마을 지도(drawTownTower)가 같은 단계를 보여 줌
+  //    폭죽은 "타워 꼭대기 기준" 좌표로 저장 → 지도에서도 구역 화면에서도 같은 폭죽이 보임
+  // ==========================================================
+  const TW_GLASS = '#7fa7c9', TW_GLASS_DARK = '#5f86a8', TW_GLASS_HI = '#b9d4ea', TW_STEEL = '#c0573e', TW_STEEL_DARK = '#93412f';
+  const TW_CONCRETE = '#b9b2a6', TW_CONCRETE_DARK = '#8d8579';
+  const FW_COLORS = [P.yellowLight, '#f6a6b8', '#9fd6ff', '#b8f08a', '#ffd27a', '#d9b3ff', P.paper];
+
+  // ---------- 폭죽 ----------
+  //   rocket: 아래에서 흔들리며 올라가다 터짐 → flash(번쩍) + spark 여러 개가 퍼지며 떨어짐
+  //   터지는 모양 4가지: 국화(겹고리) · 고리 · 버들(금빛, 길게 늘어짐) · 두 색
+  //   좌표는 타워 꼭대기(0, 0) 기준. 그릴 때 꼭대기 위치를 더함
+  const fireworks = [];
+  const fwQueue = [];   // 터뜨릴 예정 { at: 시각(ms) }
+  let fwFlash = 0, fwFlashC = P.paper; // 터질 때 밤하늘이 잠깐 밝아짐 (엔딩 밤 장면에서 씀)
+  // spread: 좌우로 퍼지는 폭 (칸)
+  function launchFirework(spread) {
+    const x = (Math.random() - 0.5) * (spread || 60);
+    fireworks.push({ kind: 'rocket', x: x, y0: 14, y: 14, ty: -30 - Math.random() * 40, t: 0, sway: Math.random() * 6.28,
+      life: 0.6 + Math.random() * 0.25, c: FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)] });
+  }
+  function burst(x, y, c) {
+    const ring = function (n, sp, col, life, grav, jit, trail) {
+      const a0 = Math.random() * 6.28;
+      for (let k = 0; k < n; k++) {
+        const a = a0 + (k / n) * Math.PI * 2, v = sp * (1 - jit * Math.random());
+        fireworks.push({ kind: 'spark', x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: life * (0.85 + Math.random() * 0.3), c: col, g: grav, trail: !!trail, k: k });
+      }
+    };
+    fwFlash = 1; fwFlashC = c;
+    fireworks.push({ kind: 'flash', x: x, y: y, t: 0, life: 0.14 });
+    const type = Math.random();
+    if (type < 0.4) { ring(26, 36, c, 1.1, 20, 0.2); ring(12, 18, P.paper, 0.8, 20, 0.15); }           // 국화
+    else if (type < 0.62) ring(24, 32, c, 1.0, 8, 0);                                                    // 고리
+    else if (type < 0.82) ring(20, 28, '#ffd27a', 1.7, 36, 0.4, true);                                   // 버들
+    else { ring(18, 34, c, 1.0, 20, 0.15); ring(14, 21, FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)], 1.0, 20, 0.15); } // 두 색
+  }
+  // n번을 0.6초 간격으로 터뜨림 (창립 기념일)
+  function towerFireworks(n) {
+    const now = Date.now();
+    for (let k = 0; k < n; k++) fwQueue.push({ at: now + k * 600 + Math.random() * 200 });
+  }
+  // ax, ay: 타워 꼭대기 위치 (그리는 화면 좌표)
+  function drawFireworks(ax, ay, dt) {
+    const now = Date.now();
+    fwFlash = Math.max(0, fwFlash - dt * 4);
+    for (let k = fwQueue.length - 1; k >= 0; k--) if (fwQueue[k].at <= now) { fwQueue.splice(k, 1); launchFirework(); }
+    for (let k = fireworks.length - 1; k >= 0; k--) {
+      const f = fireworks[k];
+      f.t += dt;
+      if (f.kind === 'rocket') {
+        if (f.t >= f.life) { fireworks.splice(k, 1); burst(f.x, f.ty, f.c); continue; }
+        const u = f.t / f.life, e = 1 - (1 - u) * (1 - u);       // 처음엔 빠르고 끝에서 느려짐
+        f.y = f.y0 + (f.ty - f.y0) * e;
+        const x = Math.round(ax + f.x + Math.sin(f.sway + f.t * 14) * 0.8), y = Math.round(ay + f.y);
+        r(x, y, 1, 2, P.paper);
+        ctx.globalAlpha = 0.7; r(x, y + 2, 1, 2, f.c);
+        ctx.globalAlpha = 0.35; r(x, y + 4, 1, 3, P.yellowLight);
+        ctx.globalAlpha = 1;
+      } else if (f.kind === 'flash') {
+        if (f.t >= f.life) { fireworks.splice(k, 1); continue; }
+        const x = Math.round(ax + f.x), y = Math.round(ay + f.y);
+        ctx.globalAlpha = 1 - f.t / f.life;
+        r(x - 1, y - 3, 3, 7, P.paper); r(x - 3, y - 1, 7, 3, P.paper);
+        ctx.globalAlpha = 1;
+      } else {
+        if (f.t >= f.life) { fireworks.splice(k, 1); continue; }
+        f.x += f.vx * dt; f.y += f.vy * dt;
+        f.vx *= 1 - 1.6 * dt; f.vy = f.vy * (1 - 1.6 * dt) + f.g * dt; // 공기 저항 · 천천히 떨어짐
+        const fr = f.t / f.life;
+        if (fr > 0.7 && Math.floor(now / 70 + f.k) % 2) continue;      // 꺼지기 전에 반짝반짝
+        const x = Math.round(ax + f.x), y = Math.round(ay + f.y);
+        const al = fr < 0.6 ? 1 : (1 - fr) / 0.4;
+        // 꼬리 (지나온 자리)
+        ctx.globalAlpha = al * 0.4;
+        r(Math.round(ax + f.x - f.vx * 0.06), Math.round(ay + f.y - f.vy * 0.06), 1, 1, f.c);
+        if (f.trail) r(Math.round(ax + f.x - f.vx * 0.13), Math.round(ay + f.y - f.vy * 0.13), 1, 1, f.c);
+        ctx.globalAlpha = al;
+        if (fr < 0.3) { r(x, y, 2, 2, f.c); r(x, y, 1, 1, P.paper); }
+        else r(x, y, 1, 1, f.c);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  // ---------- 엔딩 연출 상태 ----------
+  //   장면 1 (마을 지도, 0 ~ CUT초): 노을 → 밤, 가로등이 타워 쪽으로 차례로 켜짐, 주민이 나와 손을 흔듦, 기차
+  //   장면 2 (타워 화면, CUT초 ~): 밤하늘 · 창이 아래층부터 켜짐 → 로고 점등 · 조명 → 폭죽 · 직원과 펫 · 색종이
+  //   CARD초에 기록 카드 (game.js). 화면을 누르면 바로 카드로 건너뜀
+  //   at: 시작 시각, closeAt: [계속하기]를 누른 시각 (밤이 서서히 걷힘)
+  const END = { CUT: 5, FLOOR0: 5.8, FLOOR_STEP: 0.26, LOGO: 8.7, FW: 9.1, CAPTION: 9.4, CARD: 13.6 };
+  const ending = { at: 0, closeAt: 0, lastFw: 0 };
+  function startEnding(now) {
+    ending.at = now; ending.closeAt = 0; ending.lastFw = 0;
+    fireworks.length = 0; fwQueue.length = 0; fwFlash = 0;
+  }
+  function endEnding() { if (ending.at) ending.closeAt = Date.now(); }
+  function isEnding() { return !!ending.at; }
+  // 지금 몇 초째인지 (엔딩이 아니면 -1)
+  function endingTime(now) { return ending.at ? (now - ending.at) / 1000 : -1; }
+  // 지금 보여 줄 장면: 1 마을 지도 · 2 타워
+  function endingShot(now) { return ending.at && endingTime(now) >= END.CUT ? 2 : 1; }
+  // 기록 카드 시점으로 건너뜀 (불이 다 켜진 타워 · 폭죽)
+  function skipEnding() {
+    if (ending.at && !ending.closeAt && endingTime(Date.now()) < END.CARD) ending.at = Date.now() - END.CARD * 1000;
+  }
+  // 밤의 정도 0 ~ 1
+  function nightLevel(now) {
+    if (!ending.at) return 0;
+    const t = (now - ending.at) / 1000;
+    let v = Math.min(1, Math.max(0, (t - 0.6) / 2.2));
+    if (ending.closeAt) {
+      const c = (now - ending.closeAt) / 1000;
+      v *= Math.max(0, 1 - c / 1.5);
+      if (c >= 1.5) { ending.at = 0; ending.closeAt = 0; return 0; }
+    }
+    return v;
+  }
+  // 장면이 바뀔 때 잠깐 어두워짐 (0 ~ 1)
+  function endingFade(now) {
+    if (!ending.at || ending.closeAt) return 0;
+    const d = Math.abs(endingTime(now) - END.CUT);
+    return d < 0.45 ? 1 - d / 0.45 : 0;
+  }
+  function drawEndingFade(now) {
+    const f = endingFade(now);
+    if (f > 0) { ctx.globalAlpha = f; r(0, 0, W, H, '#0b0e22'); ctx.globalAlpha = 1; }
+  }
+  // 빛 번짐: 색을 더해서 밝힘 (동그란 빛, 밤 장면용)
+  function glow(cx, cy, rad, color, alpha) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha;
+    disc(cx, cy, rad, color);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // 밤 색 입히기: 곱해서 어둡게 (밝은 색은 푸르스름하게, 어두운 색은 더 어둡게)
+  function nightTint(x, y, w, h, color, alpha) {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = alpha;
+    r(x, y, w, h, color);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // 가로등 (x = 기둥, base = 땅). lit: 불이 켜짐 (빛 번짐은 따로 glow로)
+  function streetLamp(x, base, h, lit) {
+    r(x, base - h, 1, h, P.ol);
+    r(x - 1, base - 1, 3, 1, P.ol);
+    r(x - 2, base - h - 3, 5, 3, P.ol);
+    r(x - 1, base - h - 2, 3, 2, lit ? '#fff2c4' : P.cream);
+  }
+
+  // ---------- 타워 몸통 (구역 화면 · 지도 공통) ----------
+  //   x: 왼쪽, base: 땅 높이, w: 폭, fh: 한 층 높이, n: 끝낸 단계
+  //   lit: 창에 불 (외벽 뒤), night: 밤이면 창이 더 밝게
+  function towerBody(x, base, w, fh, n, now, night, litFloors) {
+    const T = LL.Tower;
+    const fl = Math.max(0, Math.min(T.CFG.FLOORS, n - 2));
+    const walled = n >= 13;
+    const top = base - fl * fh;
+    if (n >= 2) {
+      // 기초: 회색 바닥판
+      r(x - 4, base - 2, w + 8, 4, P.ol); r(x - 3, base - 1, w + 6, 2, TW_CONCRETE);
+    }
+    if (fl === 0) return top;
+    if (!walled) {
+      // 골조: 기둥 · 보 (빨간 철골), 안은 비어 보임
+      for (let f = 0; f < fl; f++) {
+        const fy = base - (f + 1) * fh;
+        r(x, fy, w, 1, TW_STEEL_DARK); r(x, fy + 1, w, 1, TW_STEEL);
+        // 대각 보 (층마다 방향을 바꿔서)
+        for (let k = 0; k < fh - 2; k++) {
+          const dx = Math.round((k / (fh - 2)) * (w / 2 - 2));
+          r(x + 2 + (f % 2 ? dx : w / 2 - 4 - dx), fy + 2 + k, 1, 1, TW_STEEL_DARK);
+          r(x + w / 2 + 1 + (f % 2 ? w / 2 - 4 - dx : dx), fy + 2 + k, 1, 1, TW_STEEL_DARK);
+        }
+      }
+      [0, Math.floor(w / 2) - 1, w - 2].forEach(function (cx) { r(x + cx, top, 2, base - top, TW_STEEL); r(x + cx, top, 1, base - top, TW_STEEL_DARK); });
+      return top;
+    }
+    // 외벽: 흰 기둥 틀 + 유리창 격자 + 1층 로비
+    //   낮: 유리에 하늘이 비침 (대각선으로 밝은 칸), 드문드문 불 켜진 창
+    //   밤(N): 어두운 유리. 아래에서 lit층까지만 창에 불 (엔딩에서 한 층씩 켜짐)
+    const big = w >= 40, pil = big ? 3 : 2, N = night > 0.5;
+    const lit = litFloors == null ? fl : litFloors;
+    r(x - 1, top - 1, w + 2, base - top + 1, P.ol);
+    r(x, top, w, base - top, N ? '#222c52' : TW_GLASS);
+    const inner = w - pil * 2, cols = Math.max(2, Math.floor(inner / (big ? 6 : 5)));
+    const cw = Math.floor(inner / cols), gx = x + pil + Math.floor((inner - cols * cw + 1) / 2);
+    for (let f = 0; f < fl; f++) {
+      const fy = top + f * fh, on = N && (fl - 1 - f) < lit; // f = 0 이 맨 위층
+      r(x, fy, w, 1, N ? '#151b36' : '#4f7494');
+      if (!N) r(x, fy + 1, w, 1, '#8fb2cf');
+      for (let c = 0; c < cols; c++) {
+        const wx = gx + c * cw, d = (c + f) % 4;
+        let col;
+        if (N) col = !on ? (d === 1 ? '#35457a' : '#2d3a66') : (f * 7 + c * 3) % 6 === 0 ? '#3a4a7c' : (f + c * 2) % 3 === 0 ? '#fff2c4' : d === 1 ? '#ffd98a' : P.yellowLight;
+        else col = (f * 7 + c * 3 + Math.floor(now / 2600)) % 9 === 0 ? P.yellowLight : d === 1 ? '#cfe6f4' : d === 2 ? '#b0d0e8' : '#9cc3df';
+        r(wx, fy + 2, cw - 1, fh - 3, col);
+        if (!N && d === 1) r(wx, fy + 2, 1, 1, P.paper);
+      }
+    }
+    // 양옆 기둥 (왼쪽 빛 · 오른쪽 그늘)
+    r(x, top, pil, base - top, N ? '#3a4674' : '#eef1ee'); r(x + pil - 1, top, 1, base - top, N ? '#2a345c' : '#c9d3d6');
+    r(x + w - pil, top, pil, base - top, N ? '#141a33' : '#b9c6cc');
+    // 1층 로비: 몸통보다 조금 넓은 받침 · 노란 띠(회사 색) · 큰 유리문
+    const lh = fh + (big ? 2 : 1), ex = big ? 3 : 2, lx = x - ex, lw = w + ex * 2, ly = base - lh;
+    const lobbyOn = N && lit > 0;
+    r(lx - 1, ly - 1, lw + 2, lh + 1, P.ol);
+    r(lx, ly, lw, lh, N ? '#2b3358' : '#efe9dc');
+    r(lx, ly, lw, big ? 2 : 1, N ? (lobbyOn ? P.yellow : '#6d5a3a') : P.yellow);
+    if (big && !N) r(lx, ly + 2, lw, 1, P.yellowDark);
+    const dw = big ? 12 : 6, dx = x + Math.floor((w - dw) / 2), pw = big ? 7 : 4, top2 = ly + (big ? 4 : 2);
+    const gl = N ? (lobbyOn ? '#ffe9a8' : '#2d3a66') : '#bfe0ee';
+    for (let wx = lx + 2; wx + pw <= lx + lw - 2; wx += pw + (big ? 2 : 1)) {
+      if (wx + pw > dx - 2 && wx < dx + dw + 2) continue;
+      r(wx, top2, pw, base - top2 - (big ? 2 : 1), gl);
+      if (!N) r(wx, top2, 1, base - top2 - (big ? 2 : 1), P.paper);
+    }
+    r(dx - 1, top2 - 1, dw + 2, base - top2 + 1, P.ol);
+    r(dx, top2, dw, base - top2, lobbyOn ? '#fff2c4' : N ? '#34446f' : '#d9eef6');
+    r(dx + dw / 2 - (big ? 1 : 0), top2, big ? 2 : 1, base - top2, P.ol);
+    return top;
+  }
+  // 꼭대기: 왕관 모양 지붕 · 로고 간판 · 안테나 (완공 뒤). logoOn: 로고에 불
+  //   N: 밤 장면 (어두운 지붕. 불이 꺼진 간판은 어둡게, 켜지면 환하게)
+  function towerCrown(x, top, w, now, logoOn, big, N) {
+    const ch = big ? 10 : 5;
+    r(x + 1, top - ch, w - 2, ch, P.ol); r(x + 2, top - ch + 1, w - 4, ch - 1, N ? '#1c2444' : TW_GLASS_DARK);
+    r(x + 2, top - ch + 1, w - 4, 1, N ? '#2d3a66' : '#8fb2cf');
+    if (big) for (let vx = x + 6; vx < x + w - 6; vx += 6) r(vx, top - 5, 3, 3, N ? '#141a33' : '#4f7494'); // 옥상 환기창
+    // 로고 "LL" 간판
+    const lw = big ? 20 : 11, lh = big ? 9 : 5, lx = x + Math.floor((w - lw) / 2), ly = top - ch - lh + (big ? 3 : 1);
+    r(lx - 1, ly - 1, lw + 2, lh + 2, P.ol); r(lx, ly, lw, lh, N ? (logoOn ? '#ffe9a8' : '#3a4168') : logoOn ? P.yellow : P.cream);
+    const lc = N ? (logoOn ? P.red : '#232948') : logoOn ? P.paper : P.red;
+    if (big) {
+      r(lx + 4, ly + 2, 2, 5, lc); r(lx + 4, ly + 6, 5, 1, lc);
+      r(lx + 11, ly + 2, 2, 5, lc); r(lx + 11, ly + 6, 5, 1, lc);
+    } else {
+      r(lx + 2, ly + 1, 1, 3, lc); r(lx + 2, ly + 3, 3, 1, lc);
+      r(lx + 6, ly + 1, 1, 3, lc); r(lx + 6, ly + 3, 3, 1, lc);
+    }
+    if (logoOn && !N) { ctx.globalAlpha = 0.3; r(lx - 3, ly - 3, lw + 6, lh + 6, P.yellowLight); ctx.globalAlpha = 1; }
+    if (logoOn && N) { glow(lx + lw / 2, ly + lh / 2, big ? 15 : 8, '#c8741e', 0.14); glow(lx + lw / 2, ly + lh / 2, big ? 24 : 12, '#c8741e', 0.07); }
+    // 안테나 (빨간 불이 깜빡)
+    const ax = x + Math.floor(w / 2), ah = big ? 12 : 6;
+    r(ax, ly - ah, 1, ah, N ? '#3a4674' : P.ol);
+    if (Math.floor(now / 600) % 2) { r(ax - 1, ly - ah - 1, 3, 2, N ? '#ff6b57' : P.red); if (N) glow(ax + 0.5, ly - ah, 4, '#ff6b57', 0.25); }
+    return ly - ah;
+  }
+  // 타워 크레인 (골조 · 외벽 공사 중): 몸체는 타워 옆, 팔은 꼭대기 위
+  function towerCrane(x, base, topY, now, big) {
+    const s = big ? 2 : 1;
+    const h = base - topY + 8 * s;
+    r(x, base - h, 3 * s, h, P.yellowDark);
+    for (let y = base - h + 2; y < base; y += 4 * s) r(x, y, 3 * s, 1, P.ol);
+    const armY = base - h;
+    r(x - 22 * s, armY, 34 * s, 2 * s, P.yellowDark); r(x - 22 * s, armY + 2 * s, 34 * s, 1, P.ol);
+    r(x + 6 * s, armY + 2 * s, 5 * s, 4 * s, P.grayDark);                          // 무게추
+    const sway = Math.floor(now / 700) % 2;
+    const hx = x - 14 * s + sway * s;
+    r(hx, armY + 3 * s, 1, 10 * s, P.ol);
+    r(hx - 3 * s, armY + 13 * s, 7 * s, 2 * s, TW_STEEL); r(hx - 3 * s, armY + 13 * s, 7 * s, 1, TW_STEEL_DARK); // 매달린 철골
+  }
+  // 포클레인 (터파기)
+  function excavator(x, y, now, big) {
+    const s = big ? 2 : 1;
+    const dig = Math.floor(now / 500) % 2;
+    r(x, y + 6 * s, 14 * s, 3 * s, P.ol);                                            // 바퀴(무한궤도)
+    r(x + 1 * s, y + 7 * s, 12 * s, 1 * s, P.grayDark);
+    r(x + 2 * s, y, 9 * s, 6 * s, P.ol); r(x + 3 * s, y + 1 * s, 7 * s, 5 * s, P.yellow); r(x + 6 * s, y + 1 * s, 3 * s, 2 * s, P.skyLight);
+    r(x - 6 * s, y - 3 * s + dig * s, 9 * s, 2 * s, P.yellowDark);                     // 팔
+    r(x - 8 * s, y - 2 * s + dig * 2 * s, 3 * s, 4 * s, P.ol);                         // 삽
+  }
+  // 가림막 (공사장 울타리, 줄무늬)
+  function hoarding(x, y, w, h) {
+    r(x, y, w, h, P.ol);
+    for (let k = 0; x + 1 + k < x + w - 1; k += 6) {
+      r(x + 1 + k, y + 1, Math.min(3, w - 2 - k), h - 2, P.paper);
+      r(x + 4 + k, y + 1, Math.max(0, Math.min(3, w - 5 - k)), h - 2, P.leaf);
+    }
+  }
+
+  // ---------- 구역 화면 ----------
+  // 땅: 잔디 · 입구 길 · 보도 · 찻길 (낮 색. 밤 장면에서는 위에 밤 색을 입힘)
+  function towerGround(tx, tw, path) {
+    r(0, 150, W, 18, '#9cc46a'); r(0, 150, W, 1, '#b5d488');
+    for (let k = 0; k < 16; k++) r(4 + (k * 23) % (W - 8), 153 + (k * 7) % 13, 1, 2, '#86b157');
+    if (path) {
+      // 입구에서 보도로 내려오는 길
+      const px = tx + tw / 2 - 9;
+      r(px, 150, 18, 18, '#cfc5ae'); r(px + 1, 150, 16, 18, '#e6dcc6');
+      for (let y = 154; y < 168; y += 5) r(px + 1, y, 16, 1, '#d6cdb9');
+    }
+    r(0, 168, W, 18, '#d6cdb9'); r(0, 168, W, 1, '#e9e1cf');
+    for (let x = 5; x < W; x += 14) r(x, 169, 1, 17, '#c8bea8');
+    r(0, 177, W, 1, '#c8bea8');
+    r(0, 186, W, 1, '#a69c88');
+    r(0, 187, W, 5, P.grayDark);
+    for (let x = 4; x < W; x += 16) r(x, 189, 8, 1, P.cream);
+  }
+  // 낮 장면 (공사 단계마다 다른 그림)
+  function towerDay(state, now, dt, n, tx, tw, base, fh) {
+    const T = LL.Tower;
+    drawSky(150);
+    drawCloud(driftX(now, 160, 20), 8, true);
+    drawCloud(driftX(now, 230, 120), 24, false);
+    drawSkyline(150, 5);
+    towerGround(tx, tw, n >= 14);
+    drawTree(10, 160, 9, false); drawTree(170, 160, 9, true);
+    if (!state.tower) {
+      // 착공 전: 빈 땅 · 팻말
+      r(tx - 10, base - 4, tw + 20, 6, '#b5d488');
+      box(80, 112, 22, 16, P.woodLight); r(90, 128, 2, 20, P.woodDark);
+      r(84, 117, 14, 1, P.ol); r(84, 121, 10, 1, P.ol);
+      if (T.unlocked(state)) hoarding(tx - 14, base - 12, tw + 28, 12);
+      drawParticles(dt);
+      return;
+    }
+    if (n === 1) {
+      // 터파기: 흙 구덩이 · 포클레인 · 흙더미
+      r(tx - 6, base - 2, tw + 12, 10, P.ol); r(tx - 5, base - 1, tw + 10, 9, '#a88a60');
+      r(tx - 5, base - 1, tw + 10, 2, '#8a6d48');
+      r(tx + tw + 10, base - 10, 14, 10, '#c9a87a'); r(tx + tw + 12, base - 14, 9, 5, '#c9a87a');
+      excavator(tx + 20, base - 22, now, true);
+    }
+    // 건물 그림자 (오른쪽 잔디 위)
+    if (n >= 3) { ctx.globalAlpha = 0.1; r(tx + tw + 4, base, Math.min(30, (n - 2) * 3), 5, P.dark); ctx.globalAlpha = 1; }
+    const topY = towerBody(tx, base, tw, fh, n, now, 0);
+    if (n >= 2 && n < 14) towerCrane(tx + tw + 8, base, Math.min(topY, base - 30), now, true);
+    if (n >= 14) towerCrown(tx, topY, tw, now, true, true); // 완공: 로고에 불
+    // 공사 중이면 가림막 · 일하는 사람 (헬멧)
+    if (n < 14) {
+      hoarding(tx - 14, base - 10, 14, 10); hoarding(tx + tw, base - 10, 8, 10);
+      [0, 1].forEach(function (k) {
+        const x = tx + 6 + k * 30 + (Math.floor(now / 400 + k) % 2), y = base + 2;
+        miniPerson(x, y, STAFF[k + 2], Math.floor(now / 300 + k) % 2, k ? -1 : 1);
+        r(x, y, 7, 2, P.yellow); // 안전모
+      });
+    } else {
+      // 완공: 화단 · 가로등 · 오가는 사람들
+      drawBush(tx - 17, base + 3, 12); drawBush(tx + tw + 5, base + 3, 12);
+      streetLamp(34, 168, 20, false); streetLamp(145, 168, 20, false);
+      [0, 3, 5].forEach(function (k, i) {
+        const sp = STAFF[k], span = W + 20, sx = ((now / (80 + i * 14)) + i * 61) % span;
+        miniPerson(Math.round(i % 2 ? span - sx - 10 : sx - 10), 166 + (i % 2) * 4, sp, Math.floor(now / 220 + i) % 2, i % 2 ? -1 : 1);
+      });
+    }
+    drawParticles(dt);
+  }
+
+  // ---------- 엔딩 밤 장면 ----------
+  //   낮 그림 위에 따로 그린 밤 그림을 겹침 (alpha = 밤의 정도). [계속하기] 뒤에는 서서히 낮으로
+  let nightCv = null, nightCtx = null;
+  function withNightLayer(alpha, draw) {
+    if (!nightCv) {
+      nightCv = document.createElement('canvas'); nightCv.width = W; nightCv.height = H;
+      nightCtx = nightCv.getContext('2d'); nightCtx.imageSmoothingEnabled = false;
+    }
+    const main = ctx; ctx = nightCtx;
+    try { draw(); } finally { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx = main; }
+    ctx.globalAlpha = alpha; ctx.drawImage(nightCv, 0, 0); ctx.globalAlpha = 1;
+  }
+  const NIGHT_BANDS = ['#0e1230', '#141a3c', '#1b2148', '#272a5a', '#3a3166', '#553c6e'];
+  // 밤하늘: 위는 짙은 남색, 지평선 쪽은 보랏빛 (노을이 남은 색) · 별 · 달
+  function drawNightSky(h, now) {
+    const bh = Math.ceil(h / NIGHT_BANDS.length);
+    NIGHT_BANDS.forEach(function (c, k) { r(0, k * bh, W, bh, c); });
+    for (let k = 1; k < NIGHT_BANDS.length; k++) for (let x = (k % 2) * 2; x < W; x += 4) r(x, k * bh - 1, 2, 1, NIGHT_BANDS[k]);
+    for (let k = 0; k < 46; k++) {
+      const sx = (k * 67 + 13) % W, sy = (k * 41 + 7) % (h - 34), tw = (k * 13 + Math.floor(now / 450)) % 7;
+      if (tw === 0) continue;                                   // 깜빡 (잠깐 꺼짐)
+      ctx.globalAlpha = tw < 3 ? 0.45 : 0.9;
+      r(sx, sy, 1, 1, k % 5 === 0 ? '#ffe9a8' : P.paper);
+      if (k % 11 === 0 && tw > 4) { r(sx - 1, sy, 3, 1, P.paper); r(sx, sy - 1, 1, 3, P.paper); } // 큰 별
+    }
+    ctx.globalAlpha = 1;
+    glow(153, 27, 16, '#8fa0e0', 0.1);
+    disc(153, 27, 8, '#fff2c4');
+    r(149, 24, 2, 2, '#e8d9a6'); r(155, 29, 2, 1, '#e8d9a6'); r(152, 31, 1, 1, '#e8d9a6'); r(156, 23, 1, 1, '#e8d9a6');
+  }
+  // 밤의 먼 도시: 어두운 건물 줄, 드문드문 켜진 창
+  function drawNightSkyline(base, seed, width) {
+    const hs = [14, 24, 10, 19, 28, 12, 21, 16, 26, 11];
+    let x = -3, k = seed;
+    while (x < (width || W)) {
+      const w = 11 + (k * 5) % 7, h = hs[k % hs.length];
+      r(x, base - h, w, h, k % 2 ? '#1c2248' : '#161b3c');
+      if (k % 3 === 0) r(x + 2, base - h - 3, 3, 3, '#161b3c');
+      for (let yy = base - h + 3; yy < base - 2; yy += 4) for (let xx = x + 2; xx < x + w - 2; xx += 3) {
+        if ((xx * 7 + yy * 3 + k) % 5 < 2) r(xx, yy, 1, 2, (xx + yy) % 3 ? '#d9a84e' : '#f2d27a');
+      }
+      x += w; k++;
+    }
+  }
+  // 밤 나무 (어두운 덩어리)
+  function nightTree(x, base, rad) {
+    const cy = base - rad - 6;
+    r(x - 1, cy, 2, base - cy, '#1a1c33');
+    disc(x, cy, rad + 1, '#141a33'); disc(x, cy, rad, '#1f3a3c'); disc(x - 1, cy - 1, rad - 2, '#2a4d48');
+  }
+  // 타워 앞에 모인 직원과 펫. cheer: 폴짝 뛰며 두 팔을 듦 (로고에 불이 켜진 뒤)
+  function drawTowerCrowd(state, now, cheer) {
+    const owned = LL.Zoo.PET_IDS.filter(function (id) { return state.pets[id]; }).slice(0, 4);
+    owned.forEach(function (id, j) {
+      const hop = cheer && Math.floor(now / 190 + j * 1.3) % 2 ? -2 : 0;
+      drawAnimalWithDeco(id, LL.Market ? LL.Market.wornBy(state, id) : '', [24, 41, 124, 141][j], 152 + hop);
+    });
+    const n = Math.max(3, Math.min(9, Math.ceil((state.employees || 1) / 3)));
+    for (let k = 0; k < n; k++) {
+      const x = Math.round(W / 2 - n * 9.5 + k * 19 + 6), hop = cheer && Math.floor(now / 170 + k * 1.7) % 2 ? -2 : 0;
+      const y = 166 + (k % 2) * 4 + hop;
+      miniPerson(x, y, STAFF[(k * 5 + 1) % STAFF.length], 0, 0);
+      if (cheer && Math.floor(now / 260 + k) % 2) { r(x - 1, y + 3, 1, 4, P.skin); r(x + 7, y + 3, 1, 4, P.skin); }
+    }
+  }
+  function drawTowerNight(state, now, dt, tx, tw, base, fh) {
+    const FL = LL.Tower.CFG.FLOORS, closing = !!ending.closeAt;
+    const t = closing ? 999 : endingTime(now);
+    const lit = Math.max(0, Math.min(FL, Math.floor((t - END.FLOOR0) / END.FLOOR_STEP) + 1));
+    const logoOn = t >= END.LOGO, top = base - FL * fh, cx = tx + tw / 2;
+    drawNightSky(150, now);
+    drawNightSkyline(150, 5);
+    // 폭죽이 터지면 하늘이 잠깐 밝아짐
+    if (fwFlash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fwFlash * 0.07; r(0, 0, W, 150, fwFlashC); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    // 옥상 조명 2줄기 (로고 점등 뒤, 좌우로 천천히 움직임)
+    if (logoOn) {
+      ctx.globalCompositeOperation = 'lighter';
+      [[tx + 8, -0.55, 0], [tx + tw - 8, 0.55, 2.1]].forEach(function (b) {
+        const ang = b[1] + Math.sin(now / 1100 + b[2]) * 0.3, y0 = top - 12;
+        for (let yy = y0; yy >= 0; yy--) {
+          const d = y0 - yy, half = 1 + d * 0.1;
+          ctx.globalAlpha = 0.1 * (1 - d / y0 * 0.7);
+          r(b[0] + Math.tan(ang) * d - half, yy, half * 2, 1, '#cfe0ff');
+        }
+      });
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    // 폭죽 (타워 뒤 하늘). 카드가 뜬 뒤에는 드문드문
+    if (!closing && t >= END.FW && now - ending.lastFw > (t < END.CARD ? 460 : 1100)) {
+      const first = !ending.lastFw;
+      ending.lastFw = now;
+      launchFirework(150);
+      if (first) { launchFirework(150); launchFirework(150); } else if (Math.random() < 0.45) launchFirework(150);
+    }
+    drawFireworks(cx, 86, dt);
+    // 땅 · 사람들 → 밤 색을 입힘 → 불빛
+    towerGround(tx, tw, true);
+    drawBush(tx - 17, base + 3, 12); drawBush(tx + tw + 5, base + 3, 12);
+    drawTowerCrowd(state, now, logoOn);
+    nightTint(0, 150, W, H - 150, '#5a64a6', 1);
+    nightTint(tx - 17, 146, 12, 4, '#5a64a6', 1); nightTint(tx + tw + 5, 146, 12, 4, '#5a64a6', 1); // 화단 윗부분
+    nightTree(10, 160, 9); nightTree(170, 160, 9);
+    // 타워: 켜진 층 둘레로 따뜻한 빛
+    const topY = towerBody(tx, base, tw, fh, 14, now, 1, lit);
+    towerCrown(tx, topY, tw, now, logoOn, true, true);
+    if (lit > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      const ly = base - lit * fh;
+      ctx.globalAlpha = 0.05; r(tx - 4, ly - 2, tw + 8, base - ly + 2, '#c8741e');
+      ctx.globalAlpha = 0.04; r(tx - 9, ly - 5, tw + 18, base - ly + 5, '#c8741e');
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      glow(cx, 162, 18, '#c8741e', 0.16);   // 로비 불빛이 길에 비침
+    }
+    const lampOn = t > END.CUT + 0.3;
+    [34, 145].forEach(function (lx) {
+      streetLamp(lx, 168, 20, lampOn);
+      if (lampOn) { glow(lx + 0.5, 147, 4, '#ffd98a', 0.25); glow(lx + 0.5, 152, 12, '#c8741e', 0.16); }
+    });
+    // 로고가 켜지는 순간 번쩍
+    if (!closing && t >= END.LOGO && t < END.LOGO + 0.4) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.4 * (1 - (t - END.LOGO) / 0.4);
+      r(0, 0, W, H, '#fff2c4');
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    // 색종이 (로고 점등 뒤 위에서 흩날림)
+    if (logoOn && !closing) {
+      const ct = t - END.LOGO;
+      for (let k = 0; k < 36; k++) {
+        const y = ((-(k * 9 % 60) - 5 + ct * (14 + (k % 5) * 5) + 60) % 250) - 60;
+        if (y < -4) continue;
+        const x = (k * 53 + 7) % W + Math.sin(now / 500 + k) * 3, flip = Math.floor(now / 180 + k) % 2;
+        r(x, y, flip ? 2 : 1, flip ? 1 : 2, FW_COLORS[k % FW_COLORS.length]);
+      }
+    }
+  }
+  // 엔딩 기록 카드의 머리 그림 (120×46, 움직이지 않음): 밤하늘 · 달 · 불 켜진 타워 꼭대기 · 폭죽
+  function drawEndingBadge(canvas) {
+    const main = ctx, w = canvas.width, h = canvas.height;
+    ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    try {
+      const bh = Math.ceil(h / NIGHT_BANDS.length);
+      NIGHT_BANDS.forEach(function (c, k) { r(0, k * bh, w, bh, c); });
+      for (let k = 0; k < 30; k++) { ctx.globalAlpha = k % 3 ? 0.9 : 0.5; r((k * 67 + 13) % w, (k * 41 + 7) % (h - 12), 1, 1, k % 5 ? P.paper : '#ffe9a8'); }
+      ctx.globalAlpha = 1;
+      glow(w - 15, 11, 10, '#8fa0e0', 0.12); disc(w - 15, 11, 5, '#fff2c4'); r(w - 17, 9, 2, 1, '#e8d9a6'); r(w - 13, 13, 1, 1, '#e8d9a6');
+      drawNightSkyline(h, 3, w);
+      // 폭죽 (터진 모양 그대로)
+      const star = function (cx, cy, rad, col) {
+        for (let k = 0; k < 14; k++) {
+          const a = k / 14 * Math.PI * 2;
+          r(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, 1, 1, col);
+          if (k % 2) r(cx + Math.cos(a) * rad * 0.55, cy + Math.sin(a) * rad * 0.55, 1, 1, P.paper);
+        }
+        glow(cx, cy, rad + 3, col, 0.12);
+      };
+      star(20, 15, 9, '#f6a6b8'); star(38, 29, 5, '#9fd6ff'); star(w - 36, 24, 8, '#b8f08a'); star(w - 52, 10, 5, '#ffd27a');
+      const tx = Math.floor(w / 2) - 14, top = h - 25;
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.07; r(tx - 5, top - 3, 38, h, '#ffb45c'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      towerBody(tx, top + 60, 28, 6, 14, 0, 1, 10);
+      towerCrown(tx, top, 28, 600, true, false, true);
+    } finally { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx = main; }
+  }
+  function renderTower(state, now, dt) {
+    if (!ctx) return;
+    const n = LL.Tower.stepDone(state);
+    const night = n >= 14 ? nightLevel(now) : 0;
+    const tx = 62, tw = 56, base = 150, fh = 8; // 한 층 8칸: 10층 + 꼭대기 로고가 위쪽 돈·날짜 알약에 가리지 않게
+    if (night < 1) towerDay(state, now, dt, n, tx, tw, base, fh);
+    if (night > 0) withNightLayer(night, function () { drawTowerNight(state, now, dt, tx, tw, base, fh); });
+    else if (state.tower) drawFireworks(tx + tw / 2, 86, dt); // 창립 기념일 폭죽 (화면 위로 잘리지 않게)
+    drawEndingFade(now);
+  }
+  function celebrateTower(state) {
+    const T = LL.Tower, fl = T.floors(state);
+    sparkleAt(90, 150 - fl * 8, 26);
+  }
+
+  // ---------- 마을 지도의 타워 ----------
+  //   땅 칸 위로 솟아 길(2줄과 3줄 사이)까지 올라감
+  function drawTownTower(l, state, now) {
+    const T = LL.Tower, n = T.stepDone(state);
+    const x = l.x, b = l.y + l.h;
+    const tx = x + 12, tw = 28, base = b - 8, fh = 6;
+    r(x, l.y, l.w, l.h, '#b5d488');
+    r(x, b - 8, l.w, 8, '#d6cdb9');
+    if (n === 1) {
+      r(tx - 4, base - 3, tw + 8, 6, P.ol); r(tx - 3, base - 2, tw + 6, 5, '#a88a60');
+      excavator(tx + 10, base - 14, now, false);
+    }
+    const topY = towerBody(tx, base, tw, fh, n, now, 0);
+    if (n >= 2 && n < 14) towerCrane(tx + tw + 5, base, Math.min(topY, base - 20), now, false);
+    let peak = topY;
+    if (n >= 14) peak = towerCrown(tx, topY, tw, now, !ending.at, false); // 엔딩 장면 1: 로고는 아직 꺼져 있음
+    if (n < 14) { hoarding(x + 2, b - 14, 9, 7); hoarding(x + l.w - 9, b - 14, 7, 7); }
+    else { drawBush(x + 2, b - 8, 8); drawBush(x + l.w - 10, b - 8, 8); }
+    return { cx: tx + tw / 2, top: topY, peak: peak };
+  }
+  // 엔딩 장면 1: 구역마다 주민이 나와 타워 쪽으로 손을 흔듦 (지도 좌표). lots: 지도 칸, t: 엔딩 몇 초째
+  function drawCelebration(lots, state, now, t) {
+    const hop = function (k) { return Math.floor(now / 180 + k) % 2 ? -2 : 0; };
+    const wave = function (x, y, k) { if (Math.floor(now / 250 + k) % 2) r(x + 7, y + 3, 1, 4, P.skin); else r(x - 1, y + 3, 1, 4, P.skin); };
+    const crowd = function (l, list, at) {
+      if (t < at) return;
+      list.forEach(function (sp, k) {
+        const x = l.x + (l.w - list.length * 11) / 2 + 2 + k * 11, y = l.y + l.h - 22 + hop(k);
+        miniPerson(x, y, sp, 0, 0); wave(x, y, k);
+      });
+    };
+    // 위쪽 구역부터 차례로 나옴: 오피스 직원 · 카페 손님 · 병원 의사와 간호사 · 아파트 주민 · 시장 사람들 · 시청 주민
+    if (lots.office) crowd(lots.office, [STAFF[0], STAFF[5]], 2.2);
+    if (lots.cafe && state.cafe) crowd(lots.cafe, [STAFF[1], STAFF[4], STAFF[2]], 2.4);
+    if (lots.hospital && state.hospital) crowd(lots.hospital, [{ hair: '#3b2a20', shirt: P.paper, collar: '#7cc0ad' }, { hair: '#6b4a2f', shirt: '#7cc0ad', style: 'bob' }], 2.6);
+    if (lots.apt && state.apt) crowd(lots.apt, [STAFF[3], STAFF[1]], 2.9);
+    if (lots.market && state.market) crowd(lots.market, [STAFF[0], STAFF[5], STAFF[3]], 3.2);
+    if (lots.hall && state.hall) crowd(lots.hall, [STAFF[2], STAFF[4]], 3.4);
+    // 역: 기차가 경적을 울리며 지나감
+    if (lots.station && state.station && t > 2.6 && t < 5.2) {
+      const ls = lots.station, ty = ls.y + ls.h - 13;
+      const tx0 = ls.x + ls.w - Math.round((t - 2.6) / 2.4 * (ls.w + 40));
+      ctx.save(); ctx.beginPath(); ctx.rect(ls.x, ls.y, ls.w, ls.h); ctx.clip();
+      for (let c = 0; c < 3; c++) {
+        const cx = tx0 + c * 13;
+        r(cx, ty, 12, 7, P.ol); r(cx + 1, ty + 1, 10, 5, c === 0 ? P.red : P.teal); r(cx + 2, ty + 2, 3, 2, P.yellowLight); r(cx + 7, ty + 2, 3, 2, P.yellowLight);
+      }
+      if (Math.floor(now / 200) % 2) { r(tx0 + 2, ty - 4, 3, 2, P.paper); r(tx0 + 4, ty - 7, 2, 2, P.paper); }
+      ctx.restore();
+    }
+  }
+  // 마을 지도의 가로등: 세로 길 옆, 줄마다 2개. 엔딩에서는 위쪽부터 타워 쪽으로 차례로 켜짐
+  function townLamps(state) {
+    const ys = [94, 174, 256].slice(0, townRows(state)), out = [];
+    ys.forEach(function (y) { out.push({ x: 55, y: y }); out.push({ x: 124, y: y }); });
+    return out;
+  }
+
+  // ==========================================================
   //  마을 지도: 3칸 폭, 줄이 늘어나면 아래로 자람 (위아래로 밀어서 봄)
   //    1줄: 오피스 · 카페 · 병원 / 2줄: 동물원 · 아파트 · 역
-  //    3줄 (역을 지으면 열림): 전통시장 · 시청 · 빈 땅(본사 타워 자리, 시청을 지으면 공사장)
+  //    3줄 (역을 지으면 열림): 전통시장 · 시청 · 본사 타워 (시청을 지으면 공사장, 착공하면 단계마다 높아짐)
   //    시장을 지으면 맨 아래에 광장 (마을 장식이 놓임)
   //  건물을 누르면 그 구역으로 들어가요 (누른 위치는 townHit으로 확인)
   //  구역을 더 넣을 때: 여기 한 줄 + 아래 renderTown에 그림 + townRows 조건
@@ -2605,7 +3193,7 @@ window.LL = window.LL || {};
     { id: 'station',  row: 2, x: 125, y: 128, w: 52, h: 60 },
     { id: 'market',   row: 3, x: 3,   y: 210, w: 52, h: 60 },
     { id: 'hall',     row: 3, x: 64,  y: 210, w: 52, h: 60 },
-    { id: 'empty2',   row: 3, x: 125, y: 210, w: 52, h: 60 },
+    { id: 'tower',    row: 3, x: 125, y: 210, w: 52, h: 60 },
     { id: 'plaza',    row: 4, x: 0,   y: 274, w: 180, h: 60 }   // 광장 (시장을 지으면). 누르면 시장 창 [광장]
   ];
   // 보이는 줄 수: 역을 지으면 3줄
@@ -2723,8 +3311,10 @@ window.LL = window.LL || {};
   function renderTown(state, now, dt) {
     if (!ctx) return;
     // 지도가 화면보다 길면 위아래로 밀어서 봄 (townScroll만큼 위로 올려 그림)
+    if (ending.at && !ending.closeAt) townScroll += (Math.min(townMaxScroll(state), 84) - townScroll) * Math.min(1, dt * 1.4); // 엔딩: 타워 쪽으로 천천히 내려감
     townScroll = Math.max(0, Math.min(townMaxScroll(state), townScroll));
     const TH = townHeight(state);
+    const night = nightLevel(now);
     r(0, 0, W, H, '#9cc46a');
     ctx.save();
     ctx.translate(0, -Math.round(townScroll)); // 정수 칸만큼만 (흐려지지 않게)
@@ -2751,6 +3341,7 @@ window.LL = window.LL || {};
 
     const lots = {};
     townLots(state).forEach(function (l) { lots[l.id] = l; });
+    let twAt = null; // 타워 꼭대기 위치 (폭죽 기준)
     // 오피스: 층 수만큼 높아짐
     const lo = lots.office;
     r(lo.x, lo.y + lo.h - 6, lo.w, 6, '#d6cdb9');
@@ -2800,13 +3391,39 @@ window.LL = window.LL || {};
       const lc = lots.hall;
       if (state.hall) drawTownHall(lc, state, now);
       else drawConstruction(lc, now);
-      if (state.hall) drawConstruction(lots.empty2, now);
-      else drawEmptyLot(lots.empty2);
+      // 본사 타워: 착공하면 단계마다 그림이 바뀌고, 골조가 올라가면 칸 위로 솟음
+      const lw = lots.tower;
+      if (state.tower) twAt = drawTownTower(lw, state, now);
+      else if (state.hall) drawConstruction(lw, now);
+      else drawEmptyLot(lw);
     }
     // 시장을 지으면 맨 아래 광장 (마을 장식)
     if (state.market) drawPlaza(state, now);
+    const lamps = townLamps(state);
+    lamps.forEach(function (p) { streetLamp(p.x, p.y, 9, false); });
     drawParticles(dt);
+    // 엔딩 장면 1: 노을 → 밤. 주민이 나와 손을 흔들고, 가로등이 타워 쪽으로 차례로 켜짐
+    const et = ending.closeAt ? -1 : endingTime(now);
+    if (et >= 0 && et < END.CUT + 0.5) {
+      if (et > 2.2) drawCelebration(lots, state, now, et);
+      const dusk = Math.sin(Math.PI * Math.min(1, Math.max(0, (et - 0.2) / 2.6)));
+      if (dusk > 0) { ctx.globalAlpha = dusk * 0.22; r(0, 0, W, TH, '#ff9a5c'); ctx.globalAlpha = 1; }
+      if (night > 0) nightTint(0, 0, W, TH, '#4a5390', night);
+      // 지은 구역마다 문 앞에 불빛
+      ['office', 'cafe', 'hospital', 'zoo', 'apt', 'station', 'market', 'hall'].forEach(function (id) {
+        const l = lots[id];
+        if (!l || night <= 0.5 || (id !== 'office' && id !== 'zoo' && !state[id]) || (id === 'zoo' && !LL.Zoo.unlocked(state))) return;
+        glow(l.x + l.w / 2, l.y + l.h - 10, 9, '#c8741e', 0.2 * (night - 0.5) * 2);
+      });
+      lamps.forEach(function (p, k) {
+        if (et < 1.7 + k * 0.42) return;
+        streetLamp(p.x, p.y, 9, true);
+        glow(p.x + 0.5, p.y - 10, 4, '#ffd98a', 0.25); glow(p.x + 0.5, p.y - 6, 11, '#c8741e', 0.18);
+      });
+    }
+    if (twAt && !ending.at) drawFireworks(twAt.cx - 30, twAt.peak - 4, dt); // 창립 기념일 폭죽. 지도 가운데 쪽으로 (오른쪽 끝에서 잘리지 않게)
     ctx.restore();
+    drawEndingFade(now);
   }
   // 공사장 (크레인 · 상자 · 줄무늬 바리케이드). 땅 폭 52칸
   //   open: 구역 화면용. 네모난 흙바닥 대신 바닥 쪽 흙더미만 그려서 뒤 풍경이 보임
@@ -2883,6 +3500,7 @@ window.LL = window.LL || {};
     station:  [{ x0: 20, x1: 150, y0: 168, y1: 174 }],    // 역에서는 아래 승강장
     market:   [{ x0: 20, x1: 150, y0: 166, y1: 176 }],    // 시장에서는 돌길
     hall:     [{ x0: 60, x1: 120, y0: 170, y1: 176 }],    // 시청에서는 광장 앞쪽
+    tower:    [{ x0: 20, x1: 150, y0: 172, y1: 178 }],    // 타워에서는 앞 보도
     town:     [{ x0: 18, x1: 146, y0: 108, y1: 108 }]   // 마을에서는 가로 길을 따라 산책
   };
   const walker = { zone: '', x: 0, y: 0, tx: 0, ty: 0, wait: 0, flip: false };
@@ -3214,6 +3832,13 @@ window.LL = window.LL || {};
       r(1, 6, 14, 2, P.ol); r(2, 6, 12, 1, '#7a8fb5');
       [2, 7, 12].forEach(function (x) { r(x, 8, 2, 5, '#efe6d2'); r(x + 1, 8, 1, 5, '#d4c6a6'); });
       r(0, 13, 16, 3, P.ol); r(1, 13, 14, 1, '#efe6d2'); r(0, 15, 16, 1, '#d4c6a6');
+    } else if (name === 'tower') {
+      // 본사 타워: 유리 빌딩 · 꼭대기 로고 · 안테나
+      r(7, 0, 1, 3, P.ol); r(6, 0, 3, 1, P.red);
+      r(4, 2, 8, 3, P.ol); r(5, 3, 6, 1, P.yellow);
+      r(3, 5, 10, 11, P.ol); r(4, 5, 8, 10, '#7fa7c9');
+      for (let y = 6; y < 15; y += 3) { r(5, y, 2, 2, P.yellowLight); r(9, y, 2, 2, (y % 2) ? P.yellowLight : '#5f86a8'); }
+      r(4, 5, 1, 10, '#b9d4ea'); r(7, 13, 2, 2, P.ol);
     } else if (name === 'note') {
       // 민원 쪽지 (압정)
       r(3, 2, 10, 13, P.ol); r(4, 3, 8, 11, P.paper);
@@ -3287,6 +3912,16 @@ window.LL = window.LL || {};
     celebrateMarket: celebrateMarket,
     renderHall: renderHall,
     celebrateHall: celebrateHall,
+    renderTower: renderTower,
+    celebrateTower: celebrateTower,
+    towerFireworks: towerFireworks,
+    startEnding: startEnding,
+    skipEnding: skipEnding,
+    drawEndingBadge: drawEndingBadge,
+    endingShot: endingShot,
+    END: END,
+    endEnding: endEnding,
+    isEnding: isEnding,
     townLots: townLots,
     scrollTown: scrollTown,
     getTownScroll: getTownScroll,

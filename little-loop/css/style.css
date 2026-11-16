@@ -1362,3 +1362,76 @@ button.deco-chip:disabled { cursor: default; }
 .nav-strip .zone-tabs button span { display: none; }
 .nav-strip .zone-tabs button { padding: 0.6cqw 0; }
 .nav-strip .zone-tabs button canvas { width: 5.2cqw; height: 5.2cqw; }
+
+/* ===== 본사 타워 (v2.0) ===== */
+/* 타워 창: 공사 단계 목록 (끝낸 단계 ✓ · 지금 단계 강조 · 남은 단계 흐리게) */
+.tw-steps { display: flex; flex-direction: column; gap: 0.8cqw; }
+.tw-step { display: flex; justify-content: space-between; align-items: center; padding: 1.2cqw 2.4cqw;
+  border-radius: 2cqw; background: var(--card, #fffaf0); border: 0.4cqw solid rgba(59, 42, 32, 0.15);
+  font-size: max(2.9cqw, var(--text-min)); }
+.tw-step b { font-weight: 900; }
+.tw-step.done { opacity: 0.6; }
+.tw-step.done span { color: #4a7232; font-weight: 900; }
+.tw-step.now { border-color: #d39a2c; background: #fff3c9; }
+.tw-step.wait { opacity: 0.45; }
+.replay-btn { width: 100%; margin-top: 2.4cqw; }
+/* ----- 엔딩 연출 중 (body.ending-mode): 위쪽 숫자 · 이름표 · 알림을 숨기고, 아래 버튼판은 어둡게 → 그림에 집중 ----- */
+.hud-col, .room-label, .float-layer { transition: opacity 0.5s; }
+.nav-strip, .goal-bar, .shop { transition: filter 0.6s; }
+body.ending-mode .hud-col, body.ending-mode .room-label, body.ending-mode .float-layer { opacity: 0 !important; pointer-events: none; }
+body.ending-mode .toast, body.ending-mode .tutor { display: none; } /* 알림 · 안내 말풍선도 엔딩 동안은 숨김 */
+body.ending-mode .nav-strip, body.ending-mode .goal-bar, body.ending-mode .shop { filter: brightness(0.3) saturate(0.7); pointer-events: none; }
+body.ending-mode .stage canvas { cursor: pointer; }
+/* 자막 "본사 타워 완공!" (게임 로고와 같은 노란 글자 + 갈색 테두리) */
+.ending-caption, .ending-skip { position: absolute; left: 0; right: 0; z-index: 6; text-align: center; pointer-events: none; opacity: 0; }
+.ending-caption { top: 5cqw; display: flex; flex-direction: column; align-items: center; gap: 0.6cqw; transform: translateY(-2cqw) scale(0.9); transition: opacity 0.4s, transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.ending-caption.show { opacity: 1; transform: none; }
+.ending-caption b { font-size: 8.4cqw; font-weight: 900; line-height: 1.2; color: var(--yellow); -webkit-text-stroke: 1.5cqw var(--ol); paint-order: stroke fill; text-shadow: 0 1.1cqw 0 var(--ol); }
+.ending-caption span { font-size: max(2.6cqw, var(--text-min)); letter-spacing: 0.28em; color: #fffaf0; text-shadow: 0 0.4cqw 0 rgba(11, 14, 34, 0.8); }
+.ending-skip { bottom: 2.4cqw; font-size: max(2.6cqw, var(--text-min)); color: rgba(255, 250, 240, 0.8); text-shadow: 0 0.4cqw 0 rgba(11, 14, 34, 0.8); transition: opacity 0.4s; }
+.ending-skip.show { opacity: 1; transition: opacity 0.6s 1.6s; }
+
+/* ----- 엔딩 기록 카드 (THE END): 밤하늘 색 카드 · 금색 테두리 · 머리 그림(밤의 타워) ----- */
+.overlay.ending-overlay { background: rgba(11, 14, 34, 0.45); } /* 뒤에서 터지는 폭죽이 비쳐 보이게 옅게 */
+.panel.ending-card {
+  gap: 2.4cqw; padding: 3.6cqw 4.4cqw 5.4cqw;
+  background: linear-gradient(#171c3d, #262b58 60%, #3a3166);
+  color: #fffaf0; border-color: var(--yellow);
+  box-shadow: inset 0 -1.6cqw 0 rgba(11, 14, 34, 0.4), 0 0 0 0.8cqw var(--ol), 0 2.2cqw 0 0.8cqw var(--ol);
+  animation: end-pop 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.panel.ending-card > div { width: 100%; }
+.end-art { display: block; width: 100%; aspect-ratio: 120 / 46; image-rendering: pixelated; border: 0.7cqw solid var(--ol); border-radius: 2cqw; background: #171c3d; }
+.panel.ending-card .end-title {
+  margin-top: 0.6cqw; font-size: 10cqw; font-weight: 900; line-height: 1.15; letter-spacing: 0.06em; text-align: center;
+  color: var(--yellow); -webkit-text-stroke: 1.6cqw var(--ol); paint-order: stroke fill; text-shadow: 0 1.2cqw 0 var(--ol);
+}
+.end-lead { text-align: center; line-height: 1.5; font-size: max(3.3cqw, var(--text-min)); }
+.end-lead b { color: #fbe08a; }
+/* 큰 기록 2개 (금색 칸) */
+.end-heroes { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4cqw; }
+.end-hero { display: flex; flex-direction: column; align-items: center; padding: 1.4cqw 1cqw 1.6cqw; background: rgba(242, 193, 78, 0.13); border: 0.5cqw solid rgba(242, 193, 78, 0.6); border-radius: 2cqw; }
+.end-hero span { font-size: max(2.5cqw, var(--text-min)); color: #e3cf96; }
+.end-hero b { font-size: max(4.8cqw, var(--text-min-strong)); line-height: 1.3; color: #fbe08a; white-space: nowrap; }
+.end-hero small { font-size: max(2.4cqw, var(--text-min)); color: #cfd6ee; }
+/* 작은 기록 6개. 다 모은 칸(.full)은 금색 */
+.end-stats { grid-template-columns: 1fr 1fr 1fr; gap: 1.4cqw; }
+.end-stats .mini-stat { background: rgba(255, 250, 240, 0.07); border-color: rgba(170, 180, 220, 0.32); color: #fffaf0; padding: 1.1cqw 0.6cqw 1.3cqw; border-radius: 2cqw; }
+.end-stats .mini-stat span { color: #aab4dc; font-weight: 400; }
+.end-stats .mini-stat b { font-size: max(3.4cqw, var(--text-min-strong)); }
+.end-stats .mini-stat.full { border-color: rgba(242, 193, 78, 0.6); }
+.end-stats .mini-stat.full b { color: #fbe08a; }
+.end-stats .mini-stat.full b::after { content: " ★"; font-size: 0.8em; }
+.panel.ending-card .end-meta { text-align: center; font-size: max(2.4cqw, var(--text-min)); line-height: 1.3; color: #aab4dc; }
+.panel.ending-card .end-thanks { text-wrap: balance; text-align: center; line-height: 1.5; font-size: max(3.4cqw, var(--text-min-strong)); }
+.end-thanks b { color: #fffaf0; }
+.panel.ending-card .muted { color: #cfd6ee; }
+.panel.ending-card .menu-btn { font-size: 4.2cqw; padding: 2.2cqw 0 3cqw; }
+/* 카드가 톡 튀어나오고, 기록 칸이 차례로 올라옴 */
+@keyframes end-pop { from { opacity: 0; transform: translateY(3cqw) scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes end-rise { from { opacity: 0; transform: translateY(1.6cqw); } to { opacity: 1; transform: none; } }
+.ending-card .end-hero, .ending-card .mini-stat { animation: end-rise 0.4s both; animation-delay: calc(0.35s + var(--i, 0) * 0.07s); }
+@media (prefers-reduced-motion: reduce) {
+  .panel.ending-card, .ending-card .end-hero, .ending-card .mini-stat { animation: none; }
+  .ending-caption { transition: opacity 0.4s; transform: none; }
+}

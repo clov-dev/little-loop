@@ -103,7 +103,7 @@ window.LL = window.LL || {};
     server:   { floor: 2, slot: 1, name: '서버실', type: 'cycle',
                 values: { 1: 7.5, 2: 7, 3: 6 }, costs: { 1: 4000, 2: 15000, 3: 45000 } },
     training: { floor: 3, slot: 0, name: '교육실', type: 'hireDiscount',
-                values: { 1: 0.1, 2: 0.2, 3: 0.3 }, costs: { 1: 6000, 2: 20000, 3: 50000 } },
+                values: { 1: 0.1, 2: 0.2, 3: 0.3 }, costs: { 1: 3000, 2: 8000, 3: 20000 } }, // v2.1: 6,000/20,000/50,000 → 남은 고용비(13~30번째 약 23만)의 30%를 아껴도 본전이 안 돼서 내림
     studio:   { floor: 3, slot: 1, name: '디자인 스튜디오', type: 'critChance',
                 values: { 1: 0.1, 2: 0.2, 3: 0.3 }, costs: { 1: 9000, 2: 30000, 3: 70000 } },
     gym:      { floor: 4, slot: 0, name: '헬스장', type: 'flat',
@@ -133,7 +133,8 @@ window.LL = window.LL || {};
       condition: 100,        // 직원 컨디션 0~100
       days: 0,               // 지난 주 수 (수익 주기 1번 = 1주)
       monthStats: { revenue: 0, projects: 0, rep: 0 }, // 이번 결산 기간(반기) 기록
-      stats: { earned: 0, hired: 0, failed: 0, crits: 0, events: 0, trains: 0, rents: 0, buys: 0 }, // 통계: 총 번 돈·총 고용·프로젝트 실패·대박·고른 이벤트·기차·월세·구매 횟수
+      stats: { earned: 0, hired: 0, failed: 0, crits: 0, events: 0, trains: 0, rents: 0, buys: 0, playSec: 0 }, // 통계: 총 번 돈·총 고용·프로젝트 실패·대박·고른 이벤트·기차·월세·구매 횟수·켜 둔 시간(초)
+      playSecFull: true,     // 켜 둔 시간을 처음부터 쟀는지 (v2.0 전 저장은 false → 엔딩 카드에 "v2.0부터 잰 시간")
       event: null,           // 떠 있는 이벤트 카드 { id, left: 사라지기까지 남은 주 }
       nextEventIn: 12,       // 다음 이벤트 카드까지 남은 주
       lastEvent: '',         // 같은 이벤트가 연달아 나오지 않게
@@ -149,6 +150,8 @@ window.LL = window.LL || {};
       apt: null,             // 아파트 (짓기 전 null) { floors, units, remodel, manage }
       station: null,         // 센트럴 역 (짓기 전 null) { lines, platform, tour, nextTrainIn, rushLeft }
       hall: null,            // 시청 (짓기 전 null) { window, pr, council, term, termLeft, policy, offer, petitions, happy, solved }
+      tower: null,           // 본사 타워 (착공 전 null) { step: 끝낸 공사 단계 수 0~14 }
+      ending: null,          // 엔딩 기록 (완공 전 null) { at, playSec, days, earned, ... } — tower.js makeRecord
       market: null,          // 전통시장 (짓기 전 null) { stalls, exchange, banner, nextDayIn, days, stock: { ex, pet: [], town: [] } }
       petDeco: { owned: {}, worn: {} }, // 펫 꾸미기 { owned: { 꾸미기id: true }, worn: { 펫id: 꾸미기id } }
       townDeco: {},          // 마을 장식 { 장식id: true }
@@ -159,6 +162,7 @@ window.LL = window.LL || {};
       pet: '',               // 데리고 다니는 펫 id
       zooFreeUsed: false,    // 첫 무료 뽑기를 썼는지
       zooPulls: 0,           // 뽑기 횟수
+      zooPity: 0,            // S가 안 나온 연속 뽑기 수 (zoo.js PITY번이면 다음은 S 확정, v2.1)
       lastSaved: Date.now(),
       pendingOffline: null   // 아직 받지 않은 오프라인 보상 {amount, seconds, capped}
     };
@@ -246,8 +250,10 @@ window.LL = window.LL || {};
     const hospital = hospitalIncome(s);
     // 펫(수익 종류)은 오피스 + 병원 합계에 곱함
     const pet = 1 + petBonus(s, 'income');
+    // 본사 타워: 골조 한 층마다 +2% (tower.js가 나중에 읽히므로 실행할 때 찾아 씀)
+    const tower = 1 + (LL.Tower ? LL.Tower.incomeBonus(s) : 0);
     return { perEmployee: perEmployee, levelBonus: levelBonus, base: base, rate: rate, mult: mult,
-      office: office, hospital: hospital, pet: pet, total: Math.round((office + hospital) * pet) };
+      office: office, hospital: hospital, pet: pet, tower: tower, total: Math.round((office + hospital) * pet * tower) };
   }
 
   // ---------- 병원 ----------
@@ -297,6 +303,7 @@ window.LL = window.LL || {};
     if (LL.Station && LL.Station.applyBuy(copy, id)) return copy;
     if (LL.Market && LL.Market.applyBuy(copy, id)) return copy;
     if (LL.CityHall && LL.CityHall.applyBuy(copy, id)) return copy;
+    if (LL.Tower && LL.Tower.applyBuy(copy, id)) return copy;
     if (id === 'hospOpen') copy.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, team: 0, trust: 0, queue: [] };
     else if (h && HOSPITAL_KEYS[id]) h[HOSPITAL_KEYS[id]] += 1;
     else if (id === 'hire') copy.employees += 1;
@@ -772,9 +779,43 @@ window.LL = window.LL || {};
     return withStatus(s, { id: 'hlDone', icon: 'hall', name: '시청 완성', cost: 0, effect: '모든 업그레이드를 마쳤어요', done: true, doneText: '완성' });
   }
 
-  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페 + 아파트 + 역 + 시장 + 시청)
+  // ---------- 본사 타워 ----------
+  //   공사 단계를 차례로 하나씩 삼 (터파기 → 기초 → 골조 10층 → 외벽 → 완공)
+  //   업그레이드 창에는 "다음 단계" 카드 하나만 보임 (착공한 뒤부터)
+  function towerStepItem(s) {
+    const T = LL.Tower;
+    const st = T.nextStep(s);
+    if (!st) return null;
+    const n = T.stepDone(s);
+    const bonusNow = Math.round(T.incomeBonus(s) * 100);
+    return withStatus(s, {
+      id: n === 0 ? 'twOpen' : 'twStep', icon: 'tower', group: 'tower',
+      title: '본사 타워', level: n, maxLevel: T.TOTAL,
+      name: (n === 0 ? '본사 타워 착공: ' : '') + st.name + (st.kind === 'top' ? ' 🎆' : ''),
+      cost: T.stepCost(s, st),
+      now: n === 0 ? '착공 전' : '공사 ' + n + '/' + T.TOTAL + (bonusNow ? ' · 수익 +' + bonusNow + '%' : ''),
+      next: st.text,
+      effect: st.kind === 'frame' ? '모든 수익 +' + (bonusNow + 2) + '% (한 층 +2%)' : st.text,
+      locked: !T.unlocked(s), lockText: '주민 만족도 ' + T.CFG.UNLOCK_HAPPY + '% 필요', lockShort: '만족도 100%',
+      lockHint: '시청 민원을 해결해 주민 만족도를 ' + T.CFG.UNLOCK_HAPPY + '%로 만들면 착공할 수 있어요',
+      done: false
+    });
+  }
+  function getTowerUpgrades(s) {
+    const T = LL.Tower;
+    if (!T || !s.tower || T.complete(s)) return [];
+    return [towerStepItem(s)];
+  }
+  // 큰 버튼: 착공 → 다음 공사 단계 → (완공 뒤) 본사 타워 완공
+  function getTowerMainItem(s) {
+    const T = LL.Tower;
+    if (!T.complete(s)) return towerStepItem(s);
+    return withStatus(s, { id: 'twDone', icon: 'tower', name: '본사 타워 완공', cost: 0, effect: '모든 수익 +' + Math.round(T.incomeBonus(s) * 100) + '% · 엔딩을 봤어요', done: true, doneText: '완공' });
+  }
+
+  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페 + 아파트 + 역 + 시장 + 시청 + 타워)
   function getUpgrades(s) {
-    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s), getAptUpgrades(s), getStationUpgrades(s), getMarketUpgrades(s), getHallUpgrades(s));
+    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s), getAptUpgrades(s), getStationUpgrades(s), getMarketUpgrades(s), getHallUpgrades(s), getTowerUpgrades(s));
   }
 
   // 지금 살 수 있는 업그레이드 수 (업그레이드 버튼 배지용)
@@ -809,7 +850,7 @@ window.LL = window.LL || {};
   // ---------- 구역별 버튼판 · 업그레이드 창 ----------
   //   아래 버튼판과 업그레이드 창은 "지금 보고 있는 구역" 것만 보여 줌
   //   구역: office(오피스) · cafe(카페) · hospital(병원) · apt(아파트) · station(역) · market(시장) · hall(시청). 마을·동물원에서는 오피스 기준
-  const SHOP_ZONES = ['office', 'cafe', 'hospital', 'apt', 'station', 'market', 'hall'];
+  const SHOP_ZONES = ['office', 'cafe', 'hospital', 'apt', 'station', 'market', 'hall', 'tower'];
   function shopZone(zone) { return SHOP_ZONES.indexOf(zone) >= 0 ? zone : 'office'; }
   // 업그레이드 카드가 어느 구역 것인지
   function itemZone(it) { return SHOP_ZONES.indexOf(it.group) > 0 ? it.group : 'office'; }
@@ -825,6 +866,7 @@ window.LL = window.LL || {};
     if (zone === 'station') return !!(LL.Station && LL.Station.unlocked(s));
     if (zone === 'market') return !!(LL.Market && LL.Market.unlocked(s));
     if (zone === 'hall') return !!(LL.CityHall && LL.CityHall.unlocked(s));
+    if (zone === 'tower') return !!(LL.Tower && LL.Tower.unlocked(s));
     return zone === 'office';
   }
 
@@ -836,6 +878,7 @@ window.LL = window.LL || {};
     if (z === 'station') return getStationMainItem(s);
     if (z === 'market') return getMarketMainItem(s);
     if (z === 'hall') return getHallMainItem(s);
+    if (z === 'tower') return getTowerMainItem(s);
     if (z === 'cafe') {
       const list = getCafeUpgrades(s);
       if (!list.length) return withStatus(s, { id: 'cafeOpen', icon: 'cafe', name: '카페거리 개업', cost: 0, effect: '소기업부터 열 수 있어요', locked: true, lockText: '소기업 필요', done: false });
@@ -856,9 +899,9 @@ window.LL = window.LL || {};
   // ---------- 새 구역 알림 (오랜만에 돌아온 사람도 놓치지 않게) ----------
   //   열 수 있는데 아직 안 지은 구역: 카페(개업) · 아파트(짓기) · 역(짓기) · 시장(짓기)
   //   병원은 오피스 큰 버튼이 이미 "병원 개업"으로 알려 줌
-  const NEW_ZONE_NAMES = { cafe: '카페거리', apt: '아파트', station: '센트럴 역', market: '전통시장', hall: '시청' };
+  const NEW_ZONE_NAMES = { cafe: '카페거리', apt: '아파트', station: '센트럴 역', market: '전통시장', hall: '시청', tower: '본사 타워' };
   function newZones(s) {
-    return ['cafe', 'apt', 'station', 'market', 'hall'].filter(function (z) {
+    return ['cafe', 'apt', 'station', 'market', 'hall', 'tower'].filter(function (z) {
       return zoneOpen(s, z) && !s[z];
     });
   }
@@ -1007,6 +1050,19 @@ window.LL = window.LL || {};
       Hl.afterUpgrade(s, what);
       return ok(it.title + ' Lv.' + s.hall[what] + '! ' + Hl.upgradeText(what, s.hall[what]));
     }
+    // 본사 타워: 공사 단계 하나씩 (마지막 "완공"을 사면 game.js가 엔딩을 보여 줌)
+    if (LL.Tower && LL.Tower.BUY_IDS[id]) {
+      const T = LL.Tower;
+      const it = towerStepItem(s);
+      if (!it || it.id !== id) return fail(T.complete(s) ? '본사 타워는 이미 완공했어요' : '지금은 살 수 없어요');
+      if (it.locked) return fail(it.lockText);
+      if (s.money < it.cost) return lack(it.cost);
+      s.money -= it.cost;
+      const st = T.advance(s);
+      if (st.kind === 'top') { T.finish(s); return ok('🎆 본사 타워 완공!'); }
+      if (st.kind === 'frame') return ok('골조 ' + st.floor + '층을 올렸어요! 모든 수익 +' + Math.round(T.incomeBonus(s) * 100) + '%');
+      return ok(st.name + ' 끝! 다음: ' + T.nextStep(s).name);
+    }
     // 센트럴 역: 짓기 · 업그레이드 3개
     if (LL.Station && LL.Station.BUY_IDS[id]) {
       const St = LL.Station;
@@ -1092,7 +1148,7 @@ window.LL = window.LL || {};
       ['평균 초당 수익', '+' + getExpectedPerSecond(s).toFixed(1)],
       ['오프라인 보상', pct(getOfflineRate(s)) + ' (상한 ' + pct(CONFIG.OFFLINE_MAX_RATE) + ' · 최대 24시간)'],
       ['고용비 할인', pct(getHireDiscount(s))]
-    ].concat(p.pet > 1 ? [['펫 보너스', '×' + p.pet.toFixed(2)]] : []).concat(s.hospital ? [
+    ].concat(p.pet > 1 ? [['펫 보너스', '×' + p.pet.toFixed(2)]] : []).concat(p.tower > 1 ? [['본사 타워 보너스', '×' + p.tower.toFixed(2)]] : []).concat(s.hospital ? [
       ['오피스 수익 (한 번)', '+' + p.office],
       ['병원 수익 (한 번)', '+' + p.hospital],
       ['의사 / 간호사', s.hospital.doctors + '명 / ' + s.hospital.nurses + '명']
@@ -1149,6 +1205,7 @@ window.LL = window.LL || {};
     getStationMainItem: getStationMainItem,
     getMarketMainItem: getMarketMainItem,
     getHallMainItem: getHallMainItem,
+    getTowerMainItem: getTowerMainItem,
     getBreakdown: getBreakdown,
     wardDoctor: wardDoctor,
     wardNurses: wardNurses,

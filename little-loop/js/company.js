@@ -529,7 +529,9 @@ window.LL = window.LL || {};
     { id: 'townDecoAll', name: '꾸며진 마을', desc: '마을 장식 12개 모두',    check: function (s) { return !!LL.Market && LL.Market.ownedTownDecos(s).length >= LL.Market.TOWN_DECOS.length; } },
     // 시청 (v1.5)
     { id: 'petition1', name: '첫 민원 해결',   desc: '시청 민원 1개 해결',      check: function (s) { return !!(s.hall && s.hall.solved >= 1); } },
-    { id: 'happy100',  name: '행복한 마을',    desc: '주민 만족도 100%',        check: function (s) { return !!(s.hall && s.hall.happy >= 100); } }
+    { id: 'happy100',  name: '행복한 마을',    desc: '주민 만족도 100%',        check: function (s) { return !!(s.hall && s.hall.happy >= 100); } },
+    // 본사 타워 (v2.0)
+    { id: 'tower',     name: '리틀 루프 타워', desc: '본사 타워 완공',          check: function (s) { return !!LL.Tower && LL.Tower.complete(s); } }
   ].concat(ANNIVERSARIES.map(function (y) {
     return { id: 'anniv' + y, name: '창립 ' + y + '주년', desc: '창립 후 ' + y + '년', anniv: y,
       check: function (s) { return foundedYears(s) >= y; } };
@@ -541,7 +543,8 @@ window.LL = window.LL || {};
     hire30: 20, facAll: 20, floor5: 20, rank4: 20, rich: 20, hospital: 20,
     anniv1: 5, anniv10: 10, anniv25: 20, anniv50: 30, anniv100: 50,
     market1: 5, petDecoAll: 30, townDecoAll: 30,
-    petition1: 5, happy100: 30
+    petition1: 5, happy100: 30,
+    tower: 50
   };
   function achievementGems(id) { return ACH_GEMS[id] || 5; }
   // 새로 달성한 업적을 찾아 기록하고 💎 지급. 반환: { list: [업적...], gems: 합계 }

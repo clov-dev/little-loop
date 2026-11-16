@@ -78,6 +78,10 @@
       <button type="button" class="event-btn hall-btn" id="hallBtn" hidden>🏛 정책</button>
     </div>
 
+    <!-- 엔딩 연출: 자막 · 건너뛰기 안내 (엔딩 때만 보임) -->
+    <div class="ending-caption" id="endingCaption" aria-hidden="true"><b>본사 타워 완공!</b><span>LITTLE LOOP TOWER</span></div>
+    <div class="ending-skip" id="endingSkip" aria-hidden="true">화면을 누르면 건너뛰어요</div>
+
     <!-- "+10" 같은 떠오르는 숫자 -->
     <div class="float-layer" id="floatLayer"></div>
   </main>
@@ -100,6 +104,7 @@
       <button type="button" data-zone="station" data-icon="station" aria-label="센트럴 역" title="센트럴 역"><canvas width="16" height="16"></canvas><span>역</span></button>
       <button type="button" data-zone="market" data-icon="market" aria-label="전통시장" title="전통시장"><canvas width="16" height="16"></canvas><span>시장</span></button>
       <button type="button" data-zone="hall" data-icon="hall" aria-label="시청" title="시청"><canvas width="16" height="16"></canvas><span>시청</span></button>
+      <button type="button" data-zone="tower" data-icon="tower" aria-label="본사 타워" title="본사 타워"><canvas width="16" height="16"></canvas><span>타워</span></button>
     </div>
   </div>
 
@@ -194,6 +199,7 @@
 <script src="js/station.js"></script>
 <script src="js/market.js"></script>
 <script src="js/cityhall.js"></script>
+<script src="js/tower.js"></script>
 <script src="js/hospital.js"></script>
 <script src="js/save.js"></script>
 <script src="js/news.js"></script>
