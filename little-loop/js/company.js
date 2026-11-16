@@ -161,7 +161,8 @@ window.LL = window.LL || {};
   // 보상·평판은 "걸리는 주 수"에 비례 → 길이가 같으면 거의 같은 값
   //   지금 수익·등급 기준으로 계산하고, 수락하는 순간 고정됨
   function rewardFor(s, offer) {
-    return round10(E.getIncomePerCycle(s) * offer.weeks * CFG.REWARD_PER_WEEK * kindOf(offer).bonus * (offer.boost || 1));
+    const policy = 1 + (LL.CityHall ? LL.CityHall.bonus(s, 'project') : 0); // 시청 정책 "청년 창업"
+    return round10(E.getIncomePerCycle(s) * offer.weeks * CFG.REWARD_PER_WEEK * kindOf(offer).bonus * (offer.boost || 1) * policy);
   }
   function repFor(s, offer) {
     const rank = E.getRankIndex(s);
@@ -333,7 +334,7 @@ window.LL = window.LL || {};
       // 6) 날짜와 반기 결산
       s.days += 1;
       // 7) 아파트 월세 (4주마다 한 번에)
-      if (LL.Apartment) { const r = LL.Apartment.weekTick(s); if (r > 0) { rentTotal += r; rentTimes += 1; s.monthStats.revenue += r; } }
+      if (LL.Apartment) { const r = LL.Apartment.weekTick(s); if (r > 0) { rentTotal += r; rentTimes += 1; s.monthStats.revenue += r; s.stats.rents = (s.stats.rents || 0) + 1; } }
       if (s.days % WEEKS_PER_SETTLE === 0) events.push({ type: 'month', settlement: closeMonth(s) });
     }
     if (rentTotal > 0) events.push({ type: 'rent', amount: rentTotal, times: rentTimes });
@@ -354,7 +355,8 @@ window.LL = window.LL || {};
       projects: st.projects,
       rep: st.rep + CFG.MONTH_BASE_REP,
       bonus: Math.floor(st.revenue * CFG.MONTH_BONUS_RATE * Math.min(st.projects, 3)),
-      gems: Math.min(st.projects, 3)   // 완료한 프로젝트 1개마다 💎 1개 (최대 3)
+      // 완료한 프로젝트 1개마다 💎 1개 (최대 3) + 시청 정책 "문화 행사"
+      gems: Math.min(st.projects, 3) + (LL.CityHall ? LL.CityHall.bonus(s, 'settle') : 0)
     };
     s.gems += settlement.gems;
     s.pendingSettlement = settlement;
@@ -524,7 +526,10 @@ window.LL = window.LL || {};
     // 전통시장 (v1.4)
     { id: 'market1',  name: '첫 장보기',      desc: '시장 가판대에서 하나 사기', check: function (s) { return !!(s.market && s.market.bought); } },
     { id: 'petDecoAll', name: '패션 리더',    desc: '펫 꾸미기 12개 모두',    check: function (s) { return !!LL.Market && LL.Market.ownedPetDecos(s).length >= LL.Market.PET_DECOS.length; } },
-    { id: 'townDecoAll', name: '꾸며진 마을', desc: '마을 장식 12개 모두',    check: function (s) { return !!LL.Market && LL.Market.ownedTownDecos(s).length >= LL.Market.TOWN_DECOS.length; } }
+    { id: 'townDecoAll', name: '꾸며진 마을', desc: '마을 장식 12개 모두',    check: function (s) { return !!LL.Market && LL.Market.ownedTownDecos(s).length >= LL.Market.TOWN_DECOS.length; } },
+    // 시청 (v1.5)
+    { id: 'petition1', name: '첫 민원 해결',   desc: '시청 민원 1개 해결',      check: function (s) { return !!(s.hall && s.hall.solved >= 1); } },
+    { id: 'happy100',  name: '행복한 마을',    desc: '주민 만족도 100%',        check: function (s) { return !!(s.hall && s.hall.happy >= 100); } }
   ].concat(ANNIVERSARIES.map(function (y) {
     return { id: 'anniv' + y, name: '창립 ' + y + '주년', desc: '창립 후 ' + y + '년', anniv: y,
       check: function (s) { return foundedYears(s) >= y; } };
@@ -535,7 +540,8 @@ window.LL = window.LL || {};
     hire10: 10, desk5: 10, rank2: 10, events10: 10, proj10: 10, veteran: 10,
     hire30: 20, facAll: 20, floor5: 20, rank4: 20, rich: 20, hospital: 20,
     anniv1: 5, anniv10: 10, anniv25: 20, anniv50: 30, anniv100: 50,
-    market1: 5, petDecoAll: 30, townDecoAll: 30
+    market1: 5, petDecoAll: 30, townDecoAll: 30,
+    petition1: 5, happy100: 30
   };
   function achievementGems(id) { return ACH_GEMS[id] || 5; }
   // 새로 달성한 업적을 찾아 기록하고 💎 지급. 반환: { list: [업적...], gems: 합계 }

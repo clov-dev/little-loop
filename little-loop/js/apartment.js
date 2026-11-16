@@ -49,7 +49,8 @@ window.LL = window.LL || {};
   // 한 달 월세 (한 번에 받는 돈)
   function rent(s) {
     if (!hasTenants(s)) return 0;
-    return Math.round(E().getIncomePerCycle(s) * CFG.RENT_RATE * remodelFactor(s) * units(s) / 10) * 10;
+    const policy = 1 + (LL.CityHall ? LL.CityHall.bonus(s, 'rent') : 0); // 시청 정책 "주거 안정"
+    return Math.round(E().getIncomePerCycle(s) * CFG.RENT_RATE * remodelFactor(s) * policy * units(s) / 10) * 10;
   }
   // 1초에 평균 얼마 (추천 순위 계산용)
   function rentPerSecond(s) {

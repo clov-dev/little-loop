@@ -37,7 +37,7 @@ window.LL = window.LL || {};
     }).join(' · ');
   }
   // 다 키운 구역의 큰 버튼이 데려다줄 곳: 아직 할 일이 남은 다른 구역 (없으면 null)
-  const GO_TEXT = { office: '오피스로', cafe: '카페로', hospital: '병원으로', apt: '아파트로', station: '역으로', market: '시장으로' };
+  const GO_TEXT = { office: '오피스로', cafe: '카페로', hospital: '병원으로', apt: '아파트로', station: '역으로', market: '시장으로', hall: '시청으로' };
   function nextBusyZone(state, from) {
     const E = LL.Economy;
     const cur = E.shopZone(from);
@@ -129,6 +129,7 @@ window.LL = window.LL || {};
     $('btn-zoo').addEventListener('click', function () { if (handlers.openZoo) handlers.openZoo(); });
     $('emergBtn').addEventListener('click', function () { if (handlers.openEmergency) handlers.openEmergency(); });
     $('marketBtn').addEventListener('click', function () { if (handlers.openMarket) handlers.openMarket(); });
+    $('hallBtn').addEventListener('click', function () { if (handlers.openHall) handlers.openHall(); });
     LL.Office.drawIcon($('iconProjects'), 'projects');
     $('btn-projects').addEventListener('click', function () { handlers.openSheet('projects'); });
     $('stageInfo').addEventListener('click', function () { handlers.openSheet('condition'); });
@@ -169,6 +170,10 @@ window.LL = window.LL || {};
       if (zd && handlers.openZoo) handlers.openZoo('deco');
       const wr = e.target.closest('[data-wear]');
       if (wr && !wr.disabled && handlers.wearDeco) handlers.wearDeco(wr.getAttribute('data-wear'));
+      const hp = e.target.closest('[data-hall-pick]');
+      if (hp && !hp.disabled && handlers.hallPick) handlers.hallPick(hp.getAttribute('data-hall-pick'));
+      const hs = e.target.closest('[data-hall-solve]');
+      if (hs && !hs.disabled && handlers.hallSolve) handlers.hallSolve(Number(hs.getAttribute('data-hall-solve')));
       const o = e.target.closest('[data-outsource]');
       if (o && !o.disabled && handlers.outsource) handlers.outsource(Number(o.getAttribute('data-outsource')));
     });
@@ -266,10 +271,11 @@ window.LL = window.LL || {};
       : info.zone === 'cafe' && state.cafe ? '메뉴 Lv.' + LL.Cafe.totalLevel(state)
       : info.zone === 'station' && state.station ? '역 Lv.' + (state.station.lines + state.station.platform + state.station.tour)
       : info.zone === 'market' && state.market ? '장날까지 ' + Math.max(1, state.market.nextDayIn) + '주'
+      : info.zone === 'hall' && state.hall ? '만족도 ' + state.hall.happy + '%'
       : '직원 ' + state.employees + ' / ' + LL.Economy.getMaxEmployees(state);
     if (els.staff.textContent !== staffText) els.staff.textContent = staffText;
     // 알약 아이콘도 구역에 맞게 (카페·아파트·역은 그 구역 아이콘, 나머지는 사람)
-    const staffIcon = (info.zone === 'cafe' && state.cafe) ? 'cafe' : (info.zone === 'apt' && state.apt) ? 'apt' : (info.zone === 'station' && state.station) ? 'station' : (info.zone === 'market' && state.market) ? 'market' : 'staff';
+    const staffIcon = (info.zone === 'cafe' && state.cafe) ? 'cafe' : (info.zone === 'apt' && state.apt) ? 'apt' : (info.zone === 'station' && state.station) ? 'station' : (info.zone === 'market' && state.market) ? 'market' : (info.zone === 'hall' && state.hall) ? 'hall' : 'staff';
     if (staffIconKey !== staffIcon) { LL.Office.drawIcon($('iconStaff'), staffIcon); staffIconKey = staffIcon; }
     const gp = $('gemPill');
     const showGem = state.gems > 0 || LL.Zoo.unlocked(state);
@@ -350,7 +356,7 @@ window.LL = window.LL || {};
   function updateRoomLabels(state, floor, zone) {
     const E = LL.Economy;
     updateTownLabels(state, zone);
-    const hideLabels = zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station' || zone === 'market';
+    const hideLabels = zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station' || zone === 'market' || zone === 'hall';
     els.roomLabels.forEach(function (el) { if (el.hidden !== hideLabels) el.hidden = hideLabels; });
     if (hideLabels) { labelKey = 'zoo'; return; }
     if (zone === 'hospital') {
@@ -393,7 +399,7 @@ window.LL = window.LL || {};
   function updateTownLabels(state, zone) {
     const on = zone === 'town';
     const zooOpen = LL.Zoo.unlocked(state);
-    const h = state.hospital, A = LL.Apartment, Cf = LL.Cafe, St = LL.Station, Mk = LL.Market, E = LL.Economy;
+    const h = state.hospital, A = LL.Apartment, Cf = LL.Cafe, St = LL.Station, Mk = LL.Market, Hl = LL.CityHall, E = LL.Economy;
     const byId = {
       office: ['오피스 ' + state.floors + '층', true],
       cafe: state.cafe ? ['카페 Lv.' + Cf.totalLevel(state), true] : (Cf.unlocked(state) ? ['☕ 카페 개업', 'soon'] : ['🔒 카페', false]),
@@ -402,8 +408,8 @@ window.LL = window.LL || {};
       apt: state.apt ? ['아파트 ' + state.apt.units + '세대', true] : (A.unlocked(state) ? ['🏠 아파트 짓기', 'soon'] : ['🔒 아파트', false]),
       station: state.station ? [(St.rushActive(state) ? '🚆 러시아워' : '센트럴 역'), true] : (St.unlocked(state) ? ['🚆 역 짓기', 'soon'] : ['🔒 역', false]),
       market: state.market ? ['전통시장', true] : (Mk.unlocked(state) ? ['🏮 시장 짓기', 'soon'] : ['🔒 시장', false]),
-      empty1: ['🚧 준비 중', 'soon'],
-      empty2: null,
+      hall: state.hall ? ['시청 😊' + state.hall.happy + '%', true] : (Hl.unlocked(state) ? ['🏛 시청 짓기', 'soon'] : ['🔒 시청', false]),
+      empty2: state.hall ? ['🚧 준비 중', 'soon'] : null,
       plaza: state.market ? ['🌳 광장 ' + Mk.placedTownDecos(state).length + '/' + Mk.TOWN_DECOS.length, true] : null
     };
     const lots = on ? LL.Office.townLots(state) : [];
@@ -449,7 +455,7 @@ window.LL = window.LL || {};
     // 열 수 있는 새 구역이 있으면 그걸 먼저 (오랜만에 돌아온 사람도 놓치지 않게)
     const nz = E.getNewZoneGoal(state);
     if (nz) {
-      if (nz.need <= 0) { text = '새 구역 ' + nz.name + ' · 지금 열 수 있어요! 위 탭 [' + ({ station: '역', market: '시장' }[nz.zone] || nz.name.replace('거리', '')) + ']'; ready = true; }
+      if (nz.need <= 0) { text = '새 구역 ' + nz.name + ' · 지금 열 수 있어요! 위 탭 [' + ({ station: '역', market: '시장', hall: '시청' }[nz.zone] || nz.name.replace('거리', '')) + ']'; ready = true; }
       else text = '새 구역: ' + nz.name + ' · 약 ' + shortTime(nz.seconds);
     } else if (main.status === 'locked') {
       // 확장·병원 개업에 회사 등급이 필요할 때: 평판 목표를 보여 줌
@@ -464,7 +470,8 @@ window.LL = window.LL || {};
       // 살 것을 다 샀으면 다음 회사 등급 → 업적 순서로 목표를 보여 줌
       const R = E.CONFIG.RANKS, ri = E.getRankIndex(state);
       const got = Object.keys(state.achievements).length, total = LL.Company.ACHIEVEMENTS.length;
-      if (ri < R.length - 1) text = R[ri + 1].name + '까지 평판 ' + state.reputation + '/' + R[ri + 1].rep;
+      if (state.hall && state.hall.happy < 100) text = '시청 민원을 해결해 주민 만족도 ' + state.hall.happy + '% → 100%';
+      else if (ri < R.length - 1) text = R[ri + 1].name + '까지 평판 ' + state.reputation + '/' + R[ri + 1].rep;
       else if (got < total) text = '업적 모으기 ' + got + '/' + total;
       else text = '모든 목표 달성! 🎉';
     } else if (g.need <= 0) {
@@ -499,7 +506,7 @@ window.LL = window.LL || {};
   function updateFloorNav(state, floor, zone) {
     const hosp = zone === 'hospital';
     const zooOpen = LL.Zoo.unlocked(state);
-    const count = (zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station' || zone === 'market') ? 1 : (hosp ? (state.hospital ? state.hospital.wards : 1) : state.floors);
+    const count = (zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station' || zone === 'market' || zone === 'hall') ? 1 : (hosp ? (state.hospital ? state.hospital.wards : 1) : state.floors);
     $('mapLabel').textContent = zone === 'town' ? '나가기' : '마을';
     // 구역 탭이 보이면 탭에 마을이 있으니 오른쪽 위 마을 버튼은 숨김 (같은 기능이 두 군데 있지 않게)
     const tabsOn = !!state.hospital || zooOpen || LL.Cafe.unlocked(state);
@@ -508,12 +515,13 @@ window.LL = window.LL || {};
     const aptOn = LL.Apartment.unlocked(state);
     const stOn = LL.Station.unlocked(state);
     const mkOn = LL.Market.unlocked(state);
+    const hlOn = LL.CityHall.unlocked(state);
     // 다른 구역에 살 수 있는 것이 있으면 그 구역 탭에 빨간 점
     const E = LL.Economy;
     const dots = E.SHOP_ZONES.filter(function (z) { return z !== zone && E.zoneHasAffordable(state, z); });
     // 열 수 있는데 아직 안 지은 구역: 노란 N 표시 (돈이 모자라도)
     const fresh = E.newZones(state);
-    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen + '|' + cafeOn + '|' + aptOn + '|' + stOn + '|' + mkOn + '|' + dots.join(',') + '|' + fresh.join(',');
+    const key = zone + '|' + count + '|' + floor + '|' + !!state.hospital + '|' + zooOpen + '|' + cafeOn + '|' + aptOn + '|' + stOn + '|' + mkOn + '|' + hlOn + '|' + dots.join(',') + '|' + fresh.join(',');
     if (key === floorKey) return;
     floorKey = key;
     // 구역 탭이 보이면 층 버튼 자리는 늘 비워 둠 (층이 없는 구역에서는 안 보이게만) → 탭 위치·크기가 구역마다 같음
@@ -529,7 +537,7 @@ window.LL = window.LL || {};
     $('zoneTabs').hidden = !state.hospital && !zooOpen && !cafeOn;
     $('zoneTabs').querySelectorAll('[data-zone]').forEach(function (b) {
       const z = b.getAttribute('data-zone');
-      b.hidden = (z === 'hospital' && !state.hospital) || (z === 'zoo' && !zooOpen) || (z === 'cafe' && !cafeOn) || (z === 'apt' && !aptOn) || (z === 'station' && !stOn) || (z === 'market' && !mkOn);
+      b.hidden = (z === 'hospital' && !state.hospital) || (z === 'zoo' && !zooOpen) || (z === 'cafe' && !cafeOn) || (z === 'apt' && !aptOn) || (z === 'station' && !stOn) || (z === 'market' && !mkOn) || (z === 'hall' && !hlOn);
       b.classList.toggle('active', z === zone);
       b.classList.toggle('has-dot', dots.indexOf(z) >= 0);
       b.classList.toggle('is-new', fresh.indexOf(z) >= 0);
@@ -678,13 +686,14 @@ window.LL = window.LL || {};
   //   업그레이드 창은 구역마다 따로: 오피스 = 공통·1F~5F 탭, 병원·카페 = 탭 없이 카드만
   const sheet = { kind: null, tab: 'common', zone: 'office' };
   const OFFICE_TABS = ['common', '1', '2', '3', '4', '5'];
-  const ZONE_NAMES = { office: '오피스', hospital: '병원', cafe: '카페', apt: '아파트', station: '센트럴 역', market: '전통시장' };
+  const ZONE_NAMES = { office: '오피스', hospital: '병원', cafe: '카페', apt: '아파트', station: '센트럴 역', market: '전통시장', hall: '시청' };
 
   // openSheet('upgrades', state, zone): zone을 안 주면 지금 보고 있는 구역
   function openSheet(kind, state, tab) {
     sheet.kind = kind;
     if (kind === 'company') sheet.tab = tab || 'company';
     if (kind === 'market') sheet.tab = tab || 'stalls';
+    if (kind === 'hall') sheet.tab = tab || 'petitions';
     if (kind === 'zoo') sheet.tab = tab || 'pets';
     if (kind === 'upgrades') {
       sheet.zone = LL.Economy.shopZone(tab || tileZone);
@@ -717,6 +726,7 @@ window.LL = window.LL || {};
     else if (sheet.kind === 'news') renderNews();
     else if (sheet.kind === 'zoo') renderZooSheet(state);
     else if (sheet.kind === 'market') renderMarketSheet(state);
+    else if (sheet.kind === 'hall') renderHallSheet(state);
     else renderCompany(state);
   }
 
@@ -950,6 +960,8 @@ window.LL = window.LL || {};
         '<div class="mini-stat"><span>펫 뽑기</span><b>' + (state.zooPulls || 0) + '번</b></div>' +
         '<div class="mini-stat"><span>창립</span><b>' + Co.foundedText(state) + '째</b></div>' +
         '<div class="mini-stat"><span>다음 기념일</span><b>' + annivText(state) + '</b></div>' +
+        (state.hall ? '<div class="mini-stat"><span>시청</span><b>' + state.hall.term + '대 시장 임기 중</b></div>' +
+          '<div class="mini-stat"><span>해결한 민원</span><b>' + state.hall.solved + '개</b></div>' : '') +
         '</div>';
       // 업적 목록
       const got = Co.ACHIEVEMENTS.filter(function (a) { return state.achievements[a.id]; }).length;
@@ -1038,8 +1050,11 @@ window.LL = window.LL || {};
     const pj = state.projects;
     const marketTile = tileZone === 'market' && !!state.market;
     const deals = marketTile ? LL.Market.affordableCount(state) : 0;
+    const hallTile = tileZone === 'hall' && !!state.hall;
+    const hallDone = hallTile ? LL.CityHall.doneCount(state) : 0;
+    const hallPick = hallTile && state.hall.offer.length > 0;
     const key = pj.active.length + '|' + pj.offers.length + '|' + state.reputation + '|' + Co.maxActive(state) + '|' + tileZone + '|' +
-      state.gems + '|' + (state.hospital ? state.hospital.doctors : 0) + '|' + LL.Zoo.unlocked(state) + '|' + marketTile + '|' + deals;
+      state.gems + '|' + (state.hospital ? state.hospital.doctors : 0) + '|' + LL.Zoo.unlocked(state) + '|' + marketTile + '|' + deals + '|' + hallTile + '|' + hallDone + '|' + hallPick;
     if (key === tileKey) return;
     tileKey = key;
     const badge = $('projectBadge');
@@ -1051,9 +1066,10 @@ window.LL = window.LL || {};
     const t = tileZone === 'hospital' && state.hospital
       ? ['hospital', '병원', LL.Economy.CONFIG.HOSPITAL.RANKS[LL.Economy.getHospitalRankIndex(state)].name]
       : marketTile ? ['market', '시장', deals > 0 ? deals + '개' : '장보기']
+      : hallTile ? ['hall', '시청', hallPick ? '정책!' : (hallDone > 0 ? '해결 ' + hallDone : '민원')]
       : ['company', '회사', LL.Economy.getRank(state).name];
-    $('companyBadge').className = 'btn-status ' + (marketTile && deals > 0 ? 'badge' : 'done');
-    $('btn-company').classList.toggle('has-dot', marketTile && LL.Market.hasDeal(state));
+    $('companyBadge').className = 'btn-status ' + ((marketTile && deals > 0) || (hallTile && (hallDone > 0 || hallPick)) ? 'badge' : 'done');
+    $('btn-company').classList.toggle('has-dot', (marketTile && LL.Market.hasDeal(state)) || (hallTile && LL.CityHall.needsAttention(state)));
     const zb = $('zooBadge');
     zb.textContent = LL.Zoo.unlocked(state) ? '💎 ' + state.gems : '🔒 대기업';
     zb.className = 'btn-status ' + (LL.Zoo.unlocked(state) && state.gems >= LL.Zoo.CFG.GEM_COST ? 'badge' : 'done');
@@ -1167,7 +1183,9 @@ window.LL = window.LL || {};
     const M = LL.Market, pd = state.petDeco || { owned: {}, worn: {} };
     const petN = M.ownedPetDecos(state).length;
     const pet = state.pet ? LL.Zoo.findPet(state.pet) : null;
-    let html = '<div class="sheet-section">펫 꾸미기 ' + petN + '/' + M.PET_DECOS.length + ' <small>' +
+    // 꾸미기는 효과가 없다는 안내를 맨 위에 한 번만 (카드마다 쓰지 않음)
+    let html = '<p class="deco-notice">🎀 꾸미기는 모습만 바뀌어요. 펫 효과(능력치)는 그대로예요.</p>' +
+      '<div class="sheet-section">펫 꾸미기 ' + petN + '/' + M.PET_DECOS.length + ' <small>' +
       (pet ? '누르면 ' + escapeHtml(pet.name) + '에게 씌워요 · 다시 누르면 벗어요' : '[펫] 탭에서 펫을 데려가면 씌울 수 있어요') + '</small></div>';
     if (pet) {
       const worn = M.wornBy(state, state.pet);
@@ -1186,7 +1204,7 @@ window.LL = window.LL || {};
     });
     html += '</div>';
     html += '<p class="sheet-hint">' + (state.market
-      ? '꾸미기는 전통시장 장날에 펫 잡화점에서 💎로 사요 · 보기만 예뻐져요<br>다른 펫을 꾸미려면 [펫] 탭에서 그 펫을 데려가요'
+      ? '꾸미기는 전통시장 장날에 펫 잡화점에서 💎로 사요<br>다른 펫을 꾸미려면 [펫] 탭에서 그 펫을 데려가요'
       : '전통시장을 지으면 장날에 펫 잡화점에서 꾸미기를 살 수 있어요') + '</p>';
     return html;
   }
@@ -1197,6 +1215,67 @@ window.LL = window.LL || {};
   }
 
   // ---------- 전통시장 창 (시장 구역의 4번째 타일) ----------
+  // ---------- 시청 창 ----------
+  //   [민원] 주민 만족도 막대 + 게시판 민원 (목표를 채우면 [해결])
+  //   [정책] 지금 임기 · 고른 정책. 새 임기면 카드 2~3장 중 하나 고르기
+  function renderHallSheet(state) {
+    const Hl = LL.CityHall, h = state.hall;
+    if (!h) { closeSheet(); return; }
+    if (sheet.tab !== 'petitions' && sheet.tab !== 'policy') sheet.tab = 'petitions';
+    const prog = h.petitions.map(function (p) { return Hl.progress(state, p); });
+    const key = 'hl|' + sheet.tab + '|' + compactNumbers + '|' + JSON.stringify(h) + '|' + prog.join(',') + '|' + Hl.rewardMoney(state);
+    if (key === sheetKey) return;
+    sheetKey = key;
+    els.sheetTitle.textContent = '시청';
+    els.sheetTabs.innerHTML = [['petitions', '민원'], ['policy', '정책']].map(function (t) {
+      const dot = t[0] === 'petitions' ? Hl.doneCount(state) > 0 : h.offer.length > 0;
+      return '<button type="button" role="tab" class="sheet-tab' + (sheet.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] +
+        '" aria-selected="' + (sheet.tab === t[0]) + '">' + t[1] + (dot ? '<span class="dot"></span>' : '') + '</button>';
+    }).join('');
+    let html = '';
+    if (sheet.tab === 'petitions') {
+      // 주민 만족도 막대
+      html += '<div class="rank-card hall-happy"><div class="rank-name">주민 만족도 ' + h.happy + '%</div>' +
+        '<div class="hall-bar"><i style="width:' + h.happy + '%"></i></div>' +
+        '<p class="hall-note">' + (h.happy >= 100 ? '모두가 행복해요! 본사 타워는 다음 업데이트(v2.0)에서 지어요'
+          : '민원 하나 해결 = +' + Hl.CFG.HAPPY_PER + '% · 100%가 되면 본사 타워를 지을 수 있어요 (v2.0)') + '</p></div>';
+      html += '<div class="sheet-section">민원 게시판 <small>' + h.petitions.length + '장 · 해결하면 💎' + Hl.CFG.REWARD_GEMS + ' · ' + fmt(Hl.rewardMoney(state)) + '</small></div>';
+      if (!h.petitions.length) html += '<p class="sheet-hint">지금은 들어온 민원이 없어요</p>';
+      h.petitions.forEach(function (p, i) {
+        const t = Hl.findPetition(p.id), done = prog[i] >= p.need;
+        const numText = p.id === 'earn' ? fmt(prog[i]) + ' / ' + fmt(p.need) : prog[i] + ' / ' + p.need + t.unit;
+        html += '<div class="mk-row hall-pet' + (done ? ' done' : '') + '"><canvas width="16" height="16" data-icon="' + (done ? 'hall' : 'note') + '"></canvas>' +
+          '<div class="mk-info"><b>' + escapeHtml(t.text) + '</b><span>' + escapeHtml(t.who) + ' · ' + numText + '</span>' +
+          '<div class="hall-bar small"><i style="width:' + Math.round(prog[i] / p.need * 100) + '%"></i></div></div>' +
+          (done ? '<button type="button" class="proj-btn" data-hall-solve="' + i + '">해결</button>' : '<em>진행 중</em>') + '</div>';
+      });
+      html += '<p class="sheet-hint">민원은 게시판에 붙은 뒤부터 세요 · 해결하면 새 민원이 붙어요</p>';
+    } else {
+      html += '<div class="zoo-head"><canvas width="16" height="16" data-icon="hall"></canvas><b>' + h.term + '대 시장</b>' +
+        '<span>임기 끝까지 ' + Math.max(1, h.termLeft) + '주</span></div>';
+      if (h.offer.length) {
+        html += '<div class="sheet-section">이번 임기 정책 고르기 <small>' + h.offer.length + '장 중 하나 · 이번 임기 내내 효과</small></div>';
+        h.offer.forEach(function (id) {
+          const pol = Hl.findPolicy(id);
+          html += '<div class="mk-row hall-card"><canvas width="16" height="16" data-icon="hall"></canvas>' +
+            '<div class="mk-info"><b>' + escapeHtml(pol.name) + '</b><span>' + escapeHtml(Hl.policyText(state, pol)) + '</span></div>' +
+            '<button type="button" class="proj-btn" data-hall-pick="' + id + '">고르기</button></div>';
+        });
+        html += '<p class="sheet-hint">고르기 전까지는 정책 효과가 없어요</p>';
+      } else {
+        const pol = Hl.findPolicy(h.policy);
+        html += '<div class="sheet-section">지금 정책</div>';
+        html += pol ? '<div class="mk-row hall-card on"><canvas width="16" height="16" data-icon="hall"></canvas>' +
+          '<div class="mk-info"><b>' + escapeHtml(pol.name) + '</b><span>' + escapeHtml(Hl.policyText(state, pol)) + '</span></div><em>시행 중</em></div>'
+          : '<p class="sheet-hint">고른 정책이 없어요</p>';
+        html += '<p class="sheet-hint">임기가 끝나면 새 정책 카드가 나와요 · 같은 정책은 두 임기 연달아 나오지 않아요</p>';
+      }
+      if (Hl.prBonus(state) > 0) html += '<p class="sheet-hint">홍보과 덕분에 정책 효과 +' + Math.round(Hl.prBonus(state) * 100) + '%</p>';
+    }
+    els.sheetBody.innerHTML = html;
+    drawSheetIcons();
+  }
+
   //   [장터] 가판대 3곳: 환전(💎 묶음) · 펫 잡화점(💎) · 마을 장식점(돈)
   //   [광장] 마을 장식 놓기 · 치우기 (펫 꾸미기 씌우기는 동물원 창 [꾸미기]로 옮김)
   function renderMarketSheet(state) {
@@ -1229,11 +1308,12 @@ window.LL = window.LL || {};
       // 펫 잡화점
       const petLeft = M.PET_DECOS.length - petN;
       html += '<div class="sheet-section">펫 잡화점 <small>💎로 사기 · 모은 꾸미기 ' + petN + '/' + M.PET_DECOS.length + '</small></div>';
+      html += '<p class="deco-notice">🎀 꾸미기는 모습만 바뀌어요. 펫 효과(능력치)는 그대로예요.</p>';
       if (!m.stock.pet.length) html += '<p class="sheet-hint">' + (petLeft ? '오늘 물건은 다 팔렸어요. 다음 장날에 와요' : '펫 꾸미기를 모두 모았어요! 완판 🎉') + '</p>';
       m.stock.pet.forEach(function (id) {
         const d = M.findPetDeco(id);
         html += '<div class="mk-row"><canvas width="16" height="16" data-icon="' + (state.pet ? 'pet_' + state.pet + '@' + id : 'deco_' + id) + '"></canvas>' +
-          '<div class="mk-info"><b>' + escapeHtml(d.name) + '</b><span>' + M.SLOT_NAMES[d.slot] + ' · 보기만 예뻐져요</span></div>' +
+          '<div class="mk-info"><b>' + escapeHtml(d.name) + '</b><span>' + M.SLOT_NAMES[d.slot] + '에 씌워요</span></div>' +
           '<button type="button" class="proj-btn" data-mk="pet" data-id="' + id + '"' + (state.gems >= d.gems ? '' : ' disabled') + '>💎 ' + d.gems + '</button></div>';
       });
       // 마을 장식점
@@ -1406,6 +1486,10 @@ window.LL = window.LL || {};
     const mk = !!m && (m.seenDay || 0) < m.days && !(sheet.kind === 'market');
     const mb = $('marketBtn');
     if (mb.hidden === mk) mb.hidden = !mk;
+    // 시청: 새 임기에 정책을 아직 안 골랐으면 "🏛 정책" 버튼
+    const hl = !!state.hall && state.hall.offer.length > 0 && sheet.kind !== 'hall';
+    const hb = $('hallBtn');
+    if (hb.hidden === hl) hb.hidden = !hl;
   }
   // 카드 창: 상황 한 줄 + 고를 것 2개 (각각 결과가 미리 보임)
   //   onChoose(번호)

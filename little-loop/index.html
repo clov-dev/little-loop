@@ -75,6 +75,7 @@
       <button type="button" class="event-btn" id="eventBtn" hidden>✉ 이벤트</button>
       <button type="button" class="event-btn emerg" id="emergBtn" hidden>🚑 응급 환자</button>
       <button type="button" class="event-btn market-day" id="marketBtn" hidden>🏮 장날</button>
+      <button type="button" class="event-btn hall-btn" id="hallBtn" hidden>🏛 정책</button>
     </div>
 
     <!-- "+10" 같은 떠오르는 숫자 -->
@@ -90,14 +91,15 @@
     </div>
     <!-- 구역 탭: 아이콘만, 보고 있는 구역만 이름이 같이 보임 (구역이 늘어도 한 줄에 들어가게) -->
     <div class="zone-tabs" id="zoneTabs" hidden>
-      <button type="button" data-zone="town" data-icon="town" aria-label="마을"><canvas width="16" height="16"></canvas><span>마을</span></button>
-      <button type="button" data-zone="office" data-icon="company" aria-label="오피스"><canvas width="16" height="16"></canvas><span>오피스</span></button>
-      <button type="button" data-zone="cafe" data-icon="cafe" aria-label="카페"><canvas width="16" height="16"></canvas><span>카페</span></button>
-      <button type="button" data-zone="hospital" data-icon="hospital" aria-label="병원"><canvas width="16" height="16"></canvas><span>병원</span></button>
-      <button type="button" data-zone="zoo" data-icon="zoo" aria-label="동물원"><canvas width="16" height="16"></canvas><span>동물원</span></button>
-      <button type="button" data-zone="apt" data-icon="apt" aria-label="아파트"><canvas width="16" height="16"></canvas><span>아파트</span></button>
-      <button type="button" data-zone="station" data-icon="station" aria-label="센트럴 역"><canvas width="16" height="16"></canvas><span>역</span></button>
-      <button type="button" data-zone="market" data-icon="market" aria-label="전통시장"><canvas width="16" height="16"></canvas><span>시장</span></button>
+      <button type="button" data-zone="town" data-icon="town" aria-label="마을" title="마을"><canvas width="16" height="16"></canvas><span>마을</span></button>
+      <button type="button" data-zone="office" data-icon="company" aria-label="오피스" title="오피스"><canvas width="16" height="16"></canvas><span>오피스</span></button>
+      <button type="button" data-zone="cafe" data-icon="cafe" aria-label="카페" title="카페"><canvas width="16" height="16"></canvas><span>카페</span></button>
+      <button type="button" data-zone="hospital" data-icon="hospital" aria-label="병원" title="병원"><canvas width="16" height="16"></canvas><span>병원</span></button>
+      <button type="button" data-zone="zoo" data-icon="zoo" aria-label="동물원" title="동물원"><canvas width="16" height="16"></canvas><span>동물원</span></button>
+      <button type="button" data-zone="apt" data-icon="apt" aria-label="아파트" title="아파트"><canvas width="16" height="16"></canvas><span>아파트</span></button>
+      <button type="button" data-zone="station" data-icon="station" aria-label="센트럴 역" title="센트럴 역"><canvas width="16" height="16"></canvas><span>역</span></button>
+      <button type="button" data-zone="market" data-icon="market" aria-label="전통시장" title="전통시장"><canvas width="16" height="16"></canvas><span>시장</span></button>
+      <button type="button" data-zone="hall" data-icon="hall" aria-label="시청" title="시청"><canvas width="16" height="16"></canvas><span>시청</span></button>
     </div>
   </div>
 
@@ -191,6 +193,7 @@
 <script src="js/apartment.js"></script>
 <script src="js/station.js"></script>
 <script src="js/market.js"></script>
+<script src="js/cityhall.js"></script>
 <script src="js/hospital.js"></script>
 <script src="js/save.js"></script>
 <script src="js/news.js"></script>

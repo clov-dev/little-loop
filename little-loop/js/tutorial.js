@@ -101,6 +101,12 @@ window.LL = window.LL || {};
       done: function (s) { return !!s.market; }
     },
     {
+      id: 'newHall', target: '#zoneTabs', below: true,
+      text: '🏛 시청을 지을 수 있어요! 임기마다 정책을 고르고, 주민 민원을 해결해 만족도를 올려요.',
+      when: function (s) { return LL.CityHall.unlocked(s) && !s.hall; },
+      done: function (s) { return !!s.hall; }
+    },
+    {
       id: 'rankLock', target: '#btn-projects',
       text: '층을 늘리려면 회사 등급이 필요해요. 프로젝트를 끝내 평판을 모으세요!',
       when: function (s) { const m = LL.Economy.getMainItem(s); return m.id === 'expand' && m.status === 'locked'; }

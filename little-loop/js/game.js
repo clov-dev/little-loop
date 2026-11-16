@@ -52,7 +52,7 @@ window.LL = window.LL || {};
   // 구매 항목별 효과음 (시설은 처음 열 때 'unlock', 레벨업은 'upgrade')
   function buySound(id) {
     if (id === 'hire' || id === 'nurse' || id === 'doctor') return 'hire';
-    if (id === 'expand' || id === 'ward' || id === 'hospOpen' || id === 'cafeOpen' || id === 'aptOpen' || id === 'aptFloor' || id === 'stOpen' || id === 'mkOpen') return 'expand';
+    if (id === 'expand' || id === 'ward' || id === 'hospOpen' || id === 'cafeOpen' || id === 'aptOpen' || id === 'aptFloor' || id === 'stOpen' || id === 'mkOpen' || id === 'hlOpen') return 'expand';
     if (id === 'aptUnit') return 'hire';
     if (E.FACILITIES[id]) return E.facilityLevel(state, id) === 1 ? 'unlock' : 'upgrade';
     return 'upgrade';
@@ -76,6 +76,7 @@ window.LL = window.LL || {};
       openSheet: function (kind) {
         Sound.play('click');
         if (kind === 'company' && zone === 'market' && state.market) { state.market.seenDay = state.market.days; UI.openSheet('market', state); }
+        else if (kind === 'company' && zone === 'hall' && state.hall) UI.openSheet('hall', state, state.hall.offer.length ? 'policy' : 'petitions');
         else if (kind === 'company') UI.openSheet('company', state, zone === 'hospital' && state.hospital ? 'hospital' : 'company');
         // 마을·동물원에서 업그레이드: 어느 구역 것을 볼지 고르고, 그 구역으로 이동
         else if (kind === 'upgrades' && E.SHOP_ZONES.indexOf(zone) < 0) {
@@ -90,6 +91,9 @@ window.LL = window.LL || {};
       abandonProject: abandonProject,
       openEvent: openEvent,
       openMarket: openMarket,
+      openHall: openHall,
+      hallPick: hallPick,
+      hallSolve: hallSolve,
       pull: doPull,
       // tab: 'deco'를 주면 [꾸미기] 탭으로 엶 (시장 창의 "펫 꾸미기는 동물원에서" 버튼)
       openZoo: function (tab) {
@@ -114,7 +118,7 @@ window.LL = window.LL || {};
         if (!id) return;
         // 광장: 시장 창 [광장]을 엶 (장식 놓기 · 치우기)
         if (id === 'plaza') { if (state.market) { Sound.play('click'); UI.openSheet('market', state, 'deco'); } return; }
-        if (id === 'office' || (id === 'hospital' && state.hospital) || (id === 'zoo' && LL.Zoo.unlocked(state)) || (id === 'cafe' && state.cafe) || (id === 'apt' && LL.Apartment.unlocked(state)) || (id === 'station' && LL.Station.unlocked(state)) || (id === 'market' && LL.Market.unlocked(state))) {
+        if (id === 'office' || (id === 'hospital' && state.hospital) || (id === 'zoo' && LL.Zoo.unlocked(state)) || (id === 'cafe' && state.cafe) || (id === 'apt' && LL.Apartment.unlocked(state)) || (id === 'station' && LL.Station.unlocked(state)) || (id === 'market' && LL.Market.unlocked(state)) || (id === 'hall' && LL.CityHall.unlocked(state))) {
           zone = id; Office.clearParticles(); Sound.play('click'); return;
         }
         // 카페: 열 수 있으면 업그레이드 창의 카페 탭으로 (개업 버튼)
@@ -126,6 +130,7 @@ window.LL = window.LL || {};
         else if (id === 'apt') UI.toast('병원을 ' + LL.Apartment.CFG.UNLOCK_WARDS + '병동까지 키우면 아파트를 지을 수 있어요', 'error');
         else if (id === 'station') UI.toast('병원을 ' + LL.Station.CFG.UNLOCK_WARDS + '병동까지 키우면 역을 지을 수 있어요', 'error');
         else if (id === 'market') UI.toast('병원을 ' + LL.Market.CFG.UNLOCK_WARDS + '병동까지 키우면 전통시장을 지을 수 있어요', 'error');
+        else if (id === 'hall') UI.toast('시장 "가판대 확장"을 Lv.' + LL.CityHall.CFG.UNLOCK_STALLS + '까지 올리면 시청을 지을 수 있어요', 'error');
         else UI.toast('🚧 다음 구역을 준비하고 있어요!', 'error');
       },
       equipPet: function (id) {
@@ -165,7 +170,7 @@ window.LL = window.LL || {};
         if (res.ok) saveNow();
       },
       changeZone: function (z) {
-        if (z === zone || (z === 'hospital' && !state.hospital) || (z === 'zoo' && !LL.Zoo.unlocked(state)) || (z === 'cafe' && !LL.Cafe.unlocked(state)) || (z === 'apt' && !LL.Apartment.unlocked(state)) || (z === 'station' && !LL.Station.unlocked(state)) || (z === 'market' && !LL.Market.unlocked(state))) return;
+        if (z === zone || (z === 'hospital' && !state.hospital) || (z === 'zoo' && !LL.Zoo.unlocked(state)) || (z === 'cafe' && !LL.Cafe.unlocked(state)) || (z === 'apt' && !LL.Apartment.unlocked(state)) || (z === 'station' && !LL.Station.unlocked(state)) || (z === 'market' && !LL.Market.unlocked(state)) || (z === 'hall' && !LL.CityHall.unlocked(state))) return;
         // 카페는 열 수 있지만 아직 개업 전이면 업그레이드 창의 카페 탭을 엶
         if (z === 'cafe' && !state.cafe) { Sound.play('click'); UI.openSheet('upgrades', state, 'cafe'); return; }
         if (z === 'town') zoneBeforeMap = zone;
@@ -270,6 +275,7 @@ window.LL = window.LL || {};
     const now = Date.now();
     TabLock.claim();
     Company.ensureOffers(state); // 처음이면 의뢰 2개 준비
+    LL.CityHall.repair(state);   // 시청: 빠진 정책 카드 · 민원 채우기
     // 저장 데이터가 있으면 마지막 저장 이후 시간을 오프라인 보상으로 계산
     if (hasSave) {
       const off = E.calcOffline(state, now - state.lastSaved);
@@ -351,6 +357,7 @@ window.LL = window.LL || {};
     const rushMult = LL.Station.CFG.RUSH_MULT;
     if (train.rush > 0) amount += Math.round(amount / cycles * train.rush * (rushMult - 1));
     if (train.trains > 0) {
+      state.stats.trains = (state.stats.trains || 0) + train.trains; // 시청 민원 "기차 맞이"용
       UI.toast('🚆 기차 도착! 러시아워 ' + LL.Station.rushWeeks(state) + '주 동안 수익 ×' + rushMult +
         (train.gems ? ' · 관광객이 💎 ' + train.gems + '개를 줬어요' : ''), 'ok');
       Sound.play('reward', 'auto');
@@ -361,6 +368,12 @@ window.LL = window.LL || {};
       UI.toast('🏮 장이 섰어요! 시장 가판대 물건이 바뀌었어요', 'ok');
       Sound.play('reward', 'auto');
       if (zone === 'market') Office.celebrateMarket();
+    }
+    // 시청: 임기가 끝나면 새 임기 · 새 정책 카드 (켜 둔 동안만)
+    if (LL.CityHall.payCycles(state, cycles)) {
+      UI.toast('🏛 ' + state.hall.term + '대 시장 임기 시작! 새 정책을 골라 주세요 (오른쪽 위)', 'ok');
+      Sound.play('event', 'alert');
+      markTabTitle('🏛 새 임기!');
     }
     Company.earn(state, amount);
     state.monthStats.revenue += amount;
@@ -565,6 +578,7 @@ window.LL = window.LL || {};
     if (zone === 'apt' && !LL.Apartment.unlocked(state)) zone = 'office';
     if (zone === 'station' && !LL.Station.unlocked(state)) zone = 'office';
     if (zone === 'market' && !LL.Market.unlocked(state)) zone = 'office';
+    if (zone === 'hall' && !LL.CityHall.unlocked(state)) zone = 'office';
     UI.setTileZone(zone);
     if (zone === 'town') Office.renderTown(state, now, dt);
     else if (zone === 'zoo') Office.renderZoo(state, now, dt);
@@ -572,6 +586,7 @@ window.LL = window.LL || {};
     else if (zone === 'apt') Office.renderApt(state, now, dt);
     else if (zone === 'station') Office.renderStation(state, now, dt);
     else if (zone === 'market') Office.renderMarket(state, now, dt);
+    else if (zone === 'hall') Office.renderHall(state, now, dt);
     else if (zone === 'hospital') Office.renderHospital(state, now, dt, viewWard);
     else Office.render(state, now, dt, viewFloor);
     Office.drawPet(state, zone, now, dt); // 데리고 다니는 펫이 돌아다님
@@ -610,6 +625,8 @@ window.LL = window.LL || {};
     if (!res.ok) { UI.toast(res.message, 'error'); Sound.play('error'); return; }
     UI.toast(res.message, 'ok');
     Sound.play(buySound(id));
+    state.stats.buys = (state.stats.buys || 0) + 1; // 시청 민원 "업그레이드 사기"용
+    if (state.hall) LL.CityHall.fillBoard(state); // 더 살 게 없어져 못 깨는 민원이 생기면 바꿔 줌
     // 병원 구매: 병원 화면으로 가서 바뀐 병동을 보여 줌
     if (HOSPITAL_IDS[id]) {
       const h = state.hospital;
@@ -618,6 +635,15 @@ window.LL = window.LL || {};
       else if (id === 'nurse') viewWard = Math.floor((h.nurses - 1) / 5);
       Office.celebrateHospital(id, state, viewWard);
       saveNow();
+      return;
+    }
+    // 시청 구매: 시청 화면으로 가서 반짝임. 처음 지으면 바로 정책 고르기 창
+    if (LL.CityHall.BUY_IDS[id]) {
+      zone = 'hall';
+      Office.clearParticles();
+      Office.celebrateHall();
+      saveNow();
+      if (id === 'hlOpen') UI.openSheet('hall', state, 'policy');
       return;
     }
     // 시장 구매: 시장 화면으로 가서 반짝임
@@ -677,7 +703,7 @@ window.LL = window.LL || {};
 
   // ▲▼ 버튼으로 층 이동
   function changeFloor(delta) {
-    if (zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station' || zone === 'market') return;
+    if (zone === 'zoo' || zone === 'town' || zone === 'cafe' || zone === 'apt' || zone === 'station' || zone === 'market' || zone === 'hall') return;
     if (zone === 'hospital') {
       const nw = Math.max(0, Math.min((state.hospital ? state.hospital.wards : 1) - 1, viewWard + delta));
       if (nw !== viewWard) Sound.play('click');
@@ -758,6 +784,48 @@ window.LL = window.LL || {};
     saveNow();
   }
 
+  // ---------- 시청 ----------
+  // 위쪽 "🏛 정책" 버튼: 시청으로 가서 정책 고르기 창
+  function openHall() {
+    if (!running || !state.hall) return;
+    Sound.play('click');
+    zone = 'hall';
+    Office.clearParticles();
+    UI.openSheet('hall', state, 'policy');
+  }
+  // 정책 카드 고르기
+  function hallPick(id) {
+    if (!running) return;
+    const res = LL.CityHall.choosePolicy(state, id);
+    UI.toast(res.message, res.ok ? 'ok' : 'error');
+    Sound.play(res.ok ? 'unlock' : 'error');
+    if (!res.ok) return;
+    Office.celebrateHall();
+    saveNow();
+  }
+  // 민원 [해결]: 💎 · 돈 · 만족도
+  function hallSolve(index) {
+    if (!running) return;
+    const res = LL.CityHall.solve(state, index);
+    if (!res.ok) { UI.toast(res.message, 'error'); Sound.play('error'); return; }
+    UI.toast(res.message + ' · 💎+' + res.gems + ' · +' + UI.fmt(res.money), 'ok');
+    UI.floatText('😊 +' + UI.fmt(res.money), true);
+    UI.bumpMoney();
+    Sound.play('reward');
+    Office.celebrateHall();
+    if (res.full) {
+      Sound.play('expand');
+      modalQueue.push(function () {
+        UI.showModal({
+          title: '주민 만족도 100%! 🎉',
+          html: '<p>마을 사람들이 모두 행복해졌어요.</p><p class="muted">마지막 칸 <b>본사 타워</b>는 다음 업데이트(v2.0)에서 지을 수 있어요.<br>민원은 계속 들어오고, 해결하면 💎와 돈을 받아요.</p>',
+          buttons: [{ label: '좋아요', cls: 'primary' }]
+        });
+      });
+    }
+    saveNow();
+  }
+
   // ---------- 동물원 뽑기 ----------
   function doPull(how) {
     if (!running) return;
@@ -815,6 +883,7 @@ window.LL = window.LL || {};
         { label: '돈 +10만', onClick: function () { if (!running) return; state.money += 100000; UI.bumpMoney(); saveNow(); } },
         { label: '평판 +50', onClick: function () { if (!running) return; handleCompanyEvents(devAddRep(50)); } },
         { label: '10주 지나가기', onClick: function () { if (!running) return; handleCompanyEvents(Company.tick(state, 10)); } },
+        { label: '시청 임기 바로 넘기기', onClick: function () { if (!running || !state.hall) return; state.hall.termLeft = 1; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
         { label: '이벤트 카드 바로 받기', onClick: function () { if (!running) return; state.event = null; state.nextEventIn = 1; handleCompanyEvents(Company.tick(state, 1)); } },
         { label: '다음 수익 바로 받기', onClick: function () { if (!running) return; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
         { label: '만렙 만들기 (모든 구역 · 건물 전부 최대)', onClick: devMaxOut },
@@ -890,6 +959,11 @@ window.LL = window.LL || {};
     if (!state.market) Mk.build(state);
     Object.assign(state.market, { stalls: Mk.CFG.MAX_LEVEL, exchange: Mk.CFG.MAX_LEVEL, banner: Mk.CFG.MAX_LEVEL });
     Mk.openDay(state);
+    // 시청 (업그레이드 최대. 정책·민원은 그대로 시험할 수 있게)
+    const Hc = LL.CityHall;
+    if (!state.hall) Hc.build(state);
+    Object.assign(state.hall, { window: Hc.CFG.MAX.window, pr: Hc.CFG.MAX.pr, council: Hc.CFG.MAX.council });
+    Hc.repair(state);
     // 동물원 · 돈 · 보석
     LL.Zoo.PET_IDS.forEach(function (id) { state.pets[id] = LL.Zoo.CFG.MAX_LEVEL; });
     if (!state.pet) state.pet = LL.Zoo.PET_IDS[0];

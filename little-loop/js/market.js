@@ -89,7 +89,8 @@ window.LL = window.LL || {};
   // ---------- 효과 ----------
   function dayWeeks(s) { return CFG.DAY_WEEKS[level(s, 'banner')]; }
   function showCount(s) { return CFG.SHOW[level(s, 'stalls')]; }
-  function exPacks(s) { return CFG.EX_PACKS[level(s, 'exchange')]; }
+  // 장날 💎 묶음 수 = 환전소 + 시청 정책 "상권 활성화"
+  function exPacks(s) { return CFG.EX_PACKS[level(s, 'exchange')] + (LL.CityHall ? LL.CityHall.bonus(s, 'exPack') : 0); }
   function upgradeText(key, lv) {
     if (key === 'stalls') return '꾸미기 진열 ' + CFG.SHOW[lv] + '개씩';
     if (key === 'exchange') return '💎 묶음 ' + CFG.EX_PACKS[lv] + '개씩';

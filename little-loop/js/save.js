@@ -66,6 +66,7 @@ window.LL = window.LL || {};
       apt: s.apt,
       station: s.station,
       market: s.market,
+      hall: s.hall,
       petDeco: s.petDeco,
       townDeco: s.townDeco,
       townDecoOff: s.townDecoOff,
@@ -144,7 +145,11 @@ window.LL = window.LL || {};
       hired: Math.max(0, Math.floor(num(st.hired, 0))),
       failed: Math.max(0, Math.floor(num(st.failed, 0))),
       crits: Math.max(0, Math.floor(num(st.crits, 0))),
-      events: Math.max(0, Math.floor(num(st.events, 0)))
+      events: Math.max(0, Math.floor(num(st.events, 0))),
+      // 시청 민원용 횟수 (v1.5): 기차 맞이 · 월세 받은 날 · 구매
+      trains: Math.max(0, Math.floor(num(st.trains, 0))),
+      rents: Math.max(0, Math.floor(num(st.rents, 0))),
+      buys: Math.max(0, Math.floor(num(st.buys, 0)))
     };
     // 이벤트 카드: 없는 이벤트 이름이면 버림
     const ev = raw.event;
@@ -237,6 +242,24 @@ window.LL = window.LL || {};
         nextDayIn: cl3(mr.nextDayIn, 0, 60, 0), days: cl3(mr.days, 0, 1e9, 0), bought: cl3(mr.bought, 0, 1e9, 0), seenDay: cl3(mr.seenDay, 0, 1e9, 0),
         stock: { ex: cl3(st0.ex, 0, 3, 0), pet: ids(st0.pet, M.findPetDeco), town: ids(st0.town, M.findTownDeco) } };
     } else s.market = null;
+    // 시청: 업그레이드 0~최대, 임기 · 정책은 아는 카드만, 민원은 아는 종류만 (없으면 아직 안 지은 것)
+    const hl = raw.hall;
+    if (hl && typeof hl === 'object' && LL.CityHall) {
+      const Hc = LL.CityHall, HC = Hc.CFG;
+      const cl4 = function (v, lo, hi, d) { return Math.max(lo, Math.min(hi, Math.floor(num(v, d)))); };
+      const pol = function (id) { return typeof id === 'string' && Hc.findPolicy(id) ? id : ''; };
+      s.hall = {
+        window: cl4(hl.window, 0, HC.MAX.window, 0), pr: cl4(hl.pr, 0, HC.MAX.pr, 0), council: cl4(hl.council, 0, HC.MAX.council, 0),
+        term: cl4(hl.term, 1, 1e6, 1), termLeft: cl4(hl.termLeft, 0, HC.TERM_WEEKS, HC.TERM_WEEKS),
+        policy: pol(hl.policy), lastPolicy: pol(hl.lastPolicy),
+        offer: Array.isArray(hl.offer) ? hl.offer.filter(function (id) { return !!pol(id); }).slice(0, 3) : [],
+        happy: cl4(hl.happy, 0, 100, 0), solved: cl4(hl.solved, 0, 1e6, 0),
+        petitions: (Array.isArray(hl.petitions) ? hl.petitions : []).filter(function (p) {
+          return p && typeof p.id === 'string' && Hc.findPetition(p.id);
+        }).slice(0, 5).map(function (p) { return { id: p.id, need: Math.max(1, num(p.need, 1)), base: Math.max(0, num(p.base, 0)) }; })
+      };
+      // 게시판 빈자리 · 빠진 정책 카드는 게임을 시작할 때 LL.CityHall.repair가 채움
+    } else s.hall = null;
     // 펫 꾸미기 · 마을 장식 (아는 id만)
     s.petDeco = { owned: {}, worn: {} };
     s.townDeco = {};

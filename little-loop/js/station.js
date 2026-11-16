@@ -45,7 +45,8 @@ window.LL = window.LL || {};
 
   // ---------- 효과 ----------
   function trainEvery(s) { return CFG.TRAIN_EVERY - level(s, 'lines'); }
-  function rushWeeks(s) { return CFG.RUSH_WEEKS + [0, 0, 1, 1, 2, 3][level(s, 'platform')]; }
+  // 러시아워 길이 = 기본 + 플랫폼 + 시청 정책 "관광 진흥"
+  function rushWeeks(s) { return CFG.RUSH_WEEKS + [0, 0, 1, 1, 2, 3][level(s, 'platform')] + (LL.CityHall ? LL.CityHall.bonus(s, 'rush') : 0); }
   function gemChance(s) { return CFG.GEM_BASE + CFG.GEM_PER_LV * level(s, 'tour'); }
   function rushActive(s) { return !!s.station && s.station.rushLeft > 0; }
   // 평균으로 수익이 몇 % 늘어나는지 (켜 둔 동안, 추천·설명용)

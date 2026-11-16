@@ -67,7 +67,8 @@ window.LL = window.LL || {};
     return need.join(' · ') + ' 필요';
   }
   function moneyFor(s, c) {
-    return Math.round(E.hospitalIncome(s) * LEVELS[c.level].money / 10) * 10;
+    const policy = 1 + (LL.CityHall ? LL.CityHall.bonus(s, 'emerg') : 0); // 시청 정책 "의료 지원"
+    return Math.round(E.hospitalIncome(s) * LEVELS[c.level].money * policy / 10) * 10;
   }
 
   // 무게를 확률로 고르고, 그 무게의 환자 중 하나

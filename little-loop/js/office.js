@@ -2416,9 +2416,182 @@ window.LL = window.LL || {};
   }
 
   // ==========================================================
+  //  시청 (v1.5): 기둥이 있는 흰 돌 건물 · 깃발 · 민원 게시판 · 정책 현수막
+  //    게시판 쪽지 = 민원 (해결할 수 있는 쪽지는 노랗게 반짝)
+  //    현수막 = 지금 고른 정책 색 (안 골랐으면 "?" 팻말이 깜빡)
+  //    홍보과 Lv.1+ : 기둥에 세로 현수막 / 시의회 Lv.1 : 양쪽 날개 지붕에 깃발 줄
+  // ==========================================================
+  const HALL_STONE = '#efe6d2', HALL_STONE_DARK = '#d4c6a6', HALL_ROOF = '#7a8fb5', HALL_ROOF_DARK = '#5d729a';
+  // 정책마다 현수막 색 [바탕, 무늬]
+  const POLICY_COLORS = {
+    tour: ['#4f8783', '#fbe08a'], medical: ['#e8705f', '#fffaf0'], shops: ['#c0573e', '#f2c14e'],
+    housing: ['#d9a066', '#fffaf0'], startup: ['#5c84b1', '#fbe08a'], culture: ['#a26bb5', '#fbe08a'],
+    commute: ['#7e8b3d', '#fffaf0'], green: ['#6f9a45', '#d8f0b0']
+  };
+  // 마을 깃발 (초록 바탕에 노란 동그라미). wave = 0 · 1 펄럭임
+  function hallFlag(x, y, wave) {
+    r(x, y, 1, 14, P.ol);
+    r(x + 1, y + wave, 10, 7, P.ol); r(x + 2, y + 1 + wave, 8, 5, P.leaf);
+    r(x + 9, y + 1 + (1 - wave), 1, 5, P.leafDark);
+    r(x + 4, y + 2 + wave, 3, 3, P.yellow); r(x + 5, y + 2 + wave, 1, 1, P.yellowLight);
+  }
+  // 작은 삼각 깃발 줄 (x0 ~ x1)
+  function bunting(x0, x1, y) {
+    for (let x = x0; x < x1; x++) r(x, y, 1, 1, P.ol);
+    for (let k = 0, x = x0 + 1; x + 4 < x1; x += 6, k++) {
+      const c = [P.red, P.yellow, P.blue, P.leaf][k % 4];
+      r(x, y + 1, 4, 1, c); r(x + 1, y + 2, 2, 1, c); r(x + 1, y + 3, 1, 1, c);
+    }
+  }
+  // 게시판 쪽지 하나 (done = 해결할 수 있음 → 노란 쪽지 + 반짝)
+  function hallNote(x, y, k, done, now) {
+    const tilt = k % 2;
+    r(x, y + tilt, 8, 9, P.ol);
+    r(x + 1, y + 1 + tilt, 6, 7, done ? P.yellowLight : [P.paper, '#e3f0f0', '#f6dcd2'][k % 3]);
+    r(x + 2, y + 3 + tilt, 4, 1, P.grayDark); r(x + 2, y + 5 + tilt, 3, 1, P.grayDark);
+    r(x + 3, y + tilt, 2, 2, done ? P.red : P.blue); // 압정
+    if (done && Math.floor(now / 350 + k) % 2) { r(x + 8, y - 1, 1, 1, P.paper); r(x - 1, y + 9, 1, 1, P.yellowLight); }
+  }
+  function renderHall(state, now, dt) {
+    if (!ctx) return;
+    const Hl = LL.CityHall, h = state.hall;
+    // 하늘 · 구름 · 먼 도시
+    drawSky(100);
+    drawCloud(driftX(now, 170, 10), 6, true);
+    drawCloud(driftX(now, 250, 110), 18, false);
+    drawSkyline(100, 3);
+    drawTree(8, 112, 8, false); drawTree(172, 112, 8, true);
+    // 광장 바닥 (넓은 돌판)
+    r(0, 100, W, H - 100, '#e3dac6');
+    for (let y = 104, row = 0; y < H; y += 10, row++) {
+      r(0, y + 9, W, 1, '#cfc4ab');
+      for (let x = (row % 2) * 12 - 6; x < W; x += 24) { r(x, y, 1, 9, '#cfc4ab'); if ((x + row) % 3 === 0) r(x + 3, y + 2, 14, 5, '#ebe3d2'); }
+    }
+    ctx.globalAlpha = 0.14; r(0, 100, W, 3, P.dark); ctx.globalAlpha = 1;
+    // 짓기 전: 빈 광장만
+    if (!h) { drawParticles(dt); return; }
+    const wave = Math.floor(now / 400) % 2;
+    // 양쪽 날개 (낮은 건물, 창문에 불)
+    [[16, 26], [138, 26]].forEach(function (wg, side) {
+      const x = wg[0], w = wg[1];
+      r(x - 1, 63, w + 2, 50, P.ol); r(x, 64, w, 49, HALL_STONE); r(x, 64, w, 3, HALL_STONE_DARK);
+      r(x - 2, 60, w + 4, 5, P.ol); r(x - 1, 61, w + 2, 3, HALL_ROOF); r(x - 1, 63, w + 2, 1, HALL_ROOF_DARK);
+      for (let row = 0; row < 3; row++) for (let c = 0; c < 2; c++) {
+        const wx = x + 4 + c * 11, wy = 70 + row * 13, lit = (row * 2 + c + side + Math.floor(now / 1800)) % 4 !== 0;
+        r(wx, wy, 7, 9, P.ol); r(wx + 1, wy + 1, 5, 7, lit ? P.yellowLight : P.skyLight); r(wx + 3, wy + 1, 1, 7, P.ol);
+      }
+      ctx.globalAlpha = side ? 0.12 : 0.25; r(side ? x + w - 3 : x, 64, 3, 49, side ? P.dark : P.paper); ctx.globalAlpha = 1;
+      // 시의회: 날개 지붕에 깃발 줄
+      if (Hl.level(state, 'council') > 0) bunting(x - 1, x + w + 1, 56);
+    });
+    // 본관: 지붕(삼각) · 간판 띠 · 기둥 · 문
+    const bx = 44, bw = 92;
+    // 삼각 지붕 (한 줄씩 좁아짐)
+    for (let k = 0; k < 9; k++) {
+      const inset = k * 5, y = 44 - k * 2;
+      r(bx - 3 + inset, y, bw + 6 - inset * 2, 2, P.ol);
+      if (bw + 4 - inset * 2 > 0) r(bx - 2 + inset, y + 1, bw + 4 - inset * 2, 1, k % 2 ? HALL_STONE : HALL_STONE_DARK);
+    }
+    disc(90, 37, 4, P.ol); disc(90, 37, 3, P.yellow); r(89, 35, 2, 2, P.yellowLight); // 지붕 가운데 문장
+    hallFlag(90, 12, wave);                                                              // 꼭대기 깃발
+    // 간판 띠
+    r(bx - 3, 46, bw + 6, 8, P.ol); r(bx - 2, 47, bw + 4, 6, HALL_ROOF); r(bx - 2, 47, bw + 4, 1, '#9fb2d4');
+    r(76, 48, 28, 4, P.cream); r(78, 49, 24, 2, HALL_ROOF_DARK);
+    // 벽 (기둥 뒤)
+    r(bx, 54, bw, 56, '#e6dcc4');
+    ctx.globalAlpha = 0.18; r(bx, 54, bw, 4, P.dark); ctx.globalAlpha = 1;
+    // 문 (가운데 아치) · 창 (기둥 사이 위쪽)
+    r(83, 82, 14, 28, P.ol); r(85, 80, 10, 2, P.ol); r(84, 83, 12, 27, P.woodDark); r(84, 83, 12, 3, '#bcdbe7');
+    r(90, 86, 1, 24, P.ol); r(87, 96, 1, 2, P.yellow); r(92, 96, 1, 2, P.yellow);
+    [52, 66, 108, 122].forEach(function (wx) { r(wx, 64, 8, 12, P.ol); r(wx + 1, 65, 6, 10, P.skyLight); r(wx + 1, 70, 6, 1, P.ol); r(wx + 1, 65, 2, 2, P.paper); });
+    // 기둥 6개 (머리 · 몸통 줄무늬 · 받침)
+    const pr = Hl.level(state, 'pr');
+    [46, 60, 74, 100, 114, 128].forEach(function (cx, k) {
+      r(cx - 1, 55, 9, 3, P.ol); r(cx, 56, 7, 1, HALL_STONE);
+      r(cx, 58, 7, 50, P.ol); r(cx + 1, 58, 5, 50, HALL_STONE); r(cx + 1, 58, 1, 50, P.paper); r(cx + 4, 58, 1, 50, HALL_STONE_DARK);
+      r(cx - 1, 106, 9, 3, P.ol); r(cx, 107, 7, 1, HALL_STONE_DARK);
+      // 홍보과: 기둥마다 세로 현수막 (Lv.2면 모든 기둥, Lv.1이면 가운데 둘)
+      if (pr > 0 && (pr > 1 || k === 2 || k === 3)) {
+        const c = [P.red, P.yellow][k % 2];
+        r(cx + 1, 62, 5, 18, P.ol); r(cx + 2, 63, 3, 15, c); r(cx + 2, 78, 1, 2, c); r(cx + 4, 78, 1, 2, c);
+        r(cx + 3, 66, 1, 8, P.paper);
+      }
+    });
+    // 계단 3단
+    [[40, 110, 100], [34, 114, 112], [28, 118, 124]].forEach(function (st) {
+      r(st[0], st[1], st[2], 4, P.ol); r(st[0] + 1, st[1], st[2] - 2, 3, HALL_STONE); r(st[0] + 1, st[1], st[2] - 2, 1, P.paper);
+    });
+    // 민원 게시판 (왼쪽 앞): 쪽지 = 민원
+    const bdx = 6, bdy = 128;
+    r(bdx + 3, bdy + 22, 2, 16, P.woodDark); r(bdx + 33, bdy + 22, 2, 16, P.woodDark);
+    r(bdx, bdy, 38, 24, P.ol); r(bdx + 1, bdy + 1, 36, 22, P.wood); r(bdx + 2, bdy + 2, 34, 20, '#c9a06a');
+    r(bdx - 1, bdy - 3, 40, 4, P.ol); r(bdx, bdy - 2, 38, 2, HALL_ROOF);
+    h.petitions.forEach(function (p, k) {
+      hallNote(bdx + 3 + (k % 4) * 8, bdy + 3 + Math.floor(k / 4) * 10, k, Hl.isDone(state, p), now);
+    });
+    // 게시판을 보는 주민
+    miniPerson(bdx + 40, bdy + 20, STAFF[4], 0, -1);
+    // 정책 현수막 (오른쪽 앞): 고른 정책 색. 고르는 중이면 "?" 팻말이 깜빡
+    const px = 140, py = 124;
+    r(px + 2, py, 2, 40, P.woodDark); r(px + 30, py, 2, 40, P.woodDark);
+    r(px, py - 2, 36, 3, P.ol);
+    const col = POLICY_COLORS[h.policy];
+    if (col) {
+      r(px + 4, py + 2, 26, 26, P.ol); r(px + 5, py + 3, 24, 24, col[0]);
+      r(px + 7, py + 6, 20, 2, col[1]); r(px + 7, py + 22, 20, 2, col[1]);
+      disc(px + 17, py + 15, 4, col[1]); disc(px + 17, py + 15, 2, col[0]);
+      for (let k = 0; k < 4; k++) r(px + 6 + k * 6, py + 28, 3, 2, col[0]);
+    } else {
+      r(px + 4, py + 2, 26, 26, P.ol); r(px + 5, py + 3, 24, 24, P.paper);
+      if (Math.floor(now / 500) % 2) {
+        r(px + 13, py + 7, 8, 2, P.red); r(px + 19, py + 9, 2, 4, P.red); r(px + 16, py + 13, 3, 2, P.red); r(px + 16, py + 15, 2, 3, P.red); r(px + 16, py + 20, 2, 2, P.red);
+      }
+    }
+    // 꽃밭 (계단 양옆)
+    drawBush(46, 134, 16); drawBush(118, 134, 16);
+    [[49, 128, P.red], [55, 129, P.yellow], [121, 128, '#e79ab0'], [128, 129, P.yellow]].forEach(function (f) { r(f[0], f[1], 2, 2, f[2]); });
+    // 광장을 오가는 주민 (뒷줄부터)
+    [0, 2, 1, 5].forEach(function (k, n) {
+      const sp = STAFF[k], span = W + 20, sx = ((now / (70 + n * 15)) + n * 47) % span;
+      const x = Math.round(n % 2 ? span - sx - 10 : sx - 10), y = 150 + (n % 2) * 16;
+      miniPerson(x, y, sp, Math.floor(now / 210 + n) % 2, n % 2 ? -1 : 1);
+    });
+    drawParticles(dt);
+  }
+  function celebrateHall() { sparkleAt(90, 80, 26); }
+  // 마을 지도의 시청: 작은 돌 건물(삼각 지붕 · 기둥 4개) · 깃발 · 계단 · 앞마당
+  function drawTownHall(l, state, now) {
+    const x = l.x, y = l.y, w = l.w, b = y + l.h;
+    r(x, y, w, l.h, '#e3dac6');
+    for (let yy = y + 40; yy < b; yy += 6) r(x, yy, w, 1, '#cfc4ab');
+    drawTree(x + 4, y + 44, 4, false); drawTree(x + w - 4, y + 44, 4, true);
+    // 지붕 (한 줄씩 좁아짐)
+    for (let k = 0; k < 5; k++) {
+      const inset = k * 4, yy = y + 16 - k * 2;
+      r(x + 6 + inset, yy, w - 12 - inset * 2, 2, P.ol);
+      r(x + 7 + inset, yy + 1, w - 14 - inset * 2, 1, k % 2 ? HALL_STONE : HALL_STONE_DARK);
+    }
+    hallFlag(x + 26, y - 2, Math.floor(now / 400) % 2);
+    r(x + 6, y + 18, w - 12, 4, P.ol); r(x + 7, y + 19, w - 14, 2, HALL_ROOF);
+    // 벽 · 기둥 4개 · 문
+    r(x + 9, y + 22, w - 18, 17, '#e6dcc4');
+    [x + 10, x + 18, x + 30, x + 38].forEach(function (cx) { r(cx, y + 22, 4, 17, P.ol); r(cx + 1, y + 22, 2, 17, HALL_STONE); });
+    r(x + 23, y + 28, 6, 11, P.ol); r(x + 24, y + 29, 4, 10, P.woodDark);
+    // 계단
+    r(x + 7, y + 39, w - 14, 3, P.ol); r(x + 8, y + 39, w - 16, 2, HALL_STONE);
+    r(x + 4, y + 42, w - 8, 3, P.ol); r(x + 5, y + 42, w - 10, 2, HALL_STONE);
+    // 해결할 민원이 있으면 앞마당 게시판 쪽지가 반짝
+    r(x + 3, y + 48, 14, 9, P.ol); r(x + 4, y + 49, 12, 7, '#c9a06a');
+    const done = LL.CityHall.doneCount(state);
+    for (let k = 0; k < Math.min(3, state.hall.petitions.length); k++) r(x + 5 + k * 4, y + 50, 3, 4, k < done && Math.floor(now / 350) % 2 ? P.yellowLight : P.paper);
+    r(x + 9, y + 57, 2, 3, P.woodDark);
+    miniPerson(x + 36, y + 44, STAFF[1], Math.floor(now / 300) % 2, 0);
+  }
+
+  // ==========================================================
   //  마을 지도: 3칸 폭, 줄이 늘어나면 아래로 자람 (위아래로 밀어서 봄)
   //    1줄: 오피스 · 카페 · 병원 / 2줄: 동물원 · 아파트 · 역
-  //    3줄 (역을 지으면 열림): 전통시장 · 준비 중(다음 구역 자리) · 빈 땅
+  //    3줄 (역을 지으면 열림): 전통시장 · 시청 · 빈 땅(본사 타워 자리, 시청을 지으면 공사장)
   //    시장을 지으면 맨 아래에 광장 (마을 장식이 놓임)
   //  건물을 누르면 그 구역으로 들어가요 (누른 위치는 townHit으로 확인)
   //  구역을 더 넣을 때: 여기 한 줄 + 아래 renderTown에 그림 + townRows 조건
@@ -2431,7 +2604,7 @@ window.LL = window.LL || {};
     { id: 'apt',      row: 2, x: 64,  y: 128, w: 52, h: 60 },
     { id: 'station',  row: 2, x: 125, y: 128, w: 52, h: 60 },
     { id: 'market',   row: 3, x: 3,   y: 210, w: 52, h: 60 },
-    { id: 'empty1',   row: 3, x: 64,  y: 210, w: 52, h: 60 },
+    { id: 'hall',     row: 3, x: 64,  y: 210, w: 52, h: 60 },
     { id: 'empty2',   row: 3, x: 125, y: 210, w: 52, h: 60 },
     { id: 'plaza',    row: 4, x: 0,   y: 274, w: 180, h: 60 }   // 광장 (시장을 지으면). 누르면 시장 창 [광장]
   ];
@@ -2617,14 +2790,18 @@ window.LL = window.LL || {};
     if (state.station) drawTownStation(lt, state, now);
     else if (LL.Station && LL.Station.unlocked(state)) drawConstruction(lt, now);
     else drawLocked(lt.x, lt.y, lt.w, lt.h);
-    // 3줄: 전통시장 · 준비 중(다음 구역 자리) · 빈 땅
+    // 3줄: 전통시장 · 시청 · 빈 땅 (시청을 지으면 다음 구역 공사장)
     if (lots.market) {
       const lm = lots.market;
       if (state.market) drawTownMarket(lm, state, now);
       else if (LL.Market.unlocked(state)) drawConstruction(lm, now);
       else drawLocked(lm.x, lm.y, lm.w, lm.h);
-      drawConstruction(lots.empty1, now);
-      drawEmptyLot(lots.empty2);
+      // 시청: 지으면 건물, 짓기 전에는 공사장 (다음 구역 자리라서 잠긴 땅 대신 공사장)
+      const lc = lots.hall;
+      if (state.hall) drawTownHall(lc, state, now);
+      else drawConstruction(lc, now);
+      if (state.hall) drawConstruction(lots.empty2, now);
+      else drawEmptyLot(lots.empty2);
     }
     // 시장을 지으면 맨 아래 광장 (마을 장식)
     if (state.market) drawPlaza(state, now);
@@ -2705,6 +2882,7 @@ window.LL = window.LL || {};
     apt:      [{ x0: 30, x1: 140, y0: 162, y1: 166 }],    // 아파트에서는 앞 보도를 산책
     station:  [{ x0: 20, x1: 150, y0: 168, y1: 174 }],    // 역에서는 아래 승강장
     market:   [{ x0: 20, x1: 150, y0: 166, y1: 176 }],    // 시장에서는 돌길
+    hall:     [{ x0: 60, x1: 120, y0: 170, y1: 176 }],    // 시청에서는 광장 앞쪽
     town:     [{ x0: 18, x1: 146, y0: 108, y1: 108 }]   // 마을에서는 가로 길을 따라 산책
   };
   const walker = { zone: '', x: 0, y: 0, tx: 0, ty: 0, wait: 0, flip: false };
@@ -3029,6 +3207,18 @@ window.LL = window.LL || {};
       for (let k = 0; k < 16; k += 4) r(k + 1, 2, 3, 4, (k / 4) % 2 ? P.paper : P.red);
       r(1, 6, 14, 1, P.red);
       box(1, 10, 14, 6, P.woodLight); r(5, 8, 2, 2, '#6fc3e3'); r(9, 8, 2, 2, P.yellow);
+    } else if (name === 'hall') {
+      // 시청: 삼각 지붕 · 기둥 3개 · 계단
+      r(7, 0, 1, 4, P.ol); r(8, 0, 4, 3, P.leaf);
+      r(1, 4, 14, 2, P.ol); r(3, 3, 10, 1, P.ol); r(5, 2, 6, 1, P.ol); r(4, 4, 8, 1, '#efe6d2');
+      r(1, 6, 14, 2, P.ol); r(2, 6, 12, 1, '#7a8fb5');
+      [2, 7, 12].forEach(function (x) { r(x, 8, 2, 5, '#efe6d2'); r(x + 1, 8, 1, 5, '#d4c6a6'); });
+      r(0, 13, 16, 3, P.ol); r(1, 13, 14, 1, '#efe6d2'); r(0, 15, 16, 1, '#d4c6a6');
+    } else if (name === 'note') {
+      // 민원 쪽지 (압정)
+      r(3, 2, 10, 13, P.ol); r(4, 3, 8, 11, P.paper);
+      r(5, 7, 6, 1, P.grayDark); r(5, 9, 5, 1, P.grayDark); r(5, 11, 6, 1, P.grayDark);
+      r(7, 1, 2, 3, P.blue); r(7, 1, 1, 1, P.skyLight);
     } else if (name === 'zoo') {
       drawAnimal('dog', 0, 2);
     } else if (name === 'town') {
@@ -3095,6 +3285,8 @@ window.LL = window.LL || {};
     renderMarket: renderMarket,
     focusTownDeco: focusTownDeco,
     celebrateMarket: celebrateMarket,
+    renderHall: renderHall,
+    celebrateHall: celebrateHall,
     townLots: townLots,
     scrollTown: scrollTown,
     getTownScroll: getTownScroll,

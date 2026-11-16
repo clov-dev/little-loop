@@ -84,6 +84,7 @@ window.LL = window.LL || {};
     OFFLINE_MAX_SECONDS: 24 * 60 * 60, // 오프라인 보상 최대 24시간
     OFFLINE_RATE: 0.5,                  // 오프라인 보상 기본 비율 (휴게 라운지가 올려 줌)
     OFFLINE_MAX_RATE: 0.9,              // 오프라인 보상 상한. 켜 둔 쪽이 늘 더 낫게 100%는 못 넘김 (꺼 두면 대박·프로젝트·응급·이벤트도 없음)
+    OFFLINE_POLICY_MAX: 0.95,           // 시청 정책 "녹지 조성"을 골라도 오프라인 보상은 95%까지
     AUTOSAVE_SECONDS: 5                 // 자동 저장 간격
   };
 
@@ -132,7 +133,7 @@ window.LL = window.LL || {};
       condition: 100,        // 직원 컨디션 0~100
       days: 0,               // 지난 주 수 (수익 주기 1번 = 1주)
       monthStats: { revenue: 0, projects: 0, rep: 0 }, // 이번 결산 기간(반기) 기록
-      stats: { earned: 0, hired: 0, failed: 0, crits: 0, events: 0 }, // 통계: 총 번 돈·총 고용·프로젝트 실패·대박·고른 이벤트
+      stats: { earned: 0, hired: 0, failed: 0, crits: 0, events: 0, trains: 0, rents: 0, buys: 0 }, // 통계: 총 번 돈·총 고용·프로젝트 실패·대박·고른 이벤트·기차·월세·구매 횟수
       event: null,           // 떠 있는 이벤트 카드 { id, left: 사라지기까지 남은 주 }
       nextEventIn: 12,       // 다음 이벤트 카드까지 남은 주
       lastEvent: '',         // 같은 이벤트가 연달아 나오지 않게
@@ -147,6 +148,7 @@ window.LL = window.LL || {};
       cafe: null,            // 카페거리 (개업 전 null) { roast, dessert, brunch } 메뉴 레벨
       apt: null,             // 아파트 (짓기 전 null) { floors, units, remodel, manage }
       station: null,         // 센트럴 역 (짓기 전 null) { lines, platform, tour, nextTrainIn, rushLeft }
+      hall: null,            // 시청 (짓기 전 null) { window, pr, council, term, termLeft, policy, offer, petitions, happy, solved }
       market: null,          // 전통시장 (짓기 전 null) { stalls, exchange, banner, nextDayIn, days, stock: { ex, pet: [], town: [] } }
       petDeco: { owned: {}, worn: {} }, // 펫 꾸미기 { owned: { 꾸미기id: true }, worn: { 펫id: 꾸미기id } }
       townDeco: {},          // 마을 장식 { 장식id: true }
@@ -208,9 +210,16 @@ window.LL = window.LL || {};
   // 수익 주기 = 서버실 값 × 카페 원두 로스팅 (소수 첫째 자리까지)
   function getCycleSeconds(s) {
     const base = effect(s, 'server', CONFIG.CYCLE_SECONDS);
-    return LL.Cafe ? Math.round(base * LL.Cafe.cycleFactor(s) * 10) / 10 : base;
+    const policy = 1 - hallBonus(s, 'cycle'); // 시청 정책 "출퇴근 지원"
+    return Math.round(base * (LL.Cafe ? LL.Cafe.cycleFactor(s) : 1) * policy * 10) / 10;
   }
-  function getOfflineRate(s) { return Math.min(CONFIG.OFFLINE_MAX_RATE, effect(s, 'lounge', CONFIG.OFFLINE_RATE) + petBonus(s, 'offline') + (LL.Apartment ? LL.Apartment.offlineBonus(s) : 0)); }
+  // 오프라인 보상 비율 (상한 90%). 시청 정책 "녹지 조성"은 비율과 상한을 함께 올림
+  function getOfflineRate(s) {
+    const green = hallBonus(s, 'offline');
+    return Math.min(Math.min(CONFIG.OFFLINE_POLICY_MAX, CONFIG.OFFLINE_MAX_RATE + green), effect(s, 'lounge', CONFIG.OFFLINE_RATE) + petBonus(s, 'offline') + (LL.Apartment ? LL.Apartment.offlineBonus(s) : 0) + green);
+  }
+  // 시청 정책 효과 (cityhall.js가 나중에 읽히므로 실행할 때 찾아 씀)
+  function hallBonus(s, key) { return LL.CityHall ? LL.CityHall.bonus(s, key) : 0; }
   function getHireDiscount(s) { return effect(s, 'training', 0); }
   // 펫 효과 (zoo.js가 나중에 읽히므로 실행할 때 찾아 씀)
   function petBonus(s, type) { return LL.Zoo ? LL.Zoo.bonus(s, type) : 0; }
@@ -287,6 +296,7 @@ window.LL = window.LL || {};
     if (LL.Apartment && LL.Apartment.applyBuy(copy, id)) return copy;
     if (LL.Station && LL.Station.applyBuy(copy, id)) return copy;
     if (LL.Market && LL.Market.applyBuy(copy, id)) return copy;
+    if (LL.CityHall && LL.CityHall.applyBuy(copy, id)) return copy;
     if (id === 'hospOpen') copy.hospital = { wards: 1, doctors: 1, nurses: 0, equip: 0, care: 0, team: 0, trust: 0, queue: [] };
     else if (h && HOSPITAL_KEYS[id]) h[HOSPITAL_KEYS[id]] += 1;
     else if (id === 'hire') copy.employees += 1;
@@ -724,9 +734,47 @@ window.LL = window.LL || {};
     return withStatus(s, { id: 'mkDone', icon: 'market', name: '시장 완성', cost: 0, effect: '모든 업그레이드를 마쳤어요', done: true, doneText: '완성' });
   }
 
-  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페 + 아파트 + 역 + 시장)
+  // ---------- 시청 ----------
+  // 업그레이드 카드 3개: 민원 창구(게시판 장수) · 홍보과(정책 효과) · 시의회(정책 카드 수)
+  //   정책 고르기와 민원 해결은 업그레이드가 아니라 시청 창에서 함
+  function getHallUpgrades(s) {
+    const Hl = LL.CityHall;
+    if (!Hl || !Hl.unlocked(s)) return [];
+    return Hl.UPGRADES.map(function (u) {
+      const lv = Hl.level(s, u.key);
+      const cost = Hl.upgradeCost(s, u.key);
+      return withStatus(s, {
+        id: u.id, icon: u.icon, group: 'hall',
+        title: u.name, level: lv, maxLevel: Hl.CFG.MAX[u.key],
+        name: u.name + ' Lv.' + (cost === null ? lv : lv + 1),
+        cost: cost || 0,
+        now: Hl.upgradeText(u.key, lv),
+        next: cost === null ? null : Hl.upgradeText(u.key, lv + 1),
+        effect: Hl.upgradeText(u.key, cost === null ? lv : lv + 1),
+        locked: !s.hall, lockText: '시청을 먼저 지어 주세요', lockShort: '짓기 필요',
+        done: cost === null, doneText: '최대'
+      });
+    });
+  }
+  // 큰 버튼: 시청 짓기 → (지은 뒤) 아직 살 수 있는 업그레이드 중 가장 싼 것 → 시청 완성
+  function getHallMainItem(s) {
+    const Hl = LL.CityHall;
+    if (!s.hall) {
+      return withStatus(s, {
+        id: 'hlOpen', icon: 'hall', name: '시청 짓기', cost: Hl.openCost(s),
+        effect: '새 구역! 임기마다 정책 · 주민 민원',
+        locked: !Hl.unlocked(s), lockText: '시장 가판대 확장 Lv.' + Hl.CFG.UNLOCK_STALLS + ' 필요',
+        lockHint: '시장 업그레이드 "가판대 확장"을 Lv.' + Hl.CFG.UNLOCK_STALLS + '까지 올리면 지을 수 있어요', done: false
+      });
+    }
+    const open = getHallUpgrades(s).filter(function (it) { return !it.done; });
+    if (open.length) return open.reduce(function (a, b) { return b.cost < a.cost ? b : a; });
+    return withStatus(s, { id: 'hlDone', icon: 'hall', name: '시청 완성', cost: 0, effect: '모든 업그레이드를 마쳤어요', done: true, doneText: '완성' });
+  }
+
+  // 업그레이드 창의 모든 카드 (책상 + 시설 10개 + 병원 + 카페 + 아파트 + 역 + 시장 + 시청)
   function getUpgrades(s) {
-    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s), getAptUpgrades(s), getStationUpgrades(s), getMarketUpgrades(s));
+    return [getDeskItem(s)].concat(FACILITY_IDS.map(function (id) { return getFacilityItem(s, id); }), getHospitalUpgrades(s), getCafeUpgrades(s), getAptUpgrades(s), getStationUpgrades(s), getMarketUpgrades(s), getHallUpgrades(s));
   }
 
   // 지금 살 수 있는 업그레이드 수 (업그레이드 버튼 배지용)
@@ -760,8 +808,8 @@ window.LL = window.LL || {};
 
   // ---------- 구역별 버튼판 · 업그레이드 창 ----------
   //   아래 버튼판과 업그레이드 창은 "지금 보고 있는 구역" 것만 보여 줌
-  //   구역: office(오피스) · cafe(카페) · hospital(병원) · apt(아파트) · station(역) · market(시장). 마을·동물원에서는 오피스 기준
-  const SHOP_ZONES = ['office', 'cafe', 'hospital', 'apt', 'station', 'market'];
+  //   구역: office(오피스) · cafe(카페) · hospital(병원) · apt(아파트) · station(역) · market(시장) · hall(시청). 마을·동물원에서는 오피스 기준
+  const SHOP_ZONES = ['office', 'cafe', 'hospital', 'apt', 'station', 'market', 'hall'];
   function shopZone(zone) { return SHOP_ZONES.indexOf(zone) >= 0 ? zone : 'office'; }
   // 업그레이드 카드가 어느 구역 것인지
   function itemZone(it) { return SHOP_ZONES.indexOf(it.group) > 0 ? it.group : 'office'; }
@@ -776,6 +824,7 @@ window.LL = window.LL || {};
     if (zone === 'apt') return !!(LL.Apartment && LL.Apartment.unlocked(s));
     if (zone === 'station') return !!(LL.Station && LL.Station.unlocked(s));
     if (zone === 'market') return !!(LL.Market && LL.Market.unlocked(s));
+    if (zone === 'hall') return !!(LL.CityHall && LL.CityHall.unlocked(s));
     return zone === 'office';
   }
 
@@ -786,6 +835,7 @@ window.LL = window.LL || {};
     if (z === 'apt') return getAptMainItem(s);
     if (z === 'station') return getStationMainItem(s);
     if (z === 'market') return getMarketMainItem(s);
+    if (z === 'hall') return getHallMainItem(s);
     if (z === 'cafe') {
       const list = getCafeUpgrades(s);
       if (!list.length) return withStatus(s, { id: 'cafeOpen', icon: 'cafe', name: '카페거리 개업', cost: 0, effect: '소기업부터 열 수 있어요', locked: true, lockText: '소기업 필요', done: false });
@@ -806,9 +856,9 @@ window.LL = window.LL || {};
   // ---------- 새 구역 알림 (오랜만에 돌아온 사람도 놓치지 않게) ----------
   //   열 수 있는데 아직 안 지은 구역: 카페(개업) · 아파트(짓기) · 역(짓기) · 시장(짓기)
   //   병원은 오피스 큰 버튼이 이미 "병원 개업"으로 알려 줌
-  const NEW_ZONE_NAMES = { cafe: '카페거리', apt: '아파트', station: '센트럴 역', market: '전통시장' };
+  const NEW_ZONE_NAMES = { cafe: '카페거리', apt: '아파트', station: '센트럴 역', market: '전통시장', hall: '시청' };
   function newZones(s) {
-    return ['cafe', 'apt', 'station', 'market'].filter(function (z) {
+    return ['cafe', 'apt', 'station', 'market', 'hall'].filter(function (z) {
       return zoneOpen(s, z) && !s[z];
     });
   }
@@ -857,6 +907,7 @@ window.LL = window.LL || {};
   function zoneHasAffordable(s, zone) {
     if (!zoneOpen(s, zone)) return false;
     if (zone === 'market' && LL.Market.hasDeal(s)) return true; // 오늘 💎 묶음을 살 수 있음
+    if (zone === 'hall' && LL.CityHall.needsAttention(s)) return true; // 해결할 민원 · 고를 정책
     return countZoneAffordable(s, zone) > 0 || getZoneMainItem(s, zone).status === 'ok';
   }
 
@@ -940,6 +991,21 @@ window.LL = window.LL || {};
       if (what === 'open') { M.build(s); return ok('전통시장을 지었어요! 🏮 첫 장이 섰어요'); }
       s.market[what] += 1;
       return ok(it.title + ' Lv.' + s.market[what] + '! ' + M.upgradeText(what, s.market[what]));
+    }
+    // 시청: 짓기 · 업그레이드 3개 (정책·민원은 LL.CityHall로 따로)
+    if (LL.CityHall && LL.CityHall.BUY_IDS[id]) {
+      const Hl = LL.CityHall;
+      const it = id === 'hlOpen' ? getHallMainItem(s) : getHallUpgrades(s).find(function (x) { return x.id === id; });
+      if (!it || it.id !== id) return fail('지금은 살 수 없어요');
+      if (it.done) return fail(it.title + '은(는) 이미 최대 레벨입니다');
+      if (it.locked) return fail(it.lockText);
+      if (s.money < it.cost) return lack(it.cost);
+      s.money -= it.cost;
+      const what = Hl.BUY_IDS[id];
+      if (what === 'open') { Hl.build(s); return ok('시청을 지었어요! 🏛 1대 시장 정책을 골라 주세요'); }
+      s.hall[what] += 1;
+      Hl.afterUpgrade(s, what);
+      return ok(it.title + ' Lv.' + s.hall[what] + '! ' + Hl.upgradeText(what, s.hall[what]));
     }
     // 센트럴 역: 짓기 · 업그레이드 3개
     if (LL.Station && LL.Station.BUY_IDS[id]) {
@@ -1082,6 +1148,7 @@ window.LL = window.LL || {};
     getAptMainItem: getAptMainItem,
     getStationMainItem: getStationMainItem,
     getMarketMainItem: getMarketMainItem,
+    getHallMainItem: getHallMainItem,
     getBreakdown: getBreakdown,
     wardDoctor: wardDoctor,
     wardNurses: wardNurses,
