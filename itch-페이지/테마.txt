@@ -1,0 +1,16 @@
+itch.io 편집 화면 → Edit theme 에 넣을 값
+
+Font (본문·제목): Jua  (목록에 없으면 가장 둥근 글꼴)
+Background color: #2b211b
+Background image: bg.png  · Repeat: repeat-x · Position: 50% 0 (위 가운데)
+Header image: banner.png (960×440)
+Inner column BG (BG2): #fbf1dc
+Text color: #3b2a20
+Link color: #b5533c
+Button color: #f2c14e
+Border color: #e8d3a8
+Game frame (embed) 배경: #7a4f30
+
+본문: 본문.html 내용을 Description의 HTML(소스) 칸에 붙여 넣기.
+      IMG/파일이름 자리는 itch에 그림을 올린 뒤 나온 주소로 바꾸기
+      (s_en_1~6.png, s_ko_1~6.png, office.gif, zoo.gif, station.gif, ending.gif)
