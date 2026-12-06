@@ -65,7 +65,7 @@ English: *A cozy pixel idle game — grow a tiny office into a whole little town
 
 **Little Loop** is a cozy, portrait-mode pixel idle game.
 Every 8 seconds your staff bring in money — hire more people, upgrade the office and watch it grow.
-Playable in **English and Korean** (Settings → Game → Language).
+Playable in **English and Korean**: tap the 🌐 globe button on the title screen. (Also in Menu and Settings → Game.)
 
 - **Hire & upgrade** — desks, pantry, server room and more, up to five floors.
 - **Projects** — finish short, normal or long contracts for money and reputation to rank up your company.
