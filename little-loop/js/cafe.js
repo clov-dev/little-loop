@@ -30,9 +30,9 @@ window.LL = window.LL || {};
 
   // 메뉴 3가지 (id는 저장 데이터의 키)
   const MENUS = [
-    { id: 'roast',   name: '원두 로스팅', icon: 'roast' },
-    { id: 'dessert', name: '디저트',      icon: 'dessert' },
-    { id: 'brunch',  name: '브런치 세트', icon: 'brunch' }
+    { id: 'roast',   name: LL.t('원두 로스팅'), icon: 'roast' },
+    { id: 'dessert', name: LL.t('디저트'),      icon: 'dessert' },
+    { id: 'brunch',  name: LL.t('브런치 세트'), icon: 'brunch' }
   ];
   const MENU_IDS = MENUS.map(function (m) { return m.id; });
   // 구매 id (업그레이드 창·buy에서 씀) → 메뉴 id
@@ -56,10 +56,10 @@ window.LL = window.LL || {};
   function pct(v) { return Math.round(v * 100) + '%'; }
   // 레벨 lv일 때의 효과 설명
   function effectText(id, lv) {
-    if (lv <= 0) return '효과 없음';
-    if (id === 'roast') return '수익 주기 ' + pct(CFG.ROAST_PER_LV * lv) + ' 단축';
-    if (id === 'dessert') return '컨디션 소모 ' + pct(CFG.DESSERT_PER_LV * lv) + ' 감소';
-    return '외래 신뢰도 ' + pct(CFG.BRUNCH_PER_LV * lv) + ' 증가';
+    if (lv <= 0) return LL.t('효과 없음');
+    if (id === 'roast') return LL.t('수익 주기 {0} 단축', [pct(CFG.ROAST_PER_LV * lv)]);
+    if (id === 'dessert') return LL.t('컨디션 소모 {0} 감소', [pct(CFG.DESSERT_PER_LV * lv)]);
+    return LL.t('외래 신뢰도 {0} 증가', [pct(CFG.BRUNCH_PER_LV * lv)]);
   }
 
   // ---------- 비용 ----------

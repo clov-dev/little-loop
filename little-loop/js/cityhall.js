@@ -38,9 +38,9 @@ window.LL = window.LL || {};
   };
 
   const UPGRADES = [
-    { key: 'window',  id: 'hlWindow',  name: '민원 창구', icon: 'hall' },
-    { key: 'pr',      id: 'hlPr',      name: '홍보과',   icon: 'hall' },
-    { key: 'council', id: 'hlCouncil', name: '시의회',   icon: 'hall' }
+    { key: 'window',  id: 'hlWindow',  name: LL.t('민원 창구'), icon: 'hall' },
+    { key: 'pr',      id: 'hlPr',      name: LL.t('홍보과'),   icon: 'hall' },
+    { key: 'council', id: 'hlCouncil', name: LL.t('시의회'),   icon: 'hall' }
   ];
   const BUY_IDS = { hlOpen: 'open', hlWindow: 'window', hlPr: 'pr', hlCouncil: 'council' };
 
@@ -50,14 +50,14 @@ window.LL = window.LL || {};
   //   int: 정수로만 쓰는 효과 (주 수 · 묶음 수 · 💎 수)
   //   need: 그 구역이 있어야 뽑힘 (안전장치. 시청 때는 다 지어져 있음)
   const POLICIES = [
-    { id: 'tour',    name: '관광 진흥',   key: 'rush',    base: 1,    int: true, need: 'station' },
-    { id: 'medical', name: '의료 지원',   key: 'emerg',   base: 0.3,  need: 'hospital' },
-    { id: 'shops',   name: '상권 활성화', key: 'exPack',  base: 1,    int: true, need: 'market' },
-    { id: 'housing', name: '주거 안정',   key: 'rent',    base: 0.15, need: 'apt' },
-    { id: 'startup', name: '청년 창업',   key: 'project', base: 0.2 },
-    { id: 'culture', name: '문화 행사',   key: 'settle',  base: 2,    int: true },
-    { id: 'commute', name: '출퇴근 지원', key: 'cycle',   base: 0.05 },
-    { id: 'green',   name: '녹지 조성',   key: 'offline', base: 0.05 }
+    { id: 'tour',    name: LL.t('관광 진흥'),   key: 'rush',    base: 1,    int: true, need: 'station' },
+    { id: 'medical', name: LL.t('의료 지원'),   key: 'emerg',   base: 0.3,  need: 'hospital' },
+    { id: 'shops',   name: LL.t('상권 활성화'), key: 'exPack',  base: 1,    int: true, need: 'market' },
+    { id: 'housing', name: LL.t('주거 안정'),   key: 'rent',    base: 0.15, need: 'apt' },
+    { id: 'startup', name: LL.t('청년 창업'),   key: 'project', base: 0.2 },
+    { id: 'culture', name: LL.t('문화 행사'),   key: 'settle',  base: 2,    int: true },
+    { id: 'commute', name: LL.t('출퇴근 지원'), key: 'cycle',   base: 0.05 },
+    { id: 'green',   name: LL.t('녹지 조성'),   key: 'offline', base: 0.05 }
   ];
 
   // ---------- 민원 종류 ----------
@@ -65,26 +65,26 @@ window.LL = window.LL || {};
   //   need: 채워야 하는 수 (earn은 붙을 때 수익에 맞춰 정함)
   //   ok(s): 이 민원을 붙여도 되는지 (못 깨는 민원 금지)
   const PETITIONS = [
-    { id: 'project', who: '회사 앞 학생',   text: '회사 프로젝트를 끝내 주세요', unit: '개', need: 4,
+    { id: 'project', who: LL.t('회사 앞 학생'),   text: LL.t('회사 프로젝트를 끝내 주세요'), unit: LL.t('개'), need: 4,
       count: function (s) { return s.completedProjects || 0; }, ok: function () { return true; } },
-    { id: 'emerg',   who: '동네 할머니',    text: '응급 환자를 치료해 주세요', unit: '명', need: 8,
+    { id: 'emerg',   who: LL.t('동네 할머니'),    text: LL.t('응급 환자를 치료해 주세요'), unit: LL.t('명'), need: 8,
       count: function (s) { return (s.hospital && s.hospital.treated) || 0; }, ok: function (s) { return !!s.hospital; } },
-    { id: 'train',   who: '여행 온 가족',   text: '기차를 맞이해 주세요 (러시아워)', unit: '번', need: 6,
+    { id: 'train',   who: LL.t('여행 온 가족'),   text: LL.t('기차를 맞이해 주세요 (러시아워)'), unit: LL.t('번'), need: 6,
       count: function (s) { return s.stats.trains || 0; }, ok: function (s) { return !!s.station; } },
-    { id: 'shop',    who: '시장 상인',      text: '장날에 가판대에서 사 주세요', unit: '번', need: 4,
+    { id: 'shop',    who: LL.t('시장 상인'),      text: LL.t('장날에 가판대에서 사 주세요'), unit: LL.t('번'), need: 4,
       count: function (s) { return (s.market && s.market.bought) || 0; }, ok: function (s) { return !!s.market; } },
-    { id: 'event',   who: '마을 이장',      text: '이벤트 카드에 답해 주세요', unit: '번', need: 3,
+    { id: 'event',   who: LL.t('마을 이장'),      text: LL.t('이벤트 카드에 답해 주세요'), unit: LL.t('번'), need: 3,
       count: function (s) { return s.stats.events || 0; }, ok: function () { return true; } },
-    { id: 'pet',     who: '꼬마 손님',      text: '동물원에서 펫을 뽑아 주세요', unit: '번', need: 3,
+    { id: 'pet',     who: LL.t('꼬마 손님'),      text: LL.t('동물원에서 펫을 뽑아 주세요'), unit: LL.t('번'), need: 3,
       count: function (s) { return s.zooPulls || 0; }, ok: function (s) { return !!LL.Zoo && LL.Zoo.unlocked(s); } },
-    { id: 'rent',    who: '아파트 운영자',  text: '월세를 받아 주세요', unit: '번', need: 25,
+    { id: 'rent',    who: LL.t('아파트 운영자'),  text: LL.t('월세를 받아 주세요'), unit: LL.t('번'), need: 25,
       count: function (s) { return s.stats.rents || 0; }, ok: function (s) { return !!s.apt && s.apt.units > 0; } },
-    { id: 'crit',    who: '신문 기자',      text: '대박 소식을 들려주세요', unit: '번', need: 50,
+    { id: 'crit',    who: LL.t('신문 기자'),      text: LL.t('대박 소식을 들려주세요'), unit: LL.t('번'), need: 50,
       count: function (s) { return s.stats.crits || 0; }, ok: function () { return true; } },
-    { id: 'buy',     who: '상가 번영회',    text: '업그레이드를 사 주세요', unit: '번', need: 4,
+    { id: 'buy',     who: LL.t('상가 번영회'),    text: LL.t('업그레이드를 사 주세요'), unit: LL.t('번'), need: 4,
       count: function (s) { return s.stats.buys || 0; },
       ok: function (s) { return buyLeft(s) > 0; } },
-    { id: 'earn',    who: '마을 은행',      text: '마을 살림을 키워 주세요 (돈 벌기)', unit: '', need: 0,
+    { id: 'earn',    who: LL.t('마을 은행'),      text: LL.t('마을 살림을 키워 주세요 (돈 벌기)'), unit: '', need: 0,
       count: function (s) { return s.stats.earned || 0; }, ok: function () { return true; } }
   ];
   const EARN_CYCLES = 200; // "돈 벌기" 민원 = 붙을 때 한 번의 수익 × 200 (약 15분)
@@ -126,21 +126,21 @@ window.LL = window.LL || {};
   function policyText(s, p) {
     const v = policyValue(s, p);
     switch (p.key) {
-      case 'rush': return '러시아워 +' + v + '주';
-      case 'emerg': return '응급 환자 보상 +' + pct(v);
-      case 'exPack': return '장날 💎 묶음 +' + v + '개';
-      case 'rent': return '월세 +' + pct(v);
-      case 'project': return '프로젝트 보상 +' + pct(v);
-      case 'settle': return '결산 💎 +' + v + '개';
-      case 'cycle': return '수익 주기 ' + pct(v) + ' 단축';
-      case 'offline': return '오프라인 보상 +' + pct(v) + 'p (최대 95%)';
+      case 'rush': return LL.t('러시아워 +{0}주', [v]);
+      case 'emerg': return LL.t('응급 환자 보상 +{0}', [pct(v)]);
+      case 'exPack': return LL.t('장날 💎 묶음 +{0}개', [v]);
+      case 'rent': return LL.t('월세 +{0}', [pct(v)]);
+      case 'project': return LL.t('프로젝트 보상 +{0}', [pct(v)]);
+      case 'settle': return LL.t('결산 💎 +{0}개', [v]);
+      case 'cycle': return LL.t('수익 주기 {0} 단축', [pct(v)]);
+      case 'offline': return LL.t('오프라인 보상 +{0}p (최대 95%)', [pct(v)]);
     }
     return '';
   }
   function upgradeText(key, lv) {
-    if (key === 'window') return '민원 ' + CFG.BOARD[lv] + '장';
-    if (key === 'pr') return lv > 0 ? '정책 효과 +' + pct(CFG.PR[lv]) : '정책 효과 그대로';
-    return '정책 카드 ' + CFG.OFFER[lv] + '장 중 고르기';
+    if (key === 'window') return LL.t('민원 {0}장', [CFG.BOARD[lv]]);
+    if (key === 'pr') return lv > 0 ? LL.t('정책 효과 +{0}', [pct(CFG.PR[lv])]) : LL.t('정책 효과 그대로');
+    return LL.t('정책 카드 {0}장 중 고르기', [CFG.OFFER[lv]]);
   }
 
   // ---------- 비용 ----------
@@ -182,11 +182,11 @@ window.LL = window.LL || {};
   }
   function choosePolicy(s, id) {
     const h = s.hall;
-    if (!h || h.offer.indexOf(id) < 0) return { ok: false, message: '지금 고를 수 없는 정책이에요' };
+    if (!h || h.offer.indexOf(id) < 0) return { ok: false, message: LL.t('지금 고를 수 없는 정책이에요') };
     const p = findPolicy(id);
     h.policy = id;
     h.offer = [];
-    return { ok: true, message: h.term + '대 시장 정책: ' + p.name + '! ' + policyText(s, p) };
+    return { ok: true, message: LL.t('{0}대 시장 정책: {1}! {2}', [h.term, p.name, policyText(s, p)]) };
   }
   // 시의회를 사면 지금 고르고 있는 카드에 한 장을 더 보탬
   function topUpOffer(s) {
@@ -243,8 +243,8 @@ window.LL = window.LL || {};
   function solve(s, index) {
     const h = s.hall;
     const p = h && h.petitions[index];
-    if (!p) return { ok: false, message: '없는 민원이에요' };
-    if (!isDone(s, p)) return { ok: false, message: '아직 목표를 다 채우지 못했어요' };
+    if (!p) return { ok: false, message: LL.t('없는 민원이에요') };
+    if (!isDone(s, p)) return { ok: false, message: LL.t('아직 목표를 다 채우지 못했어요') };
     const money = rewardMoney(s);
     LL.Company.earn(s, money);
     s.gems = (s.gems || 0) + CFG.REWARD_GEMS;
@@ -255,7 +255,7 @@ window.LL = window.LL || {};
     const next = makePetition(s, p.id);
     if (next) h.petitions.splice(index, 0, next);
     return { ok: true, money: money, gems: CFG.REWARD_GEMS, full: before < 100 && h.happy >= 100,
-      message: '민원 해결! 주민 만족도 ' + h.happy + '%' };
+      message: LL.t('민원 해결! 주민 만족도 {0}%', [h.happy]) };
   }
 
   // ---------- 수익이 들어올 때 (game.js processIncome, 켜 둔 동안만) ----------

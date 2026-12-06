@@ -51,26 +51,26 @@ window.LL = window.LL || {};
   //     → 원숭이 +5 (12%p ≈ 수익 22%) < 용 +0 (수익 24%)
   //   +5 일 때 수익 환산: 용 48% · 원숭이 22% · 강아지 18% · 소 15% · 토끼 14% · 쥐 11%
   const EFFECTS = {
-    income:  { name: '수익',          S: 0.24, A: 0.10, B: 0.06, C: 0.03 },
-    offline: { name: '오프라인 보상',  S: 0.20, A: 0.12, B: 0.08, C: 0.05 },
-    crit:    { name: '대박 확률',      S: 0.10, A: 0.06, B: 0.04, C: 0.02 },
-    project: { name: '프로젝트 속도',  S: 0.32, A: 0.15, B: 0.10, C: 0.05 }
+    income:  { name: LL.t('수익'),          S: 0.24, A: 0.10, B: 0.06, C: 0.03 },
+    offline: { name: LL.t('오프라인 보상'),  S: 0.20, A: 0.12, B: 0.08, C: 0.05 },
+    crit:    { name: LL.t('대박 확률'),      S: 0.10, A: 0.06, B: 0.04, C: 0.02 },
+    project: { name: LL.t('프로젝트 속도'),  S: 0.32, A: 0.15, B: 0.10, C: 0.05 }
   };
 
   // 펫 12종 (띠 동물). 등급마다 하는 일이 다름
   const PETS = [
-    { id: 'dragon',  name: '용',     grade: 'S', effect: 'income' },
-    { id: 'tiger',   name: '호랑이', grade: 'S', effect: 'project' },
-    { id: 'horse',   name: '말',     grade: 'A', effect: 'project' },
-    { id: 'monkey',  name: '원숭이', grade: 'A', effect: 'crit' },
-    { id: 'snake',   name: '뱀',     grade: 'A', effect: 'offline' },
-    { id: 'ox',      name: '소',     grade: 'B', effect: 'income' },
-    { id: 'sheep',   name: '양',     grade: 'B', effect: 'offline' },
-    { id: 'dog',     name: '강아지', grade: 'B', effect: 'crit' },
-    { id: 'rat',     name: '쥐',     grade: 'C', effect: 'income' },
-    { id: 'rabbit',  name: '토끼',   grade: 'C', effect: 'crit' },
-    { id: 'rooster', name: '닭',     grade: 'C', effect: 'project' },
-    { id: 'pig',     name: '돼지',   grade: 'C', effect: 'offline' }
+    { id: 'dragon',  name: LL.t('용'),     grade: 'S', effect: 'income' },
+    { id: 'tiger',   name: LL.t('호랑이'), grade: 'S', effect: 'project' },
+    { id: 'horse',   name: LL.t('말'),     grade: 'A', effect: 'project' },
+    { id: 'monkey',  name: LL.t('원숭이'), grade: 'A', effect: 'crit' },
+    { id: 'snake',   name: LL.t('뱀'),     grade: 'A', effect: 'offline' },
+    { id: 'ox',      name: LL.t('소'),     grade: 'B', effect: 'income' },
+    { id: 'sheep',   name: LL.t('양'),     grade: 'B', effect: 'offline' },
+    { id: 'dog',     name: LL.t('강아지'), grade: 'B', effect: 'crit' },
+    { id: 'rat',     name: LL.t('쥐'),     grade: 'C', effect: 'income' },
+    { id: 'rabbit',  name: LL.t('토끼'),   grade: 'C', effect: 'crit' },
+    { id: 'rooster', name: LL.t('닭'),     grade: 'C', effect: 'project' },
+    { id: 'pig',     name: LL.t('돼지'),   grade: 'C', effect: 'offline' }
   ];
   const PET_IDS = PETS.map(function (p) { return p.id; });
   function findPet(id) { return PETS.find(function (p) { return p.id === id; }) || null; }
@@ -95,12 +95,12 @@ window.LL = window.LL || {};
   //   효과 종류마다 펫이 3마리씩 있어요 (S·A 1마리 + B 1마리 + C 1마리 정도)
   //   그 3마리를 모두 가지면 세트 효과. 강화 레벨과 상관없이 갖고만 있으면 돼요
   const SETS = [
-    { id: 'income',  name: '부자 세트',   effect: 'income',  value: 0.05 },  // 용 · 소 · 쥐
-    { id: 'project', name: '부지런 세트', effect: 'project', value: 0.10 },  // 호랑이 · 말 · 닭
-    { id: 'crit',    name: '행운 세트',   effect: 'crit',    value: 0.03 },  // 원숭이 · 강아지 · 토끼
-    { id: 'offline', name: '꿀잠 세트',   effect: 'offline', value: 0.10 }   // 뱀 · 양 · 돼지
+    { id: 'income',  name: LL.t('부자 세트'),   effect: 'income',  value: 0.05 },  // 용 · 소 · 쥐
+    { id: 'project', name: LL.t('부지런 세트'), effect: 'project', value: 0.10 },  // 호랑이 · 말 · 닭
+    { id: 'crit',    name: LL.t('행운 세트'),   effect: 'crit',    value: 0.03 },  // 원숭이 · 강아지 · 토끼
+    { id: 'offline', name: LL.t('꿀잠 세트'),   effect: 'offline', value: 0.10 }   // 뱀 · 양 · 돼지
   ];
-  const FULL_SET = { id: 'all', name: '십이지 완성', effect: 'income', value: 0.10 }; // 12종 모두
+  const FULL_SET = { id: 'all', name: LL.t('십이지 완성'), effect: 'income', value: 0.10 }; // 12종 모두
   function setMembers(set) {
     if (set.id === 'all') return PET_IDS.slice();
     return PETS.filter(function (p) { return p.effect === set.effect; }).map(function (p) { return p.id; });
@@ -157,16 +157,16 @@ window.LL = window.LL || {};
   // 뽑기. how: 'free'(첫 뽑기) | 'gem' | 'money'
   //   반환: { ok, message, pet, level, isNew, maxed }
   function pull(s, how) {
-    if (!unlocked(s)) return { ok: false, message: '대기업이 되면 동물원이 열려요' };
+    if (!unlocked(s)) return { ok: false, message: LL.t('대기업이 되면 동물원이 열려요') };
     if (how === 'free') {
-      if (s.zooFreeUsed) return { ok: false, message: '무료 뽑기는 이미 썼어요' };
+      if (s.zooFreeUsed) return { ok: false, message: LL.t('무료 뽑기는 이미 썼어요') };
       s.zooFreeUsed = true;
     } else if (how === 'gem') {
-      if (s.gems < CFG.GEM_COST) return { ok: false, message: '💎이 ' + (CFG.GEM_COST - s.gems) + '개 부족해요' };
+      if (s.gems < CFG.GEM_COST) return { ok: false, message: LL.t('💎이 {0}개 부족해요', [CFG.GEM_COST - s.gems]) };
       s.gems -= CFG.GEM_COST;
     } else {
       const cost = moneyCost(s);
-      if (s.money < cost) return { ok: false, message: '돈이 ' + Math.ceil(cost - s.money) + ' 부족해요' };
+      if (s.money < cost) return { ok: false, message: LL.t('돈이 {0} 부족해요', [Math.ceil(cost - s.money)]) };
       s.money -= cost;
     }
     const setsBefore = doneSetIds(s);
@@ -185,9 +185,9 @@ window.LL = window.LL || {};
   }
 
   function equip(s, id) {
-    if (!s.pets[id]) return { ok: false, message: '아직 없는 펫이에요' };
+    if (!s.pets[id]) return { ok: false, message: LL.t('아직 없는 펫이에요') };
     s.pet = id;
-    return { ok: true, message: findPet(id).name + '와(과) 함께해요! ' + effectText(id, s.pets[id]) };
+    return { ok: true, message: LL.t('{0}와(과) 함께해요! {1}', [findPet(id).name, effectText(id, s.pets[id])]) };
   }
 
   LL.Zoo = {

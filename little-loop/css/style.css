@@ -1435,3 +1435,23 @@ body.ending-mode .stage canvas { cursor: pointer; }
   .panel.ending-card, .ending-card .end-hero, .ending-card .mini-stat { animation: none; }
   .ending-caption { transition: opacity 0.4s; transform: none; }
 }
+
+/* 설정 → 게임: 언어 고르기 (한국어 / English) */
+.setting-row.lang-row .lang-btns { display: flex; gap: 1cqw; }
+.setting-row.lang-row .toggle { min-width: 15cqw; }
+html[lang="en"] .shop-btn.rec::before { content: "Pick"; }
+/* 영어: 타일 아래 작은 배지(등급 이름 등)가 길면 한 줄로 조금 작게 */
+html[lang="en"] .tile-grid .btn-status { white-space: nowrap; letter-spacing: -0.03em; font-size: 0.82em; }
+
+/* 시작 화면 오른쪽 위: 지구본 언어 버튼 */
+.title-lang {
+  position: absolute; right: 3cqw; top: 3cqw; z-index: 2;
+  display: flex; align-items: center; gap: 1.2cqw;
+  padding: 1.2cqw 2.6cqw 1.2cqw 1.6cqw; border: 0.6cqw solid var(--ol); border-radius: 4cqw;
+  background: var(--cream); color: var(--ol); font: inherit; font-size: 3.4cqw; font-weight: 900;
+  box-shadow: 0 0.8cqw 0 var(--ol); cursor: pointer; touch-action: manipulation;
+}
+.title-lang canvas { width: 5.6cqw; height: 5.6cqw; image-rendering: pixelated; }
+.title-lang span { position: relative; top: 0.075em; }
+/* 언어 고르기 창 */
+.lang-pick .menu-btn.on { background: var(--yellow); }

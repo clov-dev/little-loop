@@ -33,42 +33,42 @@ window.LL = window.LL || {};
   };
 
   const UPGRADES = [
-    { key: 'stalls',   id: 'mkStalls',   name: '가판대 확장', icon: 'market' },
-    { key: 'exchange', id: 'mkExchange', name: '환전소',     icon: 'gem' },
-    { key: 'banner',   id: 'mkBanner',   name: '홍보 현수막', icon: 'market' }
+    { key: 'stalls',   id: 'mkStalls',   name: LL.t('가판대 확장'), icon: 'market' },
+    { key: 'exchange', id: 'mkExchange', name: LL.t('환전소'),     icon: 'gem' },
+    { key: 'banner',   id: 'mkBanner',   name: LL.t('홍보 현수막'), icon: 'market' }
   ];
   const BUY_IDS = { mkOpen: 'open', mkStalls: 'stalls', mkExchange: 'exchange', mkBanner: 'banner' };
 
   // 펫 꾸미기 12개: slot = 머리(hat) · 목(neck) · 얼굴(face) · 등(back), gems = 💎 값
   const PET_DECOS = [
-    { id: 'straw',   name: '밀짚모자',     slot: 'hat',  gems: 20 },
-    { id: 'beanie',  name: '털모자',       slot: 'hat',  gems: 20 },
-    { id: 'party',   name: '파티 모자',    slot: 'hat',  gems: 30 },
-    { id: 'crown',   name: '왕관',         slot: 'hat',  gems: 60 },
-    { id: 'ribbon',  name: '리본',         slot: 'neck', gems: 20 },
-    { id: 'scarf',   name: '목도리',       slot: 'neck', gems: 20 },
-    { id: 'bell',    name: '방울',         slot: 'neck', gems: 30 },
-    { id: 'bowtie',  name: '나비넥타이',   slot: 'neck', gems: 30 },
-    { id: 'glasses', name: '동그란 안경',  slot: 'face', gems: 30 },
-    { id: 'shades',  name: '선글라스',     slot: 'face', gems: 40 },
-    { id: 'cape',    name: '작은 망토',    slot: 'back', gems: 40 },
-    { id: 'mask',    name: '마스크',       slot: 'face', gems: 30 }
+    { id: 'straw',   name: LL.t('밀짚모자'),     slot: 'hat',  gems: 20 },
+    { id: 'beanie',  name: LL.t('털모자'),       slot: 'hat',  gems: 20 },
+    { id: 'party',   name: LL.t('파티 모자'),    slot: 'hat',  gems: 30 },
+    { id: 'crown',   name: LL.t('왕관'),         slot: 'hat',  gems: 60 },
+    { id: 'ribbon',  name: LL.t('리본'),         slot: 'neck', gems: 20 },
+    { id: 'scarf',   name: LL.t('목도리'),       slot: 'neck', gems: 20 },
+    { id: 'bell',    name: LL.t('방울'),         slot: 'neck', gems: 30 },
+    { id: 'bowtie',  name: LL.t('나비넥타이'),   slot: 'neck', gems: 30 },
+    { id: 'glasses', name: LL.t('동그란 안경'),  slot: 'face', gems: 30 },
+    { id: 'shades',  name: LL.t('선글라스'),     slot: 'face', gems: 40 },
+    { id: 'cape',    name: LL.t('작은 망토'),    slot: 'back', gems: 40 },
+    { id: 'mask',    name: LL.t('마스크'),       slot: 'face', gems: 30 }
   ];
-  const SLOT_NAMES = { hat: '머리', neck: '목', face: '얼굴', back: '등' };
+  const SLOT_NAMES = { hat: LL.t('머리'), neck: LL.t('목'), face: LL.t('얼굴'), back: LL.t('등') };
   // 마을 장식 12개: mult = 값 배율 (클수록 비쌈). 광장 자리 순서대로 놓임
   const TOWN_DECOS = [
-    { id: 'bench',     name: '벤치',         mult: 1 },
-    { id: 'lamp',      name: '가로등',       mult: 1 },
-    { id: 'flowers',   name: '꽃밭',         mult: 1 },
-    { id: 'bikes',     name: '자전거 거치대', mult: 1 },
-    { id: 'busstop',   name: '버스 정류장',  mult: 2 },
-    { id: 'balloon',   name: '풍선 가판',    mult: 2 },
-    { id: 'banner',    name: '현수막',       mult: 2 },
-    { id: 'cherry',    name: '벚나무',       mult: 2 },
-    { id: 'snowman',   name: '눈사람',       mult: 2 },
-    { id: 'fountain',  name: '분수',         mult: 3 },
-    { id: 'statue',    name: '동상',         mult: 3 },
-    { id: 'clock',     name: '시계탑',       mult: 3 }
+    { id: 'bench',     name: LL.t('벤치'),         mult: 1 },
+    { id: 'lamp',      name: LL.t('가로등'),       mult: 1 },
+    { id: 'flowers',   name: LL.t('꽃밭'),         mult: 1 },
+    { id: 'bikes',     name: LL.t('자전거 거치대'), mult: 1 },
+    { id: 'busstop',   name: LL.t('버스 정류장'),  mult: 2 },
+    { id: 'balloon',   name: LL.t('풍선 가판'),    mult: 2 },
+    { id: 'banner',    name: LL.t('현수막'),       mult: 2 },
+    { id: 'cherry',    name: LL.t('벚나무'),       mult: 2 },
+    { id: 'snowman',   name: LL.t('눈사람'),       mult: 2 },
+    { id: 'fountain',  name: LL.t('분수'),         mult: 3 },
+    { id: 'statue',    name: LL.t('동상'),         mult: 3 },
+    { id: 'clock',     name: LL.t('시계탑'),       mult: 3 }
   ];
 
   function E() { return LL.Economy; }
@@ -76,6 +76,7 @@ window.LL = window.LL || {};
   function eul(name) {
     const c = String(name).charCodeAt(String(name).length - 1);
     const has = c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0;
+    if (LL.isEn()) return name; // 영어는 조사 없음
     return name + (has ? '을' : '를');
   }
   function unlocked(s) { return !!s.hospital && s.hospital.wards >= CFG.UNLOCK_WARDS; }
@@ -92,9 +93,9 @@ window.LL = window.LL || {};
   // 장날 💎 묶음 수 = 환전소 + 시청 정책 "상권 활성화"
   function exPacks(s) { return CFG.EX_PACKS[level(s, 'exchange')] + (LL.CityHall ? LL.CityHall.bonus(s, 'exPack') : 0); }
   function upgradeText(key, lv) {
-    if (key === 'stalls') return '꾸미기 진열 ' + CFG.SHOW[lv] + '개씩';
-    if (key === 'exchange') return '💎 묶음 ' + CFG.EX_PACKS[lv] + '개씩';
-    return '장날 ' + CFG.DAY_WEEKS[lv] + '주마다';
+    if (key === 'stalls') return LL.t('꾸미기 진열 {0}개씩', [CFG.SHOW[lv]]);
+    if (key === 'exchange') return LL.t('💎 묶음 {0}개씩', [CFG.EX_PACKS[lv]]);
+    return LL.t('장날 {0}주마다', [CFG.DAY_WEEKS[lv]]);
   }
 
   // ---------- 비용 ----------
@@ -123,11 +124,11 @@ window.LL = window.LL || {};
   // 광장에 놓기 / 치우기 (가진 장식만)
   function toggleTownDeco(s, id) {
     const d = findTownDeco(id);
-    if (!d || !s.townDeco[id]) return { ok: false, message: '아직 없는 장식이에요' };
+    if (!d || !s.townDeco[id]) return { ok: false, message: LL.t('아직 없는 장식이에요') };
     s.townDecoOff = s.townDecoOff || {};
-    if (s.townDecoOff[id]) { delete s.townDecoOff[id]; return { ok: true, placed: true, message: eul(d.name) + ' 광장에 놓았어요' }; }
+    if (s.townDecoOff[id]) { delete s.townDecoOff[id]; return { ok: true, placed: true, message: LL.t('{0} 광장에 놓았어요', [eul(d.name)]) }; }
     s.townDecoOff[id] = true;
-    return { ok: true, placed: false, message: eul(d.name) + ' 치웠어요' };
+    return { ok: true, placed: false, message: LL.t('{0} 치웠어요', [eul(d.name)]) };
   }
   // 지금 이 펫이 쓰고 있는 꾸미기 (없으면 '')
   function wornBy(s, petId) { return (s.petDeco && s.petDeco.worn[petId]) || ''; }
@@ -166,51 +167,51 @@ window.LL = window.LL || {};
   // ---------- 가판대에서 사기 ----------
   function buyExchange(s) {
     const m = s.market;
-    if (!m) return { ok: false, message: '시장을 먼저 지어 주세요' };
-    if (m.stock.ex <= 0) return { ok: false, message: '오늘 💎은 다 팔렸어요. 다음 장날에 와요' };
+    if (!m) return { ok: false, message: LL.t('시장을 먼저 지어 주세요') };
+    if (m.stock.ex <= 0) return { ok: false, message: LL.t('오늘 💎은 다 팔렸어요. 다음 장날에 와요') };
     const cost = exCost(s);
-    if (s.money < cost) return { ok: false, message: '돈이 부족해요' };
+    if (s.money < cost) return { ok: false, message: LL.t('돈이 부족해요') };
     s.money -= cost;
     m.stock.ex -= 1;
     s.gems += CFG.EX_GEMS;
     m.bought = (m.bought || 0) + 1;
-    return { ok: true, message: '💎 ' + CFG.EX_GEMS + '개를 샀어요!', gems: CFG.EX_GEMS };
+    return { ok: true, message: LL.t('💎 {0}개를 샀어요!', [CFG.EX_GEMS]), gems: CFG.EX_GEMS };
   }
   function buyPetDeco(s, id) {
     const m = s.market, d = findPetDeco(id);
-    if (!m || !d || m.stock.pet.indexOf(id) < 0) return { ok: false, message: '이미 팔린 물건이에요' };
-    if (s.petDeco.owned[id]) return { ok: false, message: '이미 가지고 있어요' };
-    if (s.gems < d.gems) return { ok: false, message: '💎이 ' + (d.gems - s.gems) + '개 부족해요' };
+    if (!m || !d || m.stock.pet.indexOf(id) < 0) return { ok: false, message: LL.t('이미 팔린 물건이에요') };
+    if (s.petDeco.owned[id]) return { ok: false, message: LL.t('이미 가지고 있어요') };
+    if (s.gems < d.gems) return { ok: false, message: LL.t('💎이 {0}개 부족해요', [d.gems - s.gems]) };
     s.gems -= d.gems;
     s.petDeco.owned[id] = true;
     m.stock.pet = m.stock.pet.filter(function (x) { return x !== id; });
     m.bought = (m.bought || 0) + 1;
     // 데리고 다니는 펫이 아무것도 안 쓰고 있으면 바로 씌워 줌
     if (s.pet && !wornBy(s, s.pet)) s.petDeco.worn[s.pet] = id;
-    return { ok: true, message: eul(d.name) + ' 샀어요! 동물원 창 [꾸미기]에서 펫에게 씌울 수 있어요' };
+    return { ok: true, message: LL.t('{0} 샀어요! 동물원 창 [꾸미기]에서 펫에게 씌울 수 있어요', [eul(d.name)]) };
   }
   function buyTownDeco(s, id) {
     const m = s.market, d = findTownDeco(id);
-    if (!m || !d || m.stock.town.indexOf(id) < 0) return { ok: false, message: '이미 팔린 물건이에요' };
-    if (s.townDeco[id]) return { ok: false, message: '이미 가지고 있어요' };
+    if (!m || !d || m.stock.town.indexOf(id) < 0) return { ok: false, message: LL.t('이미 팔린 물건이에요') };
+    if (s.townDeco[id]) return { ok: false, message: LL.t('이미 가지고 있어요') };
     const cost = townDecoCost(s, id);
-    if (s.money < cost) return { ok: false, message: '돈이 부족해요' };
+    if (s.money < cost) return { ok: false, message: LL.t('돈이 부족해요') };
     s.money -= cost;
     s.townDeco[id] = true;
     m.stock.town = m.stock.town.filter(function (x) { return x !== id; });
     m.bought = (m.bought || 0) + 1;
-    return { ok: true, message: eul(d.name) + ' 마을 광장에 놓았어요!' };
+    return { ok: true, message: LL.t('{0} 마을 광장에 놓았어요!', [eul(d.name)]) };
   }
   // 펫 꾸미기 씌우기 / 벗기기 (데리고 다니는 펫에게). 같은 꾸미기는 한 마리만 씀
   function wear(s, decoId) {
-    if (!s.pet) return { ok: false, message: '먼저 동물원에서 펫을 데려가 주세요' };
+    if (!s.pet) return { ok: false, message: LL.t('먼저 동물원에서 펫을 데려가 주세요') };
     const d = findPetDeco(decoId);
-    if (!d || !s.petDeco.owned[decoId]) return { ok: false, message: '아직 없는 꾸미기예요' };
+    if (!d || !s.petDeco.owned[decoId]) return { ok: false, message: LL.t('아직 없는 꾸미기예요') };
     const w = s.petDeco.worn;
-    if (w[s.pet] === decoId) { delete w[s.pet]; return { ok: true, message: eul(d.name) + ' 벗었어요' }; }
+    if (w[s.pet] === decoId) { delete w[s.pet]; return { ok: true, message: LL.t('{0} 벗었어요', [eul(d.name)]) }; }
     Object.keys(w).forEach(function (pid) { if (w[pid] === decoId) delete w[pid]; });
     w[s.pet] = decoId;
-    return { ok: true, message: eul(d.name) + ' 씌웠어요!' };
+    return { ok: true, message: LL.t('{0} 씌웠어요!', [eul(d.name)]) };
   }
 
   // 시장 창 빨간 점: 오늘 💎 묶음이 남아 있고 살 돈이 있을 때

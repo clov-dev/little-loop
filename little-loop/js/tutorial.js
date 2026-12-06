@@ -18,47 +18,47 @@ window.LL = window.LL || {};
   const STEPS = [
     {
       target: '#btn-hire',
-      text: '노란 버튼을 눌러 두 번째 직원을 고용해 보세요!',
+      text: LL.t('노란 버튼을 눌러 두 번째 직원을 고용해 보세요!'),
       done: function (s) { return s.employees >= 2; }
     },
     {
       target: '.income-panel', below: true,
-      text: '막대가 다 차면 돈이 들어와요 (8초 = 1주).',
+      text: LL.t('막대가 다 차면 돈이 들어와요 (8초 = 1주).'),
       done: function (s, ev) { return ev.paid; }
     },
     {
       target: '#btn-upgrades',
-      text: '여기서 책상을 업그레이드해 보세요!',
+      text: LL.t('여기서 책상을 업그레이드해 보세요!'),
       done: function (s) { return s.deskLevel >= 1; }
     },
     {
       target: '#goalText', next: true,
-      text: '뭘 살지 모르겠으면 이 줄을 보세요.',
+      text: LL.t('뭘 살지 모르겠으면 이 줄을 보세요.'),
       done: function (s, ev) { return ev.ms > 9000; }
     },
     {
       target: '#btn-projects',
-      text: '의뢰를 수락해 보세요! 끝내면 돈과 평판을 받아요.',
+      text: LL.t('의뢰를 수락해 보세요! 끝내면 돈과 평판을 받아요.'),
       done: function (s) { return s.projects.active.length > 0 || s.completedProjects > 0; }
     },
     {
       target: '#btn-company', next: true,
-      text: '평판이 쌓이면 회사 등급이 올라요. 등급이 오르면 수익이 늘고 새 층이 열려요.',
+      text: LL.t('평판이 쌓이면 회사 등급이 올라요. 등급이 오르면 수익이 늘고 새 층이 열려요.'),
       done: function (s, ev) { return ev.ms > 12000; }
     },
     {
       target: '#stageInfo', below: true, next: true,
-      text: '컨디션이 낮으면 프로젝트가 느려져요. 눌러서 확인해 보세요!',
+      text: LL.t('컨디션이 낮으면 프로젝트가 느려져요. 눌러서 확인해 보세요!'),
       done: function (s, ev) { return ev.ms > 10000; }
     },
     {
       target: '#officeCanvas', below: false, next: true,
-      text: '머리 위 노란 점은 직원 레벨이에요. 게임을 켜 둔 동안 오르고, 오를수록 수익이 늘어요.',
+      text: LL.t('머리 위 노란 점은 직원 레벨이에요. 게임을 켜 둔 동안 오르고, 오를수록 수익이 늘어요.'),
       done: function (s, ev) { return ev.ms > 12000; }
     },
     {
       target: '#menuBtn', below: true, next: true,
-      text: '안내 끝! 다시 보려면 오른쪽 위 메뉴에서 튜토리얼을 눌러요.',
+      text: LL.t('안내 끝! 다시 보려면 오른쪽 위 메뉴에서 튜토리얼을 눌러요.'),
       done: function (s, ev) { return ev.ms > 10000; }
     }
   ];
@@ -71,92 +71,92 @@ window.LL = window.LL || {};
   const TIPS = [
     {
       id: 'event', target: '#eventBtn', below: true,
-      text: '이벤트 카드 도착! 눌러서 하나를 골라요.',
+      text: LL.t('이벤트 카드 도착! 눌러서 하나를 골라요.'),
       when: function (s) { return !!s.event; },
       done: function (s) { return !s.event; }
     },
     // 새 구역: 열 수 있게 됐는데 아직 안 지었으면 한 번 알려 줌 (오랜만에 돌아온 사람 포함)
     {
       id: 'newCafe', target: '#zoneTabs', below: true,
-      text: '☕ 카페거리를 열 수 있어요! 구역 탭에서 노란 N이 붙은 카페를 눌러요.',
+      text: LL.t('☕ 카페거리를 열 수 있어요! 구역 탭에서 노란 N이 붙은 카페를 눌러요.'),
       when: function (s) { return LL.Cafe.unlocked(s) && !s.cafe; },
       done: function (s) { return !!s.cafe; }
     },
     {
       id: 'newApt', target: '#zoneTabs', below: true,
-      text: '🏠 아파트를 지을 수 있어요! 세대를 채우면 4주마다 월세가 들어와요.',
+      text: LL.t('🏠 아파트를 지을 수 있어요! 세대를 채우면 4주마다 월세가 들어와요.'),
       when: function (s) { return LL.Apartment.unlocked(s) && !s.apt; },
       done: function (s) { return !!s.apt; }
     },
     {
       id: 'newStation', target: '#zoneTabs', below: true,
-      text: '🚆 센트럴 역을 지을 수 있어요! 기차가 오면 잠깐 수익이 2배예요.',
+      text: LL.t('🚆 센트럴 역을 지을 수 있어요! 기차가 오면 잠깐 수익이 2배예요.'),
       when: function (s) { return LL.Station.unlocked(s) && !s.station; },
       done: function (s) { return !!s.station; }
     },
     {
       id: 'newMarket', target: '#zoneTabs', below: true,
-      text: '🏮 전통시장을 지을 수 있어요! 장날마다 💎와 꾸미기를 팔아요.',
+      text: LL.t('🏮 전통시장을 지을 수 있어요! 장날마다 💎와 꾸미기를 팔아요.'),
       when: function (s) { return LL.Market.unlocked(s) && !s.market; },
       done: function (s) { return !!s.market; }
     },
     {
       id: 'newHall', target: '#zoneTabs', below: true,
-      text: '🏛 시청을 지을 수 있어요! 임기마다 정책을 고르고, 주민 민원을 해결해 만족도를 올려요.',
+      text: LL.t('🏛 시청을 지을 수 있어요! 임기마다 정책을 고르고, 주민 민원을 해결해 만족도를 올려요.'),
       when: function (s) { return LL.CityHall.unlocked(s) && !s.hall; },
       done: function (s) { return !!s.hall; }
     },
     {
       id: 'newTower', target: '#zoneTabs', below: true,
-      text: '🏗 본사 타워를 착공할 수 있어요! 한 단계씩 지어 올리고, 완공하면 엔딩이에요.',
+      text: LL.t('🏗 본사 타워를 착공할 수 있어요! 한 단계씩 지어 올리고, 완공하면 엔딩이에요.'),
       when: function (s) { return LL.Tower.unlocked(s) && !s.tower; },
       done: function (s) { return !!s.tower; }
     },
     {
       id: 'rankLock', target: '#btn-projects',
-      text: '층을 늘리려면 회사 등급이 필요해요. 프로젝트를 끝내 평판을 모으세요!',
+      text: LL.t('층을 늘리려면 회사 등급이 필요해요. 프로젝트를 끝내 평판을 모으세요!'),
       when: function (s) { const m = LL.Economy.getMainItem(s); return m.id === 'expand' && m.status === 'locked'; }
     },
     {
       id: 'hospOpen', target: '#btn-hire',
-      text: '오피스를 다 채웠어요! 다음 구역은 병원이에요. (대기업 + 150만)',
+      text: LL.t('오피스를 다 채웠어요! 다음 구역은 병원이에요. (대기업 + 150만)'),
       when: function (s) { return LL.Economy.getMainItem(s).id === 'hospOpen'; }
     },
     {
       id: 'zoo', target: '#btn-zoo',
-      text: '동물원이 열렸어요! 💎로 펫을 뽑아요. 첫 뽑기는 무료예요.',
+      text: LL.t('동물원이 열렸어요! 💎로 펫을 뽑아요. 첫 뽑기는 무료예요.'),
       when: function (s) { return LL.Zoo.unlocked(s); }
     },
     {
       id: 'hospital', target: '#zoneTabs',
-      text: '병원 개업! 구역 탭으로 오피스와 병원을 오가요. 병동마다 의사 1명과 간호사 5명이 일해요.',
+      text: LL.t('병원 개업! 구역 탭으로 오피스와 병원을 오가요. 병동마다 의사 1명과 간호사 5명이 일해요.'),
       when: function (s) { return !!s.hospital; }
     },
     {
       id: 'town', target: '#mapBtn', alt: '#zoneTabs [data-zone="town"]', below: true,
-      text: '🗺 마을 지도가 열렸어요! 건물을 누르면 그 구역으로 들어가요.',
+      text: LL.t('🗺 마을 지도가 열렸어요! 건물을 누르면 그 구역으로 들어가요.'),
       when: function (s) { return s.floors >= 2; }
     },
     {
       id: 'emergency', target: '#emergBtn', below: true,
-      text: '응급 환자가 왔어요! 치료하면 신뢰도가 오르고, 신뢰도가 쌓이면 새 병동이 열려요. 3명까지 기다려 줘요.',
+      text: LL.t('응급 환자가 왔어요! 치료하면 신뢰도가 오르고, 신뢰도가 쌓이면 새 병동이 열려요. 3명까지 기다려 줘요.'),
       when: function (s) { return !!(s.hospital && s.hospital.queue && s.hospital.queue.length); },
       done: function (s) { return !(s.hospital && s.hospital.queue && s.hospital.queue.length); }
     },
     {
       id: 'wardLock', target: '#btn-hire',
-      text: '다음 병동은 병원 등급이 필요해요. 응급 환자 치료와 간호사의 외래 진료로 신뢰도를 모으세요!',
+      text: LL.t('다음 병동은 병원 등급이 필요해요. 응급 환자 치료와 간호사의 외래 진료로 신뢰도를 모으세요!'),
       when: function (s) { const m = LL.Economy.getMainItem(s); return m.id === 'ward' && m.status === 'locked'; }
     },
     {
       id: 'auto', target: '#btn-projects',
-      text: '이제 프로젝트 창에서 "자동 수락"을 켤 수 있어요. 두 번째 칸은 직접 골라요.',
+      text: LL.t('이제 프로젝트 창에서 "자동 수락"을 켤 수 있어요. 두 번째 칸은 직접 골라요.'),
       when: function (s) { return LL.Company.autoUnlocked(s) && !s.projects.auto; },
       done: function (s) { return s.projects.auto; }
     },
     {
       id: 'outsource', target: '#btn-projects',
-      text: '돈이 남으면 프로젝트 창의 "외주"로 프로젝트를 앞당길 수 있어요!',
+      text: LL.t('돈이 남으면 프로젝트 창의 "외주"로 프로젝트를 앞당길 수 있어요!'),
       when: function (s) {
         return s.projects.active.some(function (p) { return LL.Company.outsourceCost(s, p) * 3 <= s.money; });
       }
@@ -271,11 +271,11 @@ window.LL = window.LL || {};
     const label = isTip ? '💡 ' + def.text : (step + 1) + '/' + DONE + ' · ' + def.text;
     if (els.text.textContent !== label) els.text.textContent = label;
     // 다시 보기 중에는 모든 단계에 "다음" 버튼 (직접 해 보지 않아도 넘어가게)
-    const nextLabel = isTip ? '확인' : (step === DONE - 1 ? '닫기' : '다음 ▸');
+    const nextLabel = isTip ? LL.t('확인') : (step === DONE - 1 ? LL.t('닫기') : LL.t('다음 ▸'));
     els.next.hidden = !(replay || def.next || isTip);
     if (els.next.textContent !== nextLabel) els.next.textContent = nextLabel;
     els.skip.hidden = isTip;
-    const skipText = replay ? '그만 보기' : '안내 건너뛰기';
+    const skipText = replay ? LL.t('그만 보기') : LL.t('안내 건너뛰기');
     if (els.skip.textContent !== skipText) els.skip.textContent = skipText;
 
     const app = els.app.getBoundingClientRect();

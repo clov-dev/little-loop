@@ -20,7 +20,8 @@ window.LL = window.LL || {};
     alertOnly: false,      // 이벤트 소리만 듣기 (켜면 이벤트·응급 환자 소리만 남음)
     compactNumbers: true,  // 큰 숫자를 "1.2만"처럼 줄여 쓰기
     settlementPopup: true, // 결산을 팝업으로 보여 주기 (끄면 알림만)
-    newsSeen: 0            // 마지막으로 본 새 소식 번호
+    newsSeen: 0,           // 마지막으로 본 새 소식 번호
+    lang: ''               // 언어 'ko' / 'en' (비어 있으면 i18n.js가 브라우저 언어로 정함)
   };
 
   // localStorage를 실제로 쓸 수 있는지 확인
@@ -350,7 +351,7 @@ window.LL = window.LL || {};
     if (!(work > 0)) return null;
     const out = {
       id: Math.floor(num(p.id, 0)),
-      title: String(p.title || '프로젝트').slice(0, 40),
+      title: String(p.title || LL.t('프로젝트')).slice(0, 40),
       work: Math.floor(work),
       deadline: Math.max(1, Math.floor(num(p.deadline, 30))),
       reward: Math.max(0, Math.floor(num(p.reward, 0))),
@@ -406,6 +407,7 @@ window.LL = window.LL || {};
         if (typeof raw.settlementPopup === 'boolean') out.settlementPopup = raw.settlementPopup;
         out.volume = Math.max(0, Math.min(1, num(raw.volume, out.volume)));
         out.newsSeen = Math.max(0, Math.floor(num(raw.newsSeen, 0)));
+        if (raw.lang === 'ko' || raw.lang === 'en') out.lang = raw.lang;
       }
     } catch (e) { /* 기본값 사용 */ }
     return out;

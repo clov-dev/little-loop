@@ -3850,6 +3850,12 @@ window.LL = window.LL || {};
       r(0, 11, 16, 5, '#9cc46a'); r(0, 13, 16, 1, P.grayDark);
       r(1, 4, 7, 9, P.ol); r(2, 5, 5, 8, '#d9a066'); r(3, 7, 1, 1, P.yellowLight); r(5, 7, 1, 1, P.yellowLight); r(3, 10, 1, 1, P.yellowLight);
       r(9, 2, 6, 11, P.ol); r(10, 3, 4, 10, P.paper); r(11, 4, 2, 4, P.red); r(10, 5, 4, 2, P.red);
+    } else if (name === 'globe') {
+      // 지구본 (언어 바꾸기): 파란 바다 · 초록 땅 · 경도선
+      disc(8, 8, 8, P.ol); disc(8, 8, 7, '#6fb3d9');
+      r(3, 4, 4, 3, P.leaf); r(4, 7, 3, 3, P.leaf); r(9, 3, 3, 2, P.leaf); r(10, 8, 4, 3, P.leaf); r(8, 12, 3, 2, P.leaf);
+      r(1, 8, 14, 1, 'rgba(255,255,255,0.45)'); r(7, 1, 1, 14, 'rgba(255,255,255,0.45)');
+      r(4, 3, 2, 1, '#bfe3f2');
     } else if (name === 'gem') {
       r(4, 2, 8, 1, P.ol); r(2, 3, 12, 1, P.ol); r(1, 4, 14, 2, P.ol);
       r(2, 6, 12, 1, P.ol); r(3, 7, 10, 2, P.ol); r(5, 9, 6, 2, P.ol); r(7, 11, 2, 2, P.ol);

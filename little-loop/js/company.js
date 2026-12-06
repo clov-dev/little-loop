@@ -41,9 +41,9 @@ window.LL = window.LL || {};
 
   // 직군
   const ROLES = {
-    dev:    { name: '개발자', short: '개발', color: '#4f8783', desc: '홈페이지·앱·시스템 개발을 맡아요' },
-    design: { name: '디자이너', short: '디자인', color: '#d39a2c', desc: '로고·화면·브랜드 디자인을 맡아요' },
-    sales:  { name: '영업 담당', short: '영업', color: '#c0573e', desc: '영업·고객 관리를 맡아요' }
+    dev:    { name: LL.t('개발자'), short: LL.t('개발'), color: '#4f8783', desc: LL.t('홈페이지·앱·시스템 개발을 맡아요') },
+    design: { name: LL.t('디자이너'), short: LL.t('디자인'), color: '#d39a2c', desc: LL.t('로고·화면·브랜드 디자인을 맡아요') },
+    sales:  { name: LL.t('영업 담당'), short: LL.t('영업'), color: '#c0573e', desc: LL.t('영업·고객 관리를 맡아요') }
   };
   const ROLE_IDS = ['dev', 'design', 'sales'];
 
@@ -51,9 +51,9 @@ window.LL = window.LL || {};
   //   weeks: 컨디션이 좋을 때 걸리는 주 수, deadline: 기한 배수, bonus: 보상·평판 배수, chance: 나올 확률
   //   길수록 기한 여유는 적지만 주당 보상·평판이 더 많아요
   const KINDS = {
-    short:  { name: '단기', weeks: 12, deadline: 2.0, bonus: 1.0,  chance: 0.4 },
-    normal: { name: '보통', weeks: 24, deadline: 1.8, bonus: 1.15, chance: 0.4 },
-    long:   { name: '장기', weeks: 48, deadline: 1.5, bonus: 1.3,  chance: 0.2 }
+    short:  { name: LL.t('단기'), weeks: 12, deadline: 2.0, bonus: 1.0,  chance: 0.4 },
+    normal: { name: LL.t('보통'), weeks: 24, deadline: 1.8, bonus: 1.15, chance: 0.4 },
+    long:   { name: LL.t('장기'), weeks: 48, deadline: 1.5, bonus: 1.3,  chance: 0.2 }
   };
   const KIND_IDS = ['short', 'normal', 'long'];
   function pickKind() {
@@ -66,15 +66,15 @@ window.LL = window.LL || {};
   }
 
   // 프로젝트 이름에 쓰는 일의 종류 (이름만 다르고 규칙은 같아요)
-  const PROJECT_TYPES = ['홈페이지 제작', '로고 디자인', '쇼핑몰 구축', '광고 캠페인', '사내 시스템 개발',
-    '브랜드 리뉴얼', '시장 조사', '모바일 앱 개발', '전시회 부스 운영'];
+  const PROJECT_TYPES = [LL.t('홈페이지 제작'), LL.t('로고 디자인'), LL.t('쇼핑몰 구축'), LL.t('광고 캠페인'), LL.t('사내 시스템 개발'),
+    LL.t('브랜드 리뉴얼'), LL.t('시장 조사'), LL.t('모바일 앱 개발'), LL.t('전시회 부스 운영')];
   // 회사 등급이 오를수록 더 큰 고객이 찾아옴
   const CLIENTS = [
-    ['동네 빵집', '꽃집', '분식집', '동네 학원'],
-    ['카페 체인', '헬스클럽', '작은 출판사', '여행사'],
-    ['지역 병원', '온라인 쇼핑몰', '스타트업', '중고차 매장'],
-    ['지역 은행', '중견 제조사', '프랜차이즈 본사', '게임 회사'],
-    ['대형 유통사', '글로벌 IT 기업', '항공사', '방송국']
+    [LL.t('동네 빵집'), LL.t('꽃집'), LL.t('분식집'), LL.t('동네 학원')],
+    [LL.t('카페 체인'), LL.t('헬스클럽'), LL.t('작은 출판사'), LL.t('여행사')],
+    [LL.t('지역 병원'), LL.t('온라인 쇼핑몰'), LL.t('스타트업'), LL.t('중고차 매장')],
+    [LL.t('지역 은행'), LL.t('중견 제조사'), LL.t('프랜차이즈 본사'), LL.t('게임 회사')],
+    [LL.t('대형 유통사'), LL.t('글로벌 IT 기업'), LL.t('항공사'), LL.t('방송국')]
   ];
 
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
@@ -108,11 +108,16 @@ window.LL = window.LL || {};
   // 날짜 표시: "3월 2주"  (days = 지난 주 수). 연차는 화면에 안 보이고 기록 탭에만
   function dateText(s) {
     const month0 = Math.floor(s.days / CFG.WEEKS_PER_MONTH);
-    return (month0 % 12 + 1) + '월 ' + (s.days % CFG.WEEKS_PER_MONTH + 1) + '주';
+    const week = s.days % CFG.WEEKS_PER_MONTH + 1;
+    // 영어: "Mar · Wk 2"
+    if (LL.isEn()) return EN_MONTHS[month0 % 12] + ' · Wk ' + week;
+    return (month0 % 12 + 1) + '월 ' + week + '주';
   }
-  // 결산 이름: "상반기" / "하반기"
+  const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  // 결산 이름: "상반기" / "하반기" (영어: First half / Second half)
   function periodLabel(weeks) {
     const month0 = Math.floor(weeks / CFG.WEEKS_PER_MONTH);
+    if (LL.isEn()) return month0 % 12 < 6 ? 'First half' : 'Second half';
     return month0 % 12 < 6 ? '상반기' : '하반기';
   }
   // 창립 후 꽉 채운 햇수 / "N년 M개월"
@@ -120,6 +125,7 @@ window.LL = window.LL || {};
   function foundedYears(s) { return Math.floor(s.days / WEEKS_PER_YEAR); }
   function foundedText(s) {
     const y = foundedYears(s), m = Math.floor((s.days % WEEKS_PER_YEAR) / CFG.WEEKS_PER_MONTH);
+    if (LL.isEn()) return y > 0 ? y + ' yr ' + m + ' mo' : m + ' mo';
     return y > 0 ? y + '년 ' + m + '개월' : m + '개월';
   }
   // 창립 기념일: 업적으로 남고 💎를 줌 (1년 ≈ 6분 플레이)
@@ -179,13 +185,13 @@ window.LL = window.LL || {};
   // 의뢰 수락
   function accept(s, id) {
     const idx = s.projects.offers.findIndex(function (o) { return o.id === id; });
-    if (idx < 0) return { ok: false, message: '이미 사라진 의뢰입니다' };
+    if (idx < 0) return { ok: false, message: LL.t('이미 사라진 의뢰입니다') };
     if (s.projects.active.length >= maxActive(s)) {
-      return { ok: false, message: '진행 중인 프로젝트가 가득 찼어요' + (maxActive(s) < 2 ? ' (중소기업부터 2개)' : '') };
+      return { ok: false, message: LL.t('진행 중인 프로젝트가 가득 찼어요{0}', [maxActive(s) < 2 ? LL.t(' (중소기업부터 2개)') : '']) };
     }
     const offer = s.projects.offers.splice(idx, 1)[0];
     start(s, offer, false);
-    return { ok: true, message: '"' + offer.title + '" 프로젝트를 시작했어요' };
+    return { ok: true, message: LL.t('"{0}" 프로젝트를 시작했어요', [offer.title]) };
   }
   // 의뢰를 진행 중으로 옮김: 보상·평판·일의 양을 지금 기준으로 고정
   function start(s, offer, auto) {
@@ -219,14 +225,14 @@ window.LL = window.LL || {};
   }
   function outsource(s, id) {
     const p = s.projects.active.find(function (x) { return x.id === id; });
-    if (!p) return { ok: false, message: '이미 끝난 프로젝트예요' };
-    if ((p.outs || 0) >= CFG.OUTSOURCE_MAX) return { ok: false, message: '외주는 프로젝트마다 ' + CFG.OUTSOURCE_MAX + '번까지예요' };
+    if (!p) return { ok: false, message: LL.t('이미 끝난 프로젝트예요') };
+    if ((p.outs || 0) >= CFG.OUTSOURCE_MAX) return { ok: false, message: LL.t('외주는 프로젝트마다 {0}번까지예요', [CFG.OUTSOURCE_MAX]) };
     const cost = outsourceCost(s, p);
-    if (s.money < cost) return { ok: false, message: '돈이 ' + Math.ceil(cost - s.money) + ' 부족해요' };
+    if (s.money < cost) return { ok: false, message: LL.t('돈이 {0} 부족해요', [Math.ceil(cost - s.money)]) };
     s.money -= cost;
     p.outs = (p.outs || 0) + 1;
     p.done = Math.min(p.work, p.done + p.work * CFG.OUTSOURCE_RATE);
-    return { ok: true, message: '외주 맡김! "' + p.title + '" +' + Math.round(CFG.OUTSOURCE_RATE * 100) + '%' };
+    return { ok: true, message: LL.t('외주 맡김! "{0}" +{1}%', [p.title, Math.round(CFG.OUTSOURCE_RATE * 100)]) };
   }
 
   // ---------- 자동 수락 (중소기업부터) ----------
@@ -255,9 +261,9 @@ window.LL = window.LL || {};
   // 진행 중인 프로젝트 포기
   function abandon(s, id) {
     const idx = s.projects.active.findIndex(function (p) { return p.id === id; });
-    if (idx < 0) return { ok: false, message: '이미 끝난 프로젝트입니다' };
+    if (idx < 0) return { ok: false, message: LL.t('이미 끝난 프로젝트입니다') };
     const p = s.projects.active.splice(idx, 1)[0];
-    return { ok: true, message: '"' + p.title + '" 프로젝트를 포기했어요' };
+    return { ok: true, message: LL.t('"{0}" 프로젝트를 포기했어요', [p.title]) };
   }
 
   // 예상 남은 날 수 (지금 인원·컨디션 기준)
@@ -382,33 +388,33 @@ window.LL = window.LL || {};
   //     luck: 이 확률로만 효과가 생김
   //     rent: 아파트 월세 × 이 값 (needApt: 입주한 세대가 있을 때만 나오는 카드)
   const EVENTS = [
-    { id: 'overtime', title: '야근 자청', text: '직원들이 프로젝트를 빨리 끝내자며 야근을 하겠대요.', needProject: true,
-      choices: [{ label: '허락하기', proj: 0.2, cond: -15 }, { label: '칼퇴시키기', cond: 10 }] },
-    { id: 'dinner', title: '회식 제안', text: '팀장이 다 같이 회식을 하자고 하네요.',
-      choices: [{ label: '회식 가자!', money: -4, cond: 25 }, { label: '이번엔 넘어가기', cond: 0 }] },
-    { id: 'rush', title: '급한 의뢰', text: '단골 고객이 급한 일을 맡기고 싶대요. 보상은 두둑해요.',
-      choices: [{ label: '받기', offer: true }, { label: '정중히 거절', rep: 1 }] },
-    { id: 'investor', title: '투자 제안', text: '투자자가 돈을 넣겠대요. 대신 실적 압박이 있어요.',
-      choices: [{ label: '투자 받기', money: 10, cond: -15 }, { label: '거절하기', rep: 2 }] },
-    { id: 'seminar', title: '업계 세미나', text: '업계 세미나에서 발표를 부탁받았어요.',
-      choices: [{ label: '발표하기', rep: 5, cond: -10 }, { label: '쉬기', cond: 10 }] },
-    { id: 'training', title: '사내 교육', text: '외부 강사를 불러 교육을 할 수 있어요.',
-      choices: [{ label: '교육하기', money: -4, xp: 4 }, { label: '이번엔 넘어가기', cond: 0 }] },
-    { id: 'complaint', title: '고객 불만', text: '진행 중인 프로젝트의 고객이 불만을 말해요.', needProject: true,
-      choices: [{ label: '다시 만들기', proj: -0.1, rep: 3 }, { label: '할인해 주기', cut: 0.2 }] },
-    { id: 'raffle', title: '경품 응모', text: '거래처 행사에서 경품 응모권을 받았어요.',
-      choices: [{ label: '응모하기', money: 8, luck: 0.5 }, { label: '동료에게 양보', cond: 5 }] },
-    { id: 'cat', title: '사무실 고양이', text: '길고양이가 사무실에 들어왔어요!',
-      choices: [{ label: '같이 지내기', cond: 15 }, { label: '보호소에 데려다주기', rep: 2 }] },
-    { id: 'press', title: '취재 요청', text: '지역 신문이 회사를 취재하고 싶대요.',
-      choices: [{ label: '인터뷰하기', rep: 3, cond: -5 }, { label: '광고비 내고 크게 싣기', money: -3, rep: 6 }] },
+    { id: 'overtime', title: LL.t('야근 자청'), text: LL.t('직원들이 프로젝트를 빨리 끝내자며 야근을 하겠대요.'), needProject: true,
+      choices: [{ label: LL.t('허락하기'), proj: 0.2, cond: -15 }, { label: LL.t('칼퇴시키기'), cond: 10 }] },
+    { id: 'dinner', title: LL.t('회식 제안'), text: LL.t('팀장이 다 같이 회식을 하자고 하네요.'),
+      choices: [{ label: LL.t('회식 가자!'), money: -4, cond: 25 }, { label: LL.t('이번엔 넘어가기'), cond: 0 }] },
+    { id: 'rush', title: LL.t('급한 의뢰'), text: LL.t('단골 고객이 급한 일을 맡기고 싶대요. 보상은 두둑해요.'),
+      choices: [{ label: LL.t('받기'), offer: true }, { label: LL.t('정중히 거절'), rep: 1 }] },
+    { id: 'investor', title: LL.t('투자 제안'), text: LL.t('투자자가 돈을 넣겠대요. 대신 실적 압박이 있어요.'),
+      choices: [{ label: LL.t('투자 받기'), money: 10, cond: -15 }, { label: LL.t('거절하기'), rep: 2 }] },
+    { id: 'seminar', title: LL.t('업계 세미나'), text: LL.t('업계 세미나에서 발표를 부탁받았어요.'),
+      choices: [{ label: LL.t('발표하기'), rep: 5, cond: -10 }, { label: LL.t('쉬기'), cond: 10 }] },
+    { id: 'training', title: LL.t('사내 교육'), text: LL.t('외부 강사를 불러 교육을 할 수 있어요.'),
+      choices: [{ label: LL.t('교육하기'), money: -4, xp: 4 }, { label: LL.t('이번엔 넘어가기'), cond: 0 }] },
+    { id: 'complaint', title: LL.t('고객 불만'), text: LL.t('진행 중인 프로젝트의 고객이 불만을 말해요.'), needProject: true,
+      choices: [{ label: LL.t('다시 만들기'), proj: -0.1, rep: 3 }, { label: LL.t('할인해 주기'), cut: 0.2 }] },
+    { id: 'raffle', title: LL.t('경품 응모'), text: LL.t('거래처 행사에서 경품 응모권을 받았어요.'),
+      choices: [{ label: LL.t('응모하기'), money: 8, luck: 0.5 }, { label: LL.t('동료에게 양보'), cond: 5 }] },
+    { id: 'cat', title: LL.t('사무실 고양이'), text: LL.t('길고양이가 사무실에 들어왔어요!'),
+      choices: [{ label: LL.t('같이 지내기'), cond: 15 }, { label: LL.t('보호소에 데려다주기'), rep: 2 }] },
+    { id: 'press', title: LL.t('취재 요청'), text: LL.t('지역 신문이 회사를 취재하고 싶대요.'),
+      choices: [{ label: LL.t('인터뷰하기'), rep: 3, cond: -5 }, { label: LL.t('광고비 내고 크게 싣기'), money: -3, rep: 6 }] },
     // 아파트 입주민 이벤트 (입주한 세대가 있을 때만)
-    { id: 'noise', title: '층간소음 민원', text: '아파트에 층간소음 민원이 들어왔어요.', needApt: true,
-      choices: [{ label: '직접 중재하기', money: -1, rent: 1 }, { label: '안내문 붙이기', rep: 3 }] },
-    { id: 'newlywed', title: '신혼부부 입주', text: '신혼부부가 이사 와서 떡을 돌렸어요.', needApt: true,
-      choices: [{ label: '다 같이 축하하기', cond: 15 }, { label: '관리비 깎아 주기', money: -1, rent: 2 }] },
-    { id: 'festival', title: '단지 축제', text: '입주민들이 단지 축제를 열자고 해요.', needApt: true,
-      choices: [{ label: '축제 열기', money: -3, rent: 3, cond: 10 }, { label: '이번엔 넘어가기', cond: 0 }] }
+    { id: 'noise', title: LL.t('층간소음 민원'), text: LL.t('아파트에 층간소음 민원이 들어왔어요.'), needApt: true,
+      choices: [{ label: LL.t('직접 중재하기'), money: -1, rent: 1 }, { label: LL.t('안내문 붙이기'), rep: 3 }] },
+    { id: 'newlywed', title: LL.t('신혼부부 입주'), text: LL.t('신혼부부가 이사 와서 떡을 돌렸어요.'), needApt: true,
+      choices: [{ label: LL.t('다 같이 축하하기'), cond: 15 }, { label: LL.t('관리비 깎아 주기'), money: -1, rent: 2 }] },
+    { id: 'festival', title: LL.t('단지 축제'), text: LL.t('입주민들이 단지 축제를 열자고 해요.'), needApt: true,
+      choices: [{ label: LL.t('축제 열기'), money: -3, rent: 3, cond: 10 }, { label: LL.t('이번엔 넘어가기'), cond: 0 }] }
   ];
   function findEvent(id) { return EVENTS.find(function (e) { return e.id === id; }) || null; }
 
@@ -423,18 +429,18 @@ window.LL = window.LL || {};
     const f = fmt || function (n) { return String(n); };
     const inc = E.getIncomePerCycle(s);
     const parts = [];
-    if (c.money) parts.push('돈 ' + (c.money > 0 ? '+' : '-') + f(round10(inc * Math.abs(c.money))));
-    if (c.cond) parts.push('컨디션 ' + (c.cond > 0 ? '+' : '') + c.cond);
+    if (c.money) parts.push(LL.t('돈 {0}{1}', [c.money > 0 ? '+' : '-', f(round10(inc * Math.abs(c.money)))]));
+    if (c.cond) parts.push(LL.t('컨디션 {0}{1}', [c.cond > 0 ? '+' : '', c.cond]));
     const gems = repAsGems(s, c);
     if (gems) parts.push('💎 +' + gems);
-    else if (c.rep) parts.push('평판 +' + c.rep);
-    if (c.proj) parts.push('프로젝트 ' + (c.proj > 0 ? '+' : '') + Math.round(c.proj * 100) + '%');
-    if (c.xp) parts.push('직원 경험치 +' + c.xp + '주');
-    if (c.offer) parts.push('큰 단기 의뢰 (보상 ×1.5)');
-    if (c.cut) parts.push('보상 -' + Math.round(c.cut * 100) + '%');
-    if (c.rent && LL.Apartment) parts.push('월세 ' + c.rent + '번분 +' + f(round10(LL.Apartment.rent(s) * c.rent)));
-    let text = parts.join(' · ') || '변화 없음';
-    if (c.luck) text = Math.round(c.luck * 100) + '% 확률로 ' + text;
+    else if (c.rep) parts.push(LL.t('평판 +{0}', [c.rep]));
+    if (c.proj) parts.push(LL.t('프로젝트 {0}{1}%', [c.proj > 0 ? '+' : '', Math.round(c.proj * 100)]));
+    if (c.xp) parts.push(LL.t('직원 경험치 +{0}주', [c.xp]));
+    if (c.offer) parts.push(LL.t('큰 단기 의뢰 (보상 ×1.5)'));
+    if (c.cut) parts.push(LL.t('보상 -{0}%', [Math.round(c.cut * 100)]));
+    if (c.rent && LL.Apartment) parts.push(LL.t('월세 {0}번분 +{1}', [c.rent, f(round10(LL.Apartment.rent(s) * c.rent))]));
+    let text = parts.join(' · ') || LL.t('변화 없음');
+    if (c.luck) text = LL.t('{0}% 확률로 {1}', [Math.round(c.luck * 100), text]);
     return text;
   }
   // 돈이 모자라면 고를 수 없음
@@ -463,12 +469,12 @@ window.LL = window.LL || {};
   function chooseEvent(s, index, fmt) {
     const ev = s.event && findEvent(s.event.id);
     const c = ev && ev.choices[index];
-    if (!c) return { ok: false, message: '이미 지나간 이벤트예요' };
+    if (!c) return { ok: false, message: LL.t('이미 지나간 이벤트예요') };
     const cost = choiceCost(s, c);
-    if (cost > s.money) return { ok: false, message: '돈이 ' + Math.ceil(cost - s.money) + ' 부족해요' };
+    if (cost > s.money) return { ok: false, message: LL.t('돈이 {0} 부족해요', [Math.ceil(cost - s.money)]) };
     s.event = null;
     s.stats.events = (s.stats.events || 0) + 1;
-    if (c.luck && Math.random() >= c.luck) return { ok: true, message: '아쉽게도 꽝이에요!', lucky: false };
+    if (c.luck && Math.random() >= c.luck) return { ok: true, message: LL.t('아쉽게도 꽝이에요!'), lucky: false };
     const inc = E.getIncomePerCycle(s);
     if (c.money > 0) earn(s, round10(inc * c.money));
     if (c.money < 0) s.money -= cost;
@@ -496,7 +502,7 @@ window.LL = window.LL || {};
       o.work = workFor(s, o.weeks);
       o.deadline = Math.ceil(o.weeks * KINDS.short.deadline);
       o.boost = 1.5;
-      o.title = '[급] ' + o.title;
+      o.title = LL.t('[급] {0}', [o.title]);
       if (s.projects.offers.length >= CFG.MAX_OFFERS) s.projects.offers.shift();
       s.projects.offers.push(o);
     }
@@ -506,34 +512,34 @@ window.LL = window.LL || {};
   // ---------- 업적 ----------
   //   check(s): 달성했는지. 이미 하고 있는 일을 해내면 자동으로 달성
   const ACHIEVEMENTS = [
-    { id: 'hire2',    name: '첫 동료',       desc: '직원 2명',              check: function (s) { return s.employees >= 2; } },
-    { id: 'hire10',   name: '북적이는 사무실', desc: '직원 10명',             check: function (s) { return s.employees >= 10; } },
-    { id: 'hire30',   name: '빈자리 없음',    desc: '직원 30명',             check: function (s) { return s.employees >= 30; } },
-    { id: 'desk5',    name: '최고의 책상',    desc: '책상 Lv.5',             check: function (s) { return s.deskLevel >= 5; } },
-    { id: 'facility', name: '첫 시설',       desc: '시설 하나 해금',         check: function (s) { return E.FACILITY_IDS.some(function (id) { return E.facilityLevel(s, id) > 0; }); } },
-    { id: 'facAll',   name: '시설 수집가',    desc: '시설 10개 모두 해금',     check: function (s) { return E.FACILITY_IDS.every(function (id) { return E.facilityLevel(s, id) > 0; }); } },
-    { id: 'floor2',   name: '위층으로',       desc: '2층 열기',              check: function (s) { return s.floors >= 2; } },
-    { id: 'floor5',   name: '옥상까지',       desc: '5층 열기',              check: function (s) { return s.floors >= 5; } },
-    { id: 'proj1',    name: '첫 납품',       desc: '프로젝트 1개 완료',       check: function (s) { return s.completedProjects >= 1; } },
-    { id: 'proj10',   name: '단골 고객',      desc: '프로젝트 10개 완료',      check: function (s) { return s.completedProjects >= 10; } },
-    { id: 'rank2',    name: '어엿한 회사',    desc: '중소기업 달성',          check: function (s) { return E.getRankIndex(s) >= 2; } },
-    { id: 'rank4',    name: '대기업',        desc: '대기업 달성',            check: function (s) { return E.getRankIndex(s) >= 4; } },
-    { id: 'veteran',  name: '베테랑',        desc: '직원 한 명 Lv.5',        check: function (s) { return s.staffXp.some(function (x) { return E.staffLevel(x) >= 5; }); } },
-    { id: 'crit',     name: '대박!',         desc: '대박 수익 1번',          check: function (s) { return s.stats.crits >= 1; } },
-    { id: 'rich',     name: '백만장자',       desc: '총 100만 벌기',          check: function (s) { return s.stats.earned >= 1000000; } },
-    { id: 'events10', name: '결정의 달인',    desc: '이벤트 10번 고르기',      check: function (s) { return (s.stats.events || 0) >= 10; } },
-    { id: 'hospital', name: '개원',          desc: '병원 개업',              check: function (s) { return !!s.hospital; } },
+    { id: 'hire2',    name: LL.t('첫 동료'),       desc: LL.t('직원 2명'),              check: function (s) { return s.employees >= 2; } },
+    { id: 'hire10',   name: LL.t('북적이는 사무실'), desc: LL.t('직원 10명'),             check: function (s) { return s.employees >= 10; } },
+    { id: 'hire30',   name: LL.t('빈자리 없음'),    desc: LL.t('직원 30명'),             check: function (s) { return s.employees >= 30; } },
+    { id: 'desk5',    name: LL.t('최고의 책상'),    desc: LL.t('책상 Lv.5'),             check: function (s) { return s.deskLevel >= 5; } },
+    { id: 'facility', name: LL.t('첫 시설'),       desc: LL.t('시설 하나 해금'),         check: function (s) { return E.FACILITY_IDS.some(function (id) { return E.facilityLevel(s, id) > 0; }); } },
+    { id: 'facAll',   name: LL.t('시설 수집가'),    desc: LL.t('시설 10개 모두 해금'),     check: function (s) { return E.FACILITY_IDS.every(function (id) { return E.facilityLevel(s, id) > 0; }); } },
+    { id: 'floor2',   name: LL.t('위층으로'),       desc: LL.t('2층 열기'),              check: function (s) { return s.floors >= 2; } },
+    { id: 'floor5',   name: LL.t('옥상까지'),       desc: LL.t('5층 열기'),              check: function (s) { return s.floors >= 5; } },
+    { id: 'proj1',    name: LL.t('첫 납품'),       desc: LL.t('프로젝트 1개 완료'),       check: function (s) { return s.completedProjects >= 1; } },
+    { id: 'proj10',   name: LL.t('단골 고객'),      desc: LL.t('프로젝트 10개 완료'),      check: function (s) { return s.completedProjects >= 10; } },
+    { id: 'rank2',    name: LL.t('어엿한 회사'),    desc: LL.t('중소기업 달성'),          check: function (s) { return E.getRankIndex(s) >= 2; } },
+    { id: 'rank4',    name: LL.t('대기업'),        desc: LL.t('대기업 달성'),            check: function (s) { return E.getRankIndex(s) >= 4; } },
+    { id: 'veteran',  name: LL.t('베테랑'),        desc: LL.t('직원 한 명 Lv.5'),        check: function (s) { return s.staffXp.some(function (x) { return E.staffLevel(x) >= 5; }); } },
+    { id: 'crit',     name: LL.t('대박!'),         desc: LL.t('대박 수익 1번'),          check: function (s) { return s.stats.crits >= 1; } },
+    { id: 'rich',     name: LL.t('백만장자'),       desc: LL.t('총 100만 벌기'),          check: function (s) { return s.stats.earned >= 1000000; } },
+    { id: 'events10', name: LL.t('결정의 달인'),    desc: LL.t('이벤트 10번 고르기'),      check: function (s) { return (s.stats.events || 0) >= 10; } },
+    { id: 'hospital', name: LL.t('개원'),          desc: LL.t('병원 개업'),              check: function (s) { return !!s.hospital; } },
     // 전통시장 (v1.4)
-    { id: 'market1',  name: '첫 장보기',      desc: '시장 가판대에서 하나 사기', check: function (s) { return !!(s.market && s.market.bought); } },
-    { id: 'petDecoAll', name: '패션 리더',    desc: '펫 꾸미기 12개 모두',    check: function (s) { return !!LL.Market && LL.Market.ownedPetDecos(s).length >= LL.Market.PET_DECOS.length; } },
-    { id: 'townDecoAll', name: '꾸며진 마을', desc: '마을 장식 12개 모두',    check: function (s) { return !!LL.Market && LL.Market.ownedTownDecos(s).length >= LL.Market.TOWN_DECOS.length; } },
+    { id: 'market1',  name: LL.t('첫 장보기'),      desc: LL.t('시장 가판대에서 하나 사기'), check: function (s) { return !!(s.market && s.market.bought); } },
+    { id: 'petDecoAll', name: LL.t('패션 리더'),    desc: LL.t('펫 꾸미기 12개 모두'),    check: function (s) { return !!LL.Market && LL.Market.ownedPetDecos(s).length >= LL.Market.PET_DECOS.length; } },
+    { id: 'townDecoAll', name: LL.t('꾸며진 마을'), desc: LL.t('마을 장식 12개 모두'),    check: function (s) { return !!LL.Market && LL.Market.ownedTownDecos(s).length >= LL.Market.TOWN_DECOS.length; } },
     // 시청 (v1.5)
-    { id: 'petition1', name: '첫 민원 해결',   desc: '시청 민원 1개 해결',      check: function (s) { return !!(s.hall && s.hall.solved >= 1); } },
-    { id: 'happy100',  name: '행복한 마을',    desc: '주민 만족도 100%',        check: function (s) { return !!(s.hall && s.hall.happy >= 100); } },
+    { id: 'petition1', name: LL.t('첫 민원 해결'),   desc: LL.t('시청 민원 1개 해결'),      check: function (s) { return !!(s.hall && s.hall.solved >= 1); } },
+    { id: 'happy100',  name: LL.t('행복한 마을'),    desc: LL.t('주민 만족도 100%'),        check: function (s) { return !!(s.hall && s.hall.happy >= 100); } },
     // 본사 타워 (v2.0)
-    { id: 'tower',     name: '리틀 루프 타워', desc: '본사 타워 완공',          check: function (s) { return !!LL.Tower && LL.Tower.complete(s); } }
+    { id: 'tower',     name: LL.t('리틀 루프 타워'), desc: LL.t('본사 타워 완공'),          check: function (s) { return !!LL.Tower && LL.Tower.complete(s); } }
   ].concat(ANNIVERSARIES.map(function (y) {
-    return { id: 'anniv' + y, name: '창립 ' + y + '주년', desc: '창립 후 ' + y + '년', anniv: y,
+    return { id: 'anniv' + y, name: LL.t('창립 {0}주년', [y]), desc: LL.t('창립 후 {0}년', [y]), anniv: y,
       check: function (s) { return foundedYears(s) >= y; } };
   }));
   // 업적 보상: 보석 💎 (쉬움 5 · 보통 10 · 어려움 20)

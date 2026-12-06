@@ -27,15 +27,15 @@ window.LL = window.LL || {};
   //   cycles: 공사비 = 한 번의 수익 × 이 값,  min: 최소 공사비
   //   kind: dig(터파기) · base(기초) · frame(골조 n층) · wall(외벽) · top(완공)
   const STEPS = [
-    { kind: 'dig',  name: '터파기',   cycles: 300, min: 30000000, text: '땅을 파고 가림막을 세워요' },
-    { kind: 'base', name: '기초 공사', cycles: 400, min: 40000000, text: '단단한 바닥과 크레인' }
+    { kind: 'dig',  name: LL.t('터파기'),   cycles: 300, min: 30000000, text: LL.t('땅을 파고 가림막을 세워요') },
+    { kind: 'base', name: LL.t('기초 공사'), cycles: 400, min: 40000000, text: LL.t('단단한 바닥과 크레인') }
   ];
   for (let f = 1; f <= CFG.FLOORS; f++) {
-    STEPS.push({ kind: 'frame', floor: f, name: '골조 ' + f + '층', cycles: 150 + f * 20, min: 15000000 + f * 2000000,
-      text: '철골을 한 층 올려요 · 모든 수익 +2%' });
+    STEPS.push({ kind: 'frame', floor: f, name: LL.t('골조 {0}층', [f]), cycles: 150 + f * 20, min: 15000000 + f * 2000000,
+      text: LL.t('철골을 한 층 올려요 · 모든 수익 +2%') });
   }
-  STEPS.push({ kind: 'wall', name: '외벽 공사', cycles: 500, min: 50000000, text: '유리창을 끼우고 불을 켜요' });
-  STEPS.push({ kind: 'top',  name: '완공',     cycles: 800, min: 80000000, text: '꼭대기에 회사 로고를 달아요 → 엔딩!' });
+  STEPS.push({ kind: 'wall', name: LL.t('외벽 공사'), cycles: 500, min: 50000000, text: LL.t('유리창을 끼우고 불을 켜요') });
+  STEPS.push({ kind: 'top',  name: LL.t('완공'),     cycles: 800, min: 80000000, text: LL.t('꼭대기에 회사 로고를 달아요 → 엔딩!') });
   const TOTAL = STEPS.length; // 14
 
   const BUY_IDS = { twOpen: true, twStep: true };
@@ -54,13 +54,13 @@ window.LL = window.LL || {};
   function nextStep(s) { return complete(s) ? null : STEPS[stepDone(s)]; }
   // 지금 공사 중인 단계 이름 (지도 이름표 · 위 알약)
   function stageText(s) {
-    if (!s.tower) return '착공 전';
-    if (complete(s)) return '완공';
+    if (!s.tower) return LL.t('착공 전');
+    if (complete(s)) return LL.t('완공');
     const n = stepDone(s);
-    if (n <= 1) return '터파기 끝';
-    if (n === 2) return '기초 끝';
-    if (n < 2 + CFG.FLOORS) return floors(s) + '층';
-    return '외벽 끝';
+    if (n <= 1) return LL.t('터파기 끝');
+    if (n === 2) return LL.t('기초 끝');
+    if (n < 2 + CFG.FLOORS) return LL.t('{0}층', [floors(s)]);
+    return LL.t('외벽 끝');
   }
 
   // 공사비: 타워 보너스를 뺀 한 번의 수익 기준

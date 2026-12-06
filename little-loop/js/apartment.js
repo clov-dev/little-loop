@@ -84,9 +84,9 @@ window.LL = window.LL || {};
 
   function pct(v) { return Math.round(v * 100) + '%'; }
   function upgradeText(key, lv) {
-    if (lv <= 0) return '효과 없음';
-    if (key === 'remodel') return '월세 ' + pct(CFG.REMODEL_PER_LV * lv) + ' 증가';
-    return '오프라인 보상 +' + pct(CFG.MANAGE_PER_LV * lv) + 'p';
+    if (lv <= 0) return LL.t('효과 없음');
+    if (key === 'remodel') return LL.t('월세 {0} 증가', [pct(CFG.REMODEL_PER_LV * lv)]);
+    return LL.t('오프라인 보상 +{0}p', [pct(CFG.MANAGE_PER_LV * lv)]);
   }
 
   // 구매했다고 가정한 상태에 적용 (economy.js의 afterBuy가 씀)

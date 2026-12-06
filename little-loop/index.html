@@ -158,6 +158,8 @@
     <button class="tap-start" id="startBtn" type="button">화면을 눌러 시작</button>
     <p class="title-note" id="startNote"></p>
     <span class="title-ver" id="titleVer"></span>
+    <!-- 언어 바꾸기: 한국어를 몰라도 찾기 쉽게 시작 화면 오른쪽 위에 지구본 -->
+    <button type="button" class="title-lang" id="titleLang" aria-label="Language · 언어"><canvas width="16" height="16" id="iconGlobe"></canvas><span id="titleLangText">English</span></button>
   </div>
 
   <!-- ===== 아래에서 올라오는 창 (업그레이드, 회사 현황) ===== -->
@@ -191,6 +193,10 @@
 </div>
 
 <!-- 스크립트 순서가 중요합니다: 경제 → 저장 → 소리 → 그림 → 화면 → 게임 -->
+<!-- 언어: 맨 먼저 (다른 파일이 불러올 때부터 LL.t로 글을 만듦) -->
+<script src="js/i18n.js"></script>
+<script src="js/lang-en.js"></script>
+<script>LL.translateDom();</script>
 <script src="js/economy.js"></script>
 <script src="js/company.js"></script>
 <script src="js/zoo.js"></script>

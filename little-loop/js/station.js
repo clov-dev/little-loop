@@ -31,9 +31,9 @@ window.LL = window.LL || {};
   };
   // 업그레이드 3개
   const UPGRADES = [
-    { key: 'lines',    id: 'stLines',    name: '노선 확장',   icon: 'station' },
-    { key: 'platform', id: 'stPlatform', name: '플랫폼 증설', icon: 'station' },
-    { key: 'tour',     id: 'stTour',     name: '관광 안내소', icon: 'gem' }
+    { key: 'lines',    id: 'stLines',    name: LL.t('노선 확장'),   icon: 'station' },
+    { key: 'platform', id: 'stPlatform', name: LL.t('플랫폼 증설'), icon: 'station' },
+    { key: 'tour',     id: 'stTour',     name: LL.t('관광 안내소'), icon: 'gem' }
   ];
   const BUY_IDS = { stOpen: 'open', stLines: 'lines', stPlatform: 'platform', stTour: 'tour' };
 
@@ -54,9 +54,9 @@ window.LL = window.LL || {};
 
   function pct(v) { return Math.round(v * 100) + '%'; }
   function upgradeText(key, lv) {
-    if (key === 'lines') return '기차 ' + (CFG.TRAIN_EVERY - lv) + '주마다';
-    if (key === 'platform') return '러시아워 ' + (CFG.RUSH_WEEKS + [0, 0, 1, 1, 2, 3][lv]) + '주';
-    return '💎 확률 ' + pct(CFG.GEM_BASE + CFG.GEM_PER_LV * lv);
+    if (key === 'lines') return LL.t('기차 {0}주마다', [CFG.TRAIN_EVERY - lv]);
+    if (key === 'platform') return LL.t('러시아워 {0}주', [CFG.RUSH_WEEKS + [0, 0, 1, 1, 2, 3][lv]]);
+    return LL.t('💎 확률 {0}', [pct(CFG.GEM_BASE + CFG.GEM_PER_LV * lv)]);
   }
 
   // ---------- 비용 ----------

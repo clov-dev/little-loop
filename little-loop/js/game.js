@@ -68,6 +68,7 @@ window.LL = window.LL || {};
     Office.init(document.getElementById('officeCanvas'));
     UI.init({
       start: startGame,
+      language: openLanguage,
       buy: buy,
       openMenu: openMenu,
       changeFloor: changeFloor,
@@ -99,7 +100,7 @@ window.LL = window.LL || {};
       pull: doPull,
       // tab: 'deco'를 주면 [꾸미기] 탭으로 엶 (시장 창의 "펫 꾸미기는 동물원에서" 버튼)
       openZoo: function (tab) {
-        if (!LL.Zoo.unlocked(state)) { UI.toast('대기업이 되면 동물원이 열려요', 'error'); Sound.play('error'); return; }
+        if (!LL.Zoo.unlocked(state)) { UI.toast(LL.t('대기업이 되면 동물원이 열려요'), 'error'); Sound.play('error'); return; }
         Sound.play('click');
         UI.openSheet('zoo', state, tab === 'deco' ? 'deco' : undefined);
       },
@@ -127,15 +128,15 @@ window.LL = window.LL || {};
         // 카페: 열 수 있으면 업그레이드 창의 카페 탭으로 (개업 버튼)
         if (id === 'cafe' && LL.Cafe.unlocked(state)) { Sound.play('click'); UI.openSheet('upgrades', state, 'cafe'); return; }
         Sound.play('error');
-        if (id === 'hospital') UI.toast('오피스를 다 채우고 대기업이 되면 병원을 열 수 있어요', 'error');
-        else if (id === 'zoo') UI.toast('대기업이 되면 동물원이 열려요', 'error');
-        else if (id === 'cafe') UI.toast('소기업이 되면 카페거리를 열 수 있어요', 'error');
-        else if (id === 'apt') UI.toast('병원을 ' + LL.Apartment.CFG.UNLOCK_WARDS + '병동까지 키우면 아파트를 지을 수 있어요', 'error');
-        else if (id === 'station') UI.toast('병원을 ' + LL.Station.CFG.UNLOCK_WARDS + '병동까지 키우면 역을 지을 수 있어요', 'error');
-        else if (id === 'market') UI.toast('병원을 ' + LL.Market.CFG.UNLOCK_WARDS + '병동까지 키우면 전통시장을 지을 수 있어요', 'error');
-        else if (id === 'hall') UI.toast('시장 "가판대 확장"을 Lv.' + LL.CityHall.CFG.UNLOCK_STALLS + '까지 올리면 시청을 지을 수 있어요', 'error');
-        else if (id === 'tower' && state.hall) UI.toast('시청 민원을 해결해 주민 만족도가 100%가 되면 본사 타워를 착공할 수 있어요', 'error');
-        else UI.toast('🚧 다음 구역을 준비하고 있어요!', 'error');
+        if (id === 'hospital') UI.toast(LL.t('오피스를 다 채우고 대기업이 되면 병원을 열 수 있어요'), 'error');
+        else if (id === 'zoo') UI.toast(LL.t('대기업이 되면 동물원이 열려요'), 'error');
+        else if (id === 'cafe') UI.toast(LL.t('소기업이 되면 카페거리를 열 수 있어요'), 'error');
+        else if (id === 'apt') UI.toast(LL.t('병원을 {0}병동까지 키우면 아파트를 지을 수 있어요', [LL.Apartment.CFG.UNLOCK_WARDS]), 'error');
+        else if (id === 'station') UI.toast(LL.t('병원을 {0}병동까지 키우면 역을 지을 수 있어요', [LL.Station.CFG.UNLOCK_WARDS]), 'error');
+        else if (id === 'market') UI.toast(LL.t('병원을 {0}병동까지 키우면 전통시장을 지을 수 있어요', [LL.Market.CFG.UNLOCK_WARDS]), 'error');
+        else if (id === 'hall') UI.toast(LL.t('시장 "가판대 확장"을 Lv.{0}까지 올리면 시청을 지을 수 있어요', [LL.CityHall.CFG.UNLOCK_STALLS]), 'error');
+        else if (id === 'tower' && state.hall) UI.toast(LL.t('시청 민원을 해결해 주민 만족도가 100%가 되면 본사 타워를 착공할 수 있어요'), 'error');
+        else UI.toast(LL.t('🚧 다음 구역을 준비하고 있어요!'), 'error');
       },
       equipPet: function (id) {
         const res = LL.Zoo.equip(state, id);
@@ -238,13 +239,11 @@ window.LL = window.LL || {};
     Sound.play('click'); // 첫 클릭에서 오디오를 깨워 둠
     if (TabLock.otherTabActive()) {
       UI.showModal({
-        title: '다른 탭에서 플레이 중',
-        html: '<p>이 게임이 다른 탭에서 이미 열려 있어요.<br>' +
-          '두 탭에서 동시에 진행하면 저장이 꼬일 수 있어요.</p>' +
-          '<p class="muted">여기서 플레이하면 다른 탭은 멈추고, 그 진행을 이어받아요.</p>',
+        title: LL.t('다른 탭에서 플레이 중'),
+        html: LL.t('<p>이 게임이 다른 탭에서 이미 열려 있어요.<br>두 탭에서 동시에 진행하면 저장이 꼬일 수 있어요.</p><p class="muted">여기서 플레이하면 다른 탭은 멈추고, 그 진행을 이어받아요.</p>'),
         buttons: [
-          { label: '이 탭에서 플레이', cls: 'primary', onClick: takeOverFromOtherTab },
-          { label: '취소' }
+          { label: LL.t('이 탭에서 플레이'), cls: 'primary', onClick: takeOverFromOtherTab },
+          { label: LL.t('취소') }
         ]
       });
       return;
@@ -256,7 +255,7 @@ window.LL = window.LL || {};
   // 잠시 기다렸다가 최신 저장을 불러와 시작
   function takeOverFromOtherTab() {
     TabLock.claim();
-    UI.toast('다른 탭의 진행을 불러오는 중...', 'ok');
+    UI.toast(LL.t('다른 탭의 진행을 불러오는 중...'), 'ok');
     setTimeout(function () {
       const loaded = Save.load();
       if (loaded) { state = loaded; hasSave = true; viewFloor = latestFloor(); }
@@ -269,9 +268,9 @@ window.LL = window.LL || {};
     running = false;
     lockLost = true;
     UI.showModal({
-      title: '다른 탭에서 열렸어요',
-      html: '<p>다른 탭에서 열어서 이 탭은 멈췄어요.<br>진행은 저장되어 있어요.</p>',
-      buttons: [{ label: '이 탭에서 다시 플레이', cls: 'primary', onClick: function () { location.reload(); } }]
+      title: LL.t('다른 탭에서 열렸어요'),
+      html: LL.t('<p>다른 탭에서 열어서 이 탭은 멈췄어요.<br>진행은 저장되어 있어요.</p>'),
+      buttons: [{ label: LL.t('이 탭에서 다시 플레이'), cls: 'primary', onClick: function () { location.reload(); } }]
     });
   }
 
@@ -288,7 +287,7 @@ window.LL = window.LL || {};
       const ot = LL.Hospital.offlineTrust(state, now - state.lastSaved);
       if (ot >= 0.1) {
         const up = LL.Hospital.addTrust(state, ot);
-        setTimeout(function () { UI.toast('🏥 자리 비운 동안 외래 진료로 신뢰도 +' + LL.Hospital.fmtTrust(ot), 'ok'); }, 600);
+        setTimeout(function () { UI.toast(LL.t('🏥 자리 비운 동안 외래 진료로 신뢰도 +{0}', [LL.Hospital.fmtTrust(ot)]), 'ok'); }, 600);
         if (up >= 0) queueHospitalRankUp(up);
       }
     }
@@ -322,7 +321,7 @@ window.LL = window.LL || {};
       UI.bumpMoney();
       Sound.play('reward');
       Office.celebrate('offline', state);
-      UI.toast('오프라인 보상 ' + UI.fmt(amount) + ' 받았어요', 'ok');
+      UI.toast(LL.t('오프라인 보상 {0} 받았어요', [UI.fmt(amount)]), 'ok');
     }, E.getOfflineRate(state));
   }
 
@@ -362,22 +361,21 @@ window.LL = window.LL || {};
     if (train.rush > 0) amount += Math.round(amount / cycles * train.rush * (rushMult - 1));
     if (train.trains > 0) {
       state.stats.trains = (state.stats.trains || 0) + train.trains; // 시청 민원 "기차 맞이"용
-      UI.toast('🚆 기차 도착! 러시아워 ' + LL.Station.rushWeeks(state) + '주 동안 수익 ×' + rushMult +
-        (train.gems ? ' · 관광객이 💎 ' + train.gems + '개를 줬어요' : ''), 'ok');
+      UI.toast(LL.t('🚆 기차 도착! 러시아워 {0}주 동안 수익 ×{1}{2}', [LL.Station.rushWeeks(state), rushMult, train.gems ? LL.t(' · 관광객이 💎 {0}개를 줬어요', [train.gems]) : '']), 'ok');
       Sound.play('reward', 'auto');
       if (zone === 'station') Office.celebrateStation();
     }
     // 전통시장: 장날이 되면 가판대가 새로 채워짐 (켜 둔 동안만)
     if (LL.Market.payCycles(state, cycles) && !train.trains) {
-      UI.toast('🏮 장이 섰어요! 시장 가판대 물건이 바뀌었어요', 'ok');
+      UI.toast(LL.t('🏮 장이 섰어요! 시장 가판대 물건이 바뀌었어요'), 'ok');
       Sound.play('reward', 'auto');
       if (zone === 'market') Office.celebrateMarket();
     }
     // 시청: 임기가 끝나면 새 임기 · 새 정책 카드 (켜 둔 동안만)
     if (LL.CityHall.payCycles(state, cycles)) {
-      UI.toast('🏛 ' + state.hall.term + '대 시장 임기 시작! 새 정책을 골라 주세요 (오른쪽 위)', 'ok');
+      UI.toast(LL.t('🏛 {0}대 시장 임기 시작! 새 정책을 골라 주세요 (오른쪽 위)', [state.hall.term]), 'ok');
       Sound.play('event', 'alert');
-      markTabTitle('🏛 새 임기!');
+      markTabTitle(LL.t('🏛 새 임기!'));
     }
     Company.earn(state, amount);
     state.monthStats.revenue += amount;
@@ -385,7 +383,7 @@ window.LL = window.LL || {};
     nextPayAt += cycles * ms;
     if (nextPayAt <= now) nextPayAt = now + ms;
     // 시각 피드백
-    UI.floatText((train.rush > 0 && cycles === 1 ? '🚆×' + rushMult + ' ' : '') + (crit ? '대박! ×' + critMult + ' ' : '') + '+' + UI.fmt(amount), crit || train.rush > 0);
+    UI.floatText((train.rush > 0 && cycles === 1 ? '🚆×' + rushMult + ' ' : '') + (crit ? LL.t('대박! ×{0} ', [critMult]) : '') + '+' + UI.fmt(amount), crit || train.rush > 0);
     UI.bumpMoney();
     Tutorial.notifyPaid();
     if (crit) Sound.play('reward', 'crit');
@@ -398,7 +396,7 @@ window.LL = window.LL || {};
     handleCompanyEvents(Company.tick(state, cycles));
     handleHospitalEvents(LL.Hospital.tick(state, cycles));
     if (LL.Tower.complete(state) && Company.foundedYears(state) > yearBefore && !endingPlaying) {
-      UI.toast('🎆 창립 ' + Company.foundedYears(state) + '주년! 본사 타워 위로 폭죽이 터져요', 'ok');
+      UI.toast(LL.t('🎆 창립 {0}주년! 본사 타워 위로 폭죽이 터져요', [Company.foundedYears(state)]), 'ok');
       Office.towerFireworks(5);
       Sound.play('firework', 'auto');
     }
@@ -414,12 +412,12 @@ window.LL = window.LL || {};
     let important = false;
     events.forEach(function (ev) {
       if (ev.type === 'emergency') {
-        UI.toast('🚑 응급 환자: ' + ev.name + ' (오른쪽 위를 눌러요)', 'error');
+        UI.toast(LL.t('🚑 응급 환자: {0} (오른쪽 위를 눌러요)', [ev.name]), 'error');
         Sound.play('siren', 'alert');
-        markTabTitle('🚑 응급 환자!');
+        markTabTitle(LL.t('🚑 응급 환자!'));
         important = true;
       } else if (ev.type === 'autoTreat') {
-        UI.toast('🚑 응급팀이 ' + ev.name + '를 치료했어요 · 신뢰도 +' + ev.trust + ' · +' + UI.fmt(ev.money), 'ok');
+        UI.toast(LL.t('🚑 응급팀이 {0}를 치료했어요 · 신뢰도 +{1} · +{2}', [ev.name, ev.trust, UI.fmt(ev.money)]), 'ok');
         UI.bumpMoney();
         if (ev.rankUp >= 0) queueHospitalRankUp(ev.rankUp);
         important = true;
@@ -457,27 +455,27 @@ window.LL = window.LL || {};
     events.forEach(function (ev) {
       if (ev.type === 'done') {
         const p = ev.project;
-        UI.toast('프로젝트 완료! "' + p.title + '" +' + UI.fmt(p.reward) + ' · 평판 +' + p.rep, 'ok');
+        UI.toast(LL.t('프로젝트 완료! "{0}" +{1} · 평판 +{2}', [p.title, UI.fmt(p.reward), p.rep]), 'ok');
         UI.floatText('+' + UI.fmt(p.reward), true);
         Sound.play('reward', 'auto');
         Office.celebrate('offline', state);
       } else if (ev.type === 'fail') {
-        UI.toast('기한 초과로 "' + ev.project.title + '" 프로젝트에 실패했어요', 'error');
+        UI.toast(LL.t('기한 초과로 "{0}" 프로젝트에 실패했어요', [ev.project.title]), 'error');
         Sound.play('error', 'auto');
       } else if (ev.type === 'eventCard') {
-        UI.toast('✉ 이벤트: ' + ev.event.title + ' (오른쪽 위를 눌러요)', 'ok');
+        UI.toast(LL.t('✉ 이벤트: {0} (오른쪽 위를 눌러요)', [ev.event.title]), 'ok');
         Sound.play('event', 'alert');
-        markTabTitle('✉ 이벤트!');
+        markTabTitle(LL.t('✉ 이벤트!'));
       } else if (ev.type === 'autoAccept') {
-        UI.toast('자동 수락: "' + ev.project.title + '"', 'ok');
+        UI.toast(LL.t('자동 수락: "{0}"', [ev.project.title]), 'ok');
       } else if (ev.type === 'rent') {
         // 아파트 월세: 4주마다 한 번에
-        UI.toast('🏠 월세가 들어왔어요! +' + UI.fmt(ev.amount) + (ev.times > 1 ? ' (' + ev.times + '달치)' : ''), 'ok');
+        UI.toast(LL.t('🏠 월세가 들어왔어요! +{0}{1}', [UI.fmt(ev.amount), ev.times > 1 ? LL.t(' ({0}달치)', [ev.times]) : '']), 'ok');
         UI.floatText('🏠 +' + UI.fmt(ev.amount), true);
         Sound.play('reward', 'auto');
         if (zone === 'apt') Office.celebrateApt('rent');
       } else if (ev.type === 'levelUp') {
-        UI.toast('직원 레벨 업! ×' + ev.count + ' · 수익 +' + ev.count, 'ok');
+        UI.toast(LL.t('직원 레벨 업! ×{0} · 수익 +{1}', [ev.count, ev.count]), 'ok');
         Sound.play('upgrade', 'auto');
       } else if (ev.type === 'rankUp') {
         Sound.play('expand', 'auto');
@@ -496,13 +494,13 @@ window.LL = window.LL || {};
     achieveCheckAt = now + 500;
     const res = Company.checkAchievements(state);
     if (!res) return;
-    const name = res.list.length === 1 ? '"' + res.list[0].name + '"' : res.list.length + '개';
+    const name = res.list.length === 1 ? '"' + res.list[0].name + '"' : LL.t('{0}개', [res.list.length]);
     // 창립 기념일만 있으면 따로 축하 (가장 큰 기념일 이름으로)
     const annivs = res.list.filter(function (a) { return a.anniv; });
     if (annivs.length === res.list.length) {
-      UI.toast('🎉 창립 ' + annivs[annivs.length - 1].anniv + '주년을 축하해요! 💎+' + res.gems, 'ok');
+      UI.toast(LL.t('🎉 창립 {0}주년을 축하해요! 💎+{1}', [annivs[annivs.length - 1].anniv, res.gems]), 'ok');
     } else {
-      UI.toast('업적 ' + name + ' 달성! 💎+' + res.gems, 'ok');
+      UI.toast(LL.t('업적 {0} 달성! 💎+{1}', [name, res.gems]), 'ok');
     }
     UI.floatText('💎+' + res.gems, true);
     Sound.play('reward');
@@ -519,7 +517,7 @@ window.LL = window.LL || {};
       } else {
         // 팝업을 끈 경우: 알림만 띄우고 보너스 자동 지급
         const bonus = Company.claimSettlement(state);
-        UI.toast(st.label + ' 결산 · 평판 +' + st.rep + (bonus ? ' · 보너스 +' + UI.fmt(bonus) : ''), 'ok');
+        UI.toast(LL.t('{0} 결산 · 평판 +{1}{2}', [st.label, st.rep, bonus ? LL.t(' · 보너스 +{0}', [UI.fmt(bonus)]) : '']), 'ok');
         saveNow();
       }
       return;
@@ -545,7 +543,7 @@ window.LL = window.LL || {};
     if (res.ok) saveNow();
   }
   function abandonProject(id) {
-    UI.confirmBox('프로젝트 포기', '진행한 일은 모두 사라지고 보상도 받을 수 없어요.<br>포기할까요?', '포기', function () {
+    UI.confirmBox(LL.t('프로젝트 포기'), LL.t('진행한 일은 모두 사라지고 보상도 받을 수 없어요.<br>포기할까요?'), LL.t('포기'), function () {
       const res = Company.abandon(state, id);
       UI.toast(res.message, res.ok ? 'ok' : 'error');
       saveNow();
@@ -720,12 +718,12 @@ window.LL = window.LL || {};
     if (!running) return;
     const item = E.getShopItems(state, zone).find(function (it) { return it && it.id === id; });
     if (item && item.status === 'locked') {
-      UI.toast(item.lockText + ' · ' + (item.lockHint || '프로젝트를 끝내 평판을 쌓으세요'), 'error');
+      UI.toast(item.lockText + ' · ' + (item.lockHint || LL.t('프로젝트를 끝내 평판을 쌓으세요')), 'error');
       Sound.play('error');
       return;
     }
     if (!item || item.status !== 'need') return;
-    UI.toast(UI.fmt(item.need) + ' 더 모으면 살 수 있어요', 'error');
+    UI.toast(LL.t('{0} 더 모으면 살 수 있어요', [UI.fmt(item.need)]), 'error');
     Sound.play('error');
   }
 
@@ -749,6 +747,16 @@ window.LL = window.LL || {};
     saveNow();
   }
 
+  // 언어 고르기 (시작 화면 지구본 · 메뉴): 설정에 저장 → 진행 저장 → 새로고침
+  function openLanguage() {
+    UI.showLanguagePicker(function (lang) {
+      settings.lang = lang;
+      Save.saveSettings(settings);
+      if (running) saveNow();
+      location.reload();
+    });
+  }
+
   // 설정 창 (오디오 · 게임 · 저장 탭)
   function openSettings() {
     UI.showSettings(settings, {
@@ -762,7 +770,12 @@ window.LL = window.LL || {};
       onSaveNow: function () {
         if (!running) return;
         saveNow();
-        UI.toast('저장했어요', 'ok');
+        UI.toast(LL.t('저장했어요'), 'ok');
+      },
+      // 언어 바꾸기: 진행을 저장하고 새로고침 (설정은 onChange가 이미 저장)
+      onLanguage: function () {
+        if (running) saveNow();
+        location.reload();
       },
       // 저장 코드 복사: 지금 상태를 먼저 저장한 뒤 코드로 바꿈
       onExport: function () {
@@ -782,9 +795,9 @@ window.LL = window.LL || {};
   // 저장 코드 불러오기: 코드 확인 → 지금 진행 백업 → 바꾼 뒤 새로고침
   function importSave(text) {
     const loaded = Save.importCode(text);
-    if (!loaded) { UI.toast('저장 코드가 올바르지 않아요', 'error'); Sound.play('error'); return; }
+    if (!loaded) { UI.toast(LL.t('저장 코드가 올바르지 않아요'), 'error'); Sound.play('error'); return; }
     UI.hideModal();
-    UI.confirmBox('저장 코드 불러오기', '돈 ' + UI.fmt(loaded.money) + ' · 직원 ' + loaded.employees + '명 진행으로 바꿀까요?<br>지금 진행은 백업돼요.', '불러오기', function () {
+    UI.confirmBox(LL.t('저장 코드 불러오기'), LL.t('돈 {0} · 직원 {1}명 진행으로 바꿀까요?<br>지금 진행은 백업돼요.', [UI.fmt(loaded.money), loaded.employees]), LL.t('불러오기'), function () {
       saveNow();
       Save.backup(state);
       blockSave = true;          // 새로고침하면서 지금 상태가 다시 저장되지 않게
@@ -845,9 +858,9 @@ window.LL = window.LL || {};
       Sound.play('expand');
       modalQueue.push(function () {
         UI.showModal({
-          title: '주민 만족도 100%! 🎉',
-          html: '<p>마을 사람들이 모두 행복해졌어요.</p><p>이제 마지막 칸 <b>본사 타워</b>를 착공할 수 있어요! 🏗</p><p class="muted">민원은 계속 들어오고, 해결하면 💎와 돈을 받아요.</p>',
-          buttons: [{ label: '타워로 가기', cls: 'primary', onClick: function () { zone = 'tower'; Office.clearParticles(); } }, { label: '나중에' }]
+          title: LL.t('주민 만족도 100%! 🎉'),
+          html: LL.t('<p>마을 사람들이 모두 행복해졌어요.</p><p>이제 마지막 칸 <b>본사 타워</b>를 착공할 수 있어요! 🏗</p><p class="muted">민원은 계속 들어오고, 해결하면 💎와 돈을 받아요.</p>'),
+          buttons: [{ label: LL.t('타워로 가기'), cls: 'primary', onClick: function () { zone = 'tower'; Office.clearParticles(); } }, { label: LL.t('나중에') }]
         });
       });
     }
@@ -921,7 +934,7 @@ window.LL = window.LL || {};
     saveNow();
     UI.showPetResult(state, res, function () {
       LL.Zoo.equip(state, res.pet.id);
-      UI.toast(LL.Zoo.findPet(res.pet.id).name + '와(과) 함께해요!', 'ok');
+      UI.toast(LL.t('{0}와(과) 함께해요!', [LL.Zoo.findPet(res.pet.id).name]), 'ok');
       saveNow();
     });
   }
@@ -935,7 +948,7 @@ window.LL = window.LL || {};
       if (!res.ok) { UI.toast(res.message, 'error'); Sound.play('error'); return; }
       UI.toast(res.message, res.lucky === false ? 'error' : 'ok');
       Sound.play(res.lucky === false ? 'error' : 'reward');
-      if (res.levelUps > 0) UI.toast('직원 레벨 업! ×' + res.levelUps, 'ok');
+      if (res.levelUps > 0) UI.toast(LL.t('직원 레벨 업! ×{0}', [res.levelUps]), 'ok');
       UI.bumpMoney();
       saveNow();
     });
@@ -953,63 +966,64 @@ window.LL = window.LL || {};
   function openMenu() {
     Sound.play('click');
     UI.showModal({
-      title: '메뉴',
+      title: LL.t('메뉴'),
       html: '',
       buttons: [
-        { label: '계속하기', cls: 'primary' },
-        { label: '튜토리얼', onClick: function () { UI.closeSheet(); Tutorial.startReplay(); } },
-        { label: (LL.News.hasUnseen(settings.newsSeen) ? '● ' : '') + '새 소식', onClick: openNews },
-        { label: '설정', onClick: openSettings }
+        { label: LL.t('계속하기'), cls: 'primary' },
+        { label: LL.t('튜토리얼'), onClick: function () { UI.closeSheet(); Tutorial.startReplay(); } },
+        { label: LL.t('{0}새 소식', [LL.News.hasUnseen(settings.newsSeen) ? '● ' : '']), onClick: openNews },
+        { label: LL.t('설정'), onClick: openSettings },
+        { label: LL.lang === 'en' ? '🌐 Language · 언어' : '🌐 언어 · Language', onClick: openLanguage }
       ],
       dev: !DEV_MODE ? null : [
-        { label: '돈 +100', onClick: function () { if (!running) return; state.money += 100; UI.bumpMoney(); saveNow(); } },
-        { label: '돈 +10만', onClick: function () { if (!running) return; state.money += 100000; UI.bumpMoney(); saveNow(); } },
-        { label: '평판 +50', onClick: function () { if (!running) return; handleCompanyEvents(devAddRep(50)); } },
-        { label: '10주 지나가기', onClick: function () { if (!running) return; handleCompanyEvents(Company.tick(state, 10)); } },
-        { label: '타워: 만족도 100% · 완공 직전까지 짓기', onClick: function () {
+        { label: LL.t('돈 +100'), onClick: function () { if (!running) return; state.money += 100; UI.bumpMoney(); saveNow(); } },
+        { label: LL.t('돈 +10만'), onClick: function () { if (!running) return; state.money += 100000; UI.bumpMoney(); saveNow(); } },
+        { label: LL.t('평판 +50'), onClick: function () { if (!running) return; handleCompanyEvents(devAddRep(50)); } },
+        { label: LL.t('10주 지나가기'), onClick: function () { if (!running) return; handleCompanyEvents(Company.tick(state, 10)); } },
+        { label: LL.t('타워: 만족도 100% · 완공 직전까지 짓기'), onClick: function () {
           if (!running) return;
           if (!state.hall) LL.CityHall.build(state);
           state.hall.happy = 100;
           state.tower = { step: LL.Tower.TOTAL - 1 };
           state.money += LL.Tower.stepCost(state, LL.Tower.STEPS[LL.Tower.TOTAL - 1]);
           zone = 'tower'; Office.clearParticles(); UI.bumpMoney(); saveNow();
-          UI.toast('완공 직전이에요 (시험용). 큰 버튼으로 완공!', 'ok');
+          UI.toast(LL.t('완공 직전이에요 (시험용). 큰 버튼으로 완공!'), 'ok');
         } },
-        { label: '타워: 착공 전으로 (만족도 100%)', onClick: function () {
+        { label: LL.t('타워: 착공 전으로 (만족도 100%)'), onClick: function () {
           if (!running) return;
           if (!state.hall) LL.CityHall.build(state);
           state.hall.happy = 100; state.tower = null; state.ending = null;
           if (state.achievements) delete state.achievements.tower;
           zone = 'tower'; Office.clearParticles(); saveNow();
         } },
-        { label: '시청 임기 바로 넘기기', onClick: function () { if (!running || !state.hall) return; state.hall.termLeft = 1; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
-        { label: '이벤트 카드 바로 받기', onClick: function () { if (!running) return; state.event = null; state.nextEventIn = 1; handleCompanyEvents(Company.tick(state, 1)); } },
-        { label: '다음 수익 바로 받기', onClick: function () { if (!running) return; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
-        { label: '만렙 만들기 (모든 구역 · 건물 전부 최대)', onClick: devMaxOut },
-        { label: '꾸미기 목록 보기 (펫 12 · 마을 12)', onClick: function () {
+        { label: LL.t('시청 임기 바로 넘기기'), onClick: function () { if (!running || !state.hall) return; state.hall.termLeft = 1; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
+        { label: LL.t('이벤트 카드 바로 받기'), onClick: function () { if (!running) return; state.event = null; state.nextEventIn = 1; handleCompanyEvents(Company.tick(state, 1)); } },
+        { label: LL.t('다음 수익 바로 받기'), onClick: function () { if (!running) return; nextPayAt = Date.now(); processIncome(Date.now()); saveNow(); } },
+        { label: LL.t('만렙 만들기 (모든 구역 · 건물 전부 최대)'), onClick: devMaxOut },
+        { label: LL.t('꾸미기 목록 보기 (펫 12 · 마을 12)'), onClick: function () {
           UI.showDecoList(state, function () {
             if (!running) return;
             LL.Market.PET_DECOS.forEach(function (d) { state.petDeco.owned[d.id] = true; });
             LL.Market.TOWN_DECOS.forEach(function (d) { state.townDeco[d.id] = true; });
             if (state.market) state.market.stock = { ex: state.market.stock.ex, pet: [], town: [] };
             saveNow();
-            UI.toast('꾸미기를 모두 받았어요 (시험용)', 'ok');
+            UI.toast(LL.t('꾸미기를 모두 받았어요 (시험용)'), 'ok');
           });
         } },
-        { label: '오프라인 1시간 테스트 (새로고침)', onClick: devOfflineTest },
-        { label: '저장 데이터 초기화', cls: 'danger', onClick: devResetSave }
+        { label: LL.t('오프라인 1시간 테스트 (새로고침)'), onClick: devOfflineTest },
+        { label: LL.t('저장 데이터 초기화'), cls: 'danger', onClick: devResetSave }
       ]
     });
   }
 
   // 새로 하기 (설정 → 게임): 지금 진행을 백업하고 처음부터
   function askRestart() {
-    UI.confirmBox('새로 하기', '처음부터 다시 시작할까요?<br>지금 진행은 백업한 뒤 지워져요.', '새로 하기', function () {
+    UI.confirmBox(LL.t('새로 하기'), LL.t('처음부터 다시 시작할까요?<br>지금 진행은 백업한 뒤 지워져요.'), LL.t('새로 하기'), function () {
       saveNow();          // 재시작 직전 저장
       Save.backup(state); // 이전 진행을 백업 키에 보관
       resetToNewGame();
       if (!running) startGame();
-      UI.toast('새 게임을 시작했어요', 'ok');
+      UI.toast(LL.t('새 게임을 시작했어요'), 'ok');
     });
   }
 
@@ -1072,7 +1086,7 @@ window.LL = window.LL || {};
     UI.bumpMoney();
     handleCompanyEvents(devAddRep(Math.max(0, top - state.reputation)));
     saveNow();
-    UI.toast('만렙으로 만들었어요 (모든 구역 최대)', 'ok');
+    UI.toast(LL.t('만렙으로 만들었어요 (모든 구역 최대)'), 'ok');
   }
 
   // 마지막 저장 시간을 1시간 전으로 옮기고 새로고침 → 오프라인 보상 확인용
@@ -1082,14 +1096,14 @@ window.LL = window.LL || {};
     blockSave = true;
     if (!Save.shiftLastSaved(-60 * 60 * 1000)) {
       blockSave = false;
-      UI.toast('저장소를 쓸 수 없어 테스트할 수 없어요', 'error');
+      UI.toast(LL.t('저장소를 쓸 수 없어 테스트할 수 없어요'), 'error');
       return;
     }
     location.reload();
   }
 
   function devResetSave() {
-    UI.confirmBox('저장 데이터 초기화', '저장된 데이터를 모두 지우고 새로고침해요.<br>되돌릴 수 없어요.', '초기화', function () {
+    UI.confirmBox(LL.t('저장 데이터 초기화'), LL.t('저장된 데이터를 모두 지우고 새로고침해요.<br>되돌릴 수 없어요.'), LL.t('초기화'), function () {
       blockSave = true;
       Save.clear();
       location.reload();

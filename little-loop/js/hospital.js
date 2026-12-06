@@ -35,19 +35,19 @@ window.LL = window.LL || {};
   // 환자 무게: 경증 · 중증 · 위급
   //   trust: 신뢰도, money: 병원 한 번의 수익 × 이 값, equip·doctors: 치료에 필요한 장비 레벨·의사 수
   const LEVELS = [
-    { name: '경증', trust: 3,  money: 4,  equip: 0, doctors: 1, chance: 0.6 },
-    { name: '중증', trust: 8,  money: 8,  equip: 2, doctors: 1, chance: 0.3 },
-    { name: '위급', trust: 20, money: 15, equip: 3, doctors: 3, chance: 0.1 }
+    { name: LL.t('경증'), trust: 3,  money: 4,  equip: 0, doctors: 1, chance: 0.6 },
+    { name: LL.t('중증'), trust: 8,  money: 8,  equip: 2, doctors: 1, chance: 0.3 },
+    { name: LL.t('위급'), trust: 20, money: 15, equip: 3, doctors: 3, chance: 0.1 }
   ];
   const CASES = [
-    { id: 'cold',    name: '감기 환자',      level: 0 },
-    { id: 'ankle',   name: '발목을 삔 환자',  level: 0 },
-    { id: 'stomach', name: '배탈 난 환자',    level: 0 },
-    { id: 'fever',   name: '고열 어린이',     level: 1 },
-    { id: 'car',     name: '교통사고 환자',   level: 1 },
-    { id: 'bone',    name: '골절 환자',       level: 1 },
-    { id: 'heart',   name: '심장마비 환자',   level: 2 },
-    { id: 'surgery', name: '응급 수술',       level: 2 }
+    { id: 'cold',    name: LL.t('감기 환자'),      level: 0 },
+    { id: 'ankle',   name: LL.t('발목을 삔 환자'),  level: 0 },
+    { id: 'stomach', name: LL.t('배탈 난 환자'),    level: 0 },
+    { id: 'fever',   name: LL.t('고열 어린이'),     level: 1 },
+    { id: 'car',     name: LL.t('교통사고 환자'),   level: 1 },
+    { id: 'bone',    name: LL.t('골절 환자'),       level: 1 },
+    { id: 'heart',   name: LL.t('심장마비 환자'),   level: 2 },
+    { id: 'surgery', name: LL.t('응급 수술'),       level: 2 }
   ];
   function findCase(id) { return CASES.find(function (c) { return c.id === id; }) || null; }
 
@@ -62,9 +62,9 @@ window.LL = window.LL || {};
   // 모자란 조건 설명 ("진료 장비 Lv.2 · 의사 3명 필요")
   function needText(s, c) {
     const lv = LEVELS[c.level], h = s.hospital, need = [];
-    if (h.equip < lv.equip) need.push('진료 장비 Lv.' + lv.equip);
-    if (h.doctors < lv.doctors) need.push('의사 ' + lv.doctors + '명');
-    return need.join(' · ') + ' 필요';
+    if (h.equip < lv.equip) need.push(LL.t('진료 장비 Lv.{0}', [lv.equip]));
+    if (h.doctors < lv.doctors) need.push(LL.t('의사 {0}명', [lv.doctors]));
+    return LL.t('{0} 필요', [need.join(' · ')]);
   }
   function moneyFor(s, c) {
     const policy = 1 + (LL.CityHall ? LL.CityHall.bonus(s, 'emerg') : 0); // 시청 정책 "의료 지원"
@@ -151,7 +151,7 @@ window.LL = window.LL || {};
   function treat(s) {
     const h = s.hospital;
     const c = firstCase(s);
-    if (!c) return { ok: false, message: '기다리는 환자가 없어요' };
+    if (!c) return { ok: false, message: LL.t('기다리는 환자가 없어요') };
     if (!canTreat(s, c)) return { ok: false, message: needText(s, c) };
     const lv = LEVELS[c.level];
     const money = moneyFor(s, c);
@@ -159,7 +159,7 @@ window.LL = window.LL || {};
     h.treated = (h.treated || 0) + 1;
     LL.Company.earn(s, money);
     const rankUp = addTrust(s, lv.trust);
-    return { ok: true, message: c.name + ' 치료 완료! 신뢰도 +' + lv.trust, money: money, trust: lv.trust, rankUp: rankUp };
+    return { ok: true, message: LL.t('{0} 치료 완료! 신뢰도 +{1}', [c.name, lv.trust]), money: money, trust: lv.trust, rankUp: rankUp };
   }
   // 보낼 때 받는 이송 지원금
   function transferMoney(s) {
@@ -169,17 +169,17 @@ window.LL = window.LL || {};
   function transfer(s) {
     const h = s.hospital;
     const c = firstCase(s);
-    if (!c) return { ok: false, message: '기다리는 환자가 없어요' };
+    if (!c) return { ok: false, message: LL.t('기다리는 환자가 없어요') };
     h.queue.shift();
     const rankUp = addTrust(s, CFG.TRANSFER_TRUST);
     const money = transferMoney(s);
     LL.Company.earn(s, money);
-    return { ok: true, message: c.name + '를 큰 병원으로 보냈어요. 신뢰도 +' + CFG.TRANSFER_TRUST, money: money, rankUp: rankUp };
+    return { ok: true, message: LL.t('{0}를 큰 병원으로 보냈어요. 신뢰도 +{1}', [c.name, CFG.TRANSFER_TRUST]), money: money, rankUp: rankUp };
   }
 
   // 응급팀 업그레이드 카드 정보
   function teamText(lv) {
-    return lv <= 0 ? '자동 치료 없음' : LEVELS[lv - 1].name + (lv > 1 ? '까지' : '') + ' 자동 치료';
+    return lv <= 0 ? LL.t('자동 치료 없음') : LL.t('{0} 자동 치료', [LEVELS[lv - 1].name + (lv > 1 ? LL.t('까지') : '')]);
   }
   function teamCost(s) {
     const lv = (s.hospital && s.hospital.team) || 0;
