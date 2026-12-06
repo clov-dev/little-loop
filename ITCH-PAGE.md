@@ -4,10 +4,18 @@ itch.io 프로젝트 페이지에 그대로 옮겨 쓸 수 있게 정리한 문�
 
 ## 1. 업로드 설정
 
+### butler로 올리기 (2026-12-06부터)
+
+- 이 폴더에서 `.\itch-upload.ps1` 한 줄이면 `little-loop` 폴더를 그대로 `clov04/little-loop:html5` 채널에 올림 (zip 필요 없음, 바뀐 부분만 보내서 빠름)
+- 버전 이름은 `js/news.js`의 `GAME_VERSION`에서 앞의 v를 뗀 값 (v2.1 → 2.1)
+- butler는 `C:\Users\mobu\.local\bin\butler.exe` (itch.io 공식 배포, itch corp. 서명 확인). 로그인 정보는 `C:\Users\mobu\.config\itch\butler_creds` — 다른 컴퓨터에서는 `butler login`을 한 번 해야 함
+- 올린 뒤 상태 보기: `butler status clov04/little-loop:html5`
+- 웹 대시보드에서 zip을 따로 올리면 업로드가 두 개가 되니, 올릴 때는 butler만 씀 (zip은 `Little-Loop-itch.zip`, 손으로 올려야 할 때만)
+
 | 항목 | 값 |
 |---|---|
 | Kind of project | HTML |
-| 업로드 파일 | `Little-Loop-itch.zip` → "This file will be played in the browser" 체크 |
+| 업로드 파일 | butler `html5` 채널 (위 참고). 손으로 올릴 때는 `Little-Loop-itch.zip` → "This file will be played in the browser" 체크 |
 | Embed options → Viewport dimensions | **450 × 800** (세로 9:16) |
 | Mobile friendly | 체크, Orientation: **Portrait** |
 | Fullscreen button | 체크 |
