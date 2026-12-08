@@ -1,4 +1,4 @@
-<p align="center"><img src="itch-%ED%8E%98%EC%9D%B4%EC%A7%80/banner.png" alt="Little Loop" width="100%"></p>
+<p align="center"><img src="itch-%ED%8E%98%EC%9D%B4%EC%A7%80/cover.png" alt="Little Loop" width="630"></p>
 
 <p align="center"><b><a href="https://clov04.itch.io/little-loop">▶ Play on itch.io / itch.io에서 바로 플레이</a></b></p>
 
